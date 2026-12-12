@@ -98,14 +98,24 @@
 		var fallbacks = {
 			gentle: { id: 'gentle', title: '文火温养', short: '文火', color: '#7ee29a', costMult: 0.90, grade2Bonus: 8, grade3Bonus: -4, doubleBonus: -5, desc: '缓火守丹：灵纹率+8%、炭资九折、零丹劫风险' },
 			balanced: { id: 'balanced', title: '中火守正', short: '中火', color: '#dda21f', costMult: 1.00, grade2Bonus: 0, grade3Bonus: 0, doubleBonus: 0, desc: '中正鼎火：品阶与双丹均衡稳妥' },
-			fierce: { id: 'fierce', title: '武火催霞', short: '武火', color: '#ff8a5c', costMult: 1.20, grade2Bonus: -4, grade3Bonus: 18, doubleBonus: 15, desc: '猛火冲霞：丹霞极品率+18%、双丹率+15%，药性冲克时易发丹劫或逆炼奇丹' }
+			fierce: { id: 'fierce', title: '武火催霞', short: '武火', color: '#ff8a5c', costMult: 1.20, grade2Bonus: 4, grade3Bonus: 18, doubleBonus: 15, desc: '猛火冲霞：丹霞极品率+18%、双丹率+15%，药性冲克时易发丹劫或逆炼奇丹' }
 		};
 		return fallbacks[want] || fallbacks.balanced;
 	}
 
 	function wxEvalClientMeridian(_jun, _auxObjs, _fireMode) {
-		var genMap = { origin: 'vital', vital: 'yang', yang: 'spirit', spirit: 'yin', yin: 'venom', venom: 'origin' };
-		var overMap = { yang: 'yin', yin: 'yang', vital: 'venom', venom: 'vital', spirit: 'origin', origin: 'spirit' };
+		var genMap = wxAlcState.data.meridianGenerates;
+		var overMap = wxAlcState.data.meridianOvercomes;
+		function related(map, a, b) {
+			var left = (map && map[a]) || [];
+			var right = (map && map[b]) || [];
+			var n;
+			for (n = 0; n < left.length; n++) if (left[n] === b) return true;
+			for (n = 0; n < right.length; n++) if (right[n] === a) return true;
+			return false;
+		}
+		var rawPot = _jun ? _jun.potency : 0;
+		var delta = 0;
 		var genPairs = 0;
 		var clashPairs = 0;
 		var hasYang = (_jun && _jun.nature === 'yang');
@@ -126,20 +136,24 @@
 			if (an === 'vital') hasVital = true;
 			if (an === 'venom') hasVenom = true;
 			if (an === 'spirit') hasSpirit = true;
-			if ((jn && genMap[jn] === an) || (an && genMap[an] === jn)) genPairs++;
-			else if ((jn && overMap[jn] === an) || (an && overMap[an] === jn)) clashPairs++;
+			rawPot += ax.potency;
+			if (related(genMap, jn, an)) { genPairs++; delta += 12; }
+			else if (related(overMap, jn, an)) { clashPairs++; delta -= 10; }
 		}
 		if (_auxObjs.length >= 2 && _auxObjs[0] && _auxObjs[1]) {
 			var a0 = _auxObjs[0].nature || '';
 			var a1 = _auxObjs[1].nature || '';
-			if ((a0 && genMap[a0] === a1) || (a1 && genMap[a1] === a0)) genPairs++;
-			else if ((a0 && overMap[a0] === a1) || (a1 && overMap[a1] === a0)) clashPairs++;
+			if (related(genMap, a0, a1)) { genPairs++; delta += 8; }
 		}
-
+		if (((hasYang && hasYin) || (hasVital && hasVenom) || (hasSpirit && hasVenom)) && !clashPairs) {
+			clashPairs++;
+			delta -= 8;
+		}
 		var mutName = '';
-		if (hasCore && hasYang && hasYin) mutName = '《两仪逆命混元丹》';
-		else if (hasCore && hasVital && hasVenom) mutName = '《枯荣生死涅槃丸》';
-		else if (hasCore && hasSpirit && hasVenom) mutName = '《神魔一念辟邪丹》';
+		var potency = rawPot + genPairs;
+		if (hasCore && hasYang && hasYin && potency >= 10) mutName = '《两仪逆命混元丹》';
+		else if (hasCore && hasVital && hasVenom && potency >= 11) mutName = '《枯荣生死涅槃丸》';
+		else if (hasCore && hasSpirit && hasVenom && potency >= 11) mutName = '《神魔一念辟邪丹》';
 		var reverseReady = (mutName !== '');
 		var mstBonus = (wxAlcState.data && wxAlcState.data.mastery) ? (wxAlcState.data.mastery.bonusDoublePct || 0) : 0;
 		var tribPct = 0;
@@ -147,9 +161,8 @@
 			if (reverseReady) {
 				tribPct = 0;
 			} else {
-				tribPct = 8 + clashPairs * 18 - genPairs * 6 - Math.floor(mstBonus * 0.5);
-				if (tribPct < 0) tribPct = 0;
-				if (tribPct > 48) tribPct = 48;
+				tribPct = 14 + clashPairs * 12 - genPairs * 5 - Math.floor(mstBonus * 0.30);
+				tribPct = Math.max(4, Math.min(42, tribPct));
 			}
 		}
 
@@ -179,7 +192,12 @@
 			genPairs: genPairs,
 			clashPairs: clashPairs,
 			potencyBonus: genPairs,
-			harmonyDelta: genPairs * 10 - clashPairs * 8,
+			harmonyDelta: delta,
+			pairValid: {
+				f_liangyi_niming: hasCore && hasYang && hasYin,
+				f_kurong_niepan: hasCore && hasVital && hasVenom,
+				f_shenmo_bixie: hasCore && hasSpirit && hasVenom
+			},
 			reverseReady: reverseReady,
 			tribulationPct: tribPct,
 			label: label,
@@ -450,12 +468,24 @@
 		return false;
 	}
 
+	function wxBrewChances(sur, harmony, mstBonus, fSpec) {
+		var fierce = fSpec.id === 'fierce';
+		var dbl = 12 + sur * 10 + harmony + mstBonus + (fSpec.doubleBonus || 0);
+		var g3 = 8 + sur * 4 + Math.floor((harmony + mstBonus) * 0.40) + (fSpec.grade3Bonus || 0);
+		var g2 = 30 + sur * 5 + Math.floor((harmony + mstBonus) * 0.35) + (fSpec.grade2Bonus || 0);
+		dbl = Math.max(5, Math.min(fierce ? 92 : 85, dbl));
+		g3 = Math.max(2, Math.min(fierce ? 62 : 42, g3));
+		g2 = Math.min(92 - g3, Math.max(15, Math.min(54, g2)));
+		return { doubleChance: dbl, gradeChances: [100 - g2 - g3, g2, g3] };
+	}
+
 	function wxComputeClientPreview(_f) {
 		var ingMap = wxGetIngMap();
 		var sk = wxAlcState.slotKeys;
 		var fSpec = wxGetFireSpec(wxAlcState.fireMode);
 		if (!_f) return { ok: false, reason: '未选择丹方。', curPot: 0, reqPot: 1, doubleChance: 0, fireSpec: fSpec };
-		var effCost = Math.max(50, Math.floor((_f.silverCost || 80) * fSpec.costMult));
+		var baseCost = _f.baseSilverCost ? _f.baseSilverCost * (wxAlcState.data.costMult || 1) : (_f.silverCost || 80);
+		var effCost = Math.max(45, Math.floor(baseCost * fSpec.costMult));
 		if (!sk[0] || !(sk[0] in ingMap)) {
 			return {
 				ok: false,
@@ -517,7 +547,11 @@
 
 		var syn = wxEvalClientMeridian(jun, auxObjs, wxAlcState.fireMode);
 		var effPot = totalPot + syn.potencyBonus;
-		harmony += syn.harmonyDelta;
+		harmony = Math.max(0, harmony + syn.harmonyDelta);
+		if (_f.isHiddenMutation && (!syn.pairValid[_f.id] || wxAlcState.fireMode !== 'fierce')) {
+			return { ok: false, reason: '逆命奇丹需大妖内丹、本方指定的两极药性与武火。', curPot: effPot,
+				reqPot: _f.targetPotency, syn: syn, fireSpec: fSpec, silverCost: effCost, doubleChance: 0 };
+		}
 
 		if (auxCnt < _f.minAuxCount) {
 			return {
@@ -545,19 +579,7 @@
 		}
 		var mstBonus = (wxAlcState.data && wxAlcState.data.mastery) ? (wxAlcState.data.mastery.bonusDoublePct || 0) : 0;
 		var sur = effPot > _f.targetPotency ? (effPot - _f.targetPotency) : 0;
-		var dbl = 12 + sur * 10 + harmony + mstBonus + (fSpec.doubleBonus || 0);
-		if (dbl < 5) dbl = 5;
-		if (dbl > 88) dbl = 88;
-
-		var g3 = 8 + sur * 4 + Math.floor((harmony + mstBonus) * 0.40) + (fSpec.grade3Bonus || 0);
-		if (g3 < 2) g3 = 2;
-		if (g3 > 58) g3 = 58;
-		var g2 = 30 + sur * 5 + Math.floor((harmony + mstBonus) * 0.35) + (fSpec.grade2Bonus || 0);
-		if (g2 < 10) g2 = 10;
-		if (g2 > 56) g2 = 56;
-		if (g2 + g3 > 92) g2 = 92 - g3;
-		var g1 = 100 - g2 - g3;
-		if (g1 < 8) g1 = 8;
+		var chances = wxBrewChances(sur, harmony, mstBonus, fSpec);
 
 		var auxTitle = '';
 		var auxColor = '#bd9d71';
@@ -595,8 +617,8 @@
 				syn: syn,
 				fireSpec: fSpec,
 				silverCost: effCost,
-				doubleChance: dbl,
-				gradeChances: [g1, g2, g3],
+				doubleChance: chances.doubleChance,
+				gradeChances: chances.gradeChances,
 				auxTitle: auxTitle,
 				auxColor: auxColor,
 				auxDesc: auxDesc
@@ -611,8 +633,8 @@
 			syn: syn,
 			fireSpec: fSpec,
 			silverCost: effCost,
-			doubleChance: dbl,
-			gradeChances: [g1, g2, g3],
+			doubleChance: chances.doubleChance,
+			gradeChances: chances.gradeChances,
 			auxTitle: auxTitle,
 			auxColor: auxColor,
 			auxDesc: auxDesc,
@@ -1515,14 +1537,15 @@
 		var money = (d && typeof d.money === 'number') ? d.money : 0;
 		var matTotal = fg.catalystTotal || 0;
 		var hasEnoughMats = fg.catalystFound && (matTotal >= needMats);
-		var quenchOk = (selQ.id === 'none') || !!selQ.available;
+		var quenchOk = (selQ.id === 'none') || !!(lockUse ? selQ.lockAvailable : selQ.available);
+		var quenchName = lockUse ? selQ.lockMatName : selQ.matName;
 		var canAfford = hasEnoughMats && quenchOk && (money >= effSilver);
 		var lackNote = '';
 		if (inWs) {
 			if (!hasEnoughMats) {
 				lackNote = '<div style="color:#ff8070;margin-top:0.2rem;">' + (needMats >= 2 ? ('开启【百炼锁词精铸】需消耗 2 份百工奇材（当前仅存 ' + matTotal + ' 份）。') : '缺少百工奇材辅料（需异兽奇材或大妖破部精粹任一 ×1）。') + '</div>';
 			} else if (!quenchOk) {
-				lackNote = '<div style="color:#ff8070;margin-top:0.2rem;">缺少【' + wxEsc(selQ.name) + '】所需引子药材或精粹（请改选「凡水淬锋」或已备齐的引子）。</div>';
+				lackNote = '<div style="color:#ff8070;margin-top:0.2rem;">缺少【' + wxEsc(selQ.name) + '】所需的独立引子，同一份奇材只能用一次。</div>';
 			} else if (money < effSilver) {
 				lackNote = '<div style="color:#ff8070;margin-top:0.2rem;">纹银不足（本次重锻需 ' + effSilver + ' 两，现存 ' + money + ' 两）。</div>';
 			}
@@ -1534,8 +1557,8 @@
 			for (var qj = 0; qj < qList.length; qj++) {
 				var qc = qList[qj];
 				var qAct = (qc.id === selQ.id);
-				var qLack = (qc.id !== 'none' && !qc.available);
-				var qSub = (qc.id === 'none') ? '' : (qc.available ? ' · 备妥' : ' · 缺引');
+				var qLack = (qc.id !== 'none' && !(lockUse ? qc.lockAvailable : qc.available));
+				var qSub = (qc.id === 'none') ? '' : (qLack ? ' · 缺引' : ' · 备妥');
 				qChips += '<span class="wx-rfg-opt-chip' + (qAct ? ' is-active' : '') + (qLack ? ' is-lacking' : '') + '" data-qid="' + wxEsc(qc.id) + '" style="color:' + (qAct ? qc.color : '#d7b174') + ';">' + wxEsc(qc.name) + qSub + '</span>';
 			}
 			var lockOpts = [
@@ -1554,10 +1577,11 @@
 					'<div class="wx-rfg-ctrl-row"><strong style="color:#dda21f;margin-right:0.35rem;">淬火塑形：</strong>' + qChips +
 						'<div style="font-size:1.15rem;color:' + selQ.color + ';line-height:1.65rem;">' +
 							(selQ.affixTitle ? ('【' + wxEsc(selQ.affixTitle) + '】') : '') + wxEsc(selQ.affixDesc || '') +
-							(selQ.id !== 'none' && selQ.matName ? ('（将耗引子：' + wxEsc(selQ.matName) + ' ×1）') : '') +
+							(selQ.id !== 'none' && quenchOk && quenchName ? ('（将耗引子 ' + wxEsc(quenchName) + ' ×1）') : '') +
 						'</div>' +
 					'</div>' +
-					'<div class="wx-rfg-ctrl-row"><strong style="color:#dda21f;margin-right:0.35rem;">百炼锁词：</strong>' + lChips + '</div>' +
+					'<div class="wx-rfg-ctrl-row"><strong style="color:#dda21f;margin-right:0.35rem;">百炼锁词：</strong>' + lChips +
+						(lockUse ? '<div>若本次品阶无法保住锁词，将保留原品相，照常消耗材料与纹银。</div>' : '') + '</div>' +
 				'</div>';
 		}
 
@@ -1567,7 +1591,7 @@
 			: ((lockUse ? '锁词精铸' : '重锤淬炼') + '（' + effSilver + '两 + 奇材×' + needMats + (selQ.id !== 'none' ? ' + 引子' : '') + '）');
 
 		var catStr = fg.catalystFound
-			? ('百工重淬耗材：<strong style="color:#7ee29a;">' + wxEsc(fg.catalystName) + ' ×' + needMats + '</strong> + <strong>' + effSilver + ' 两纹银</strong>（药柜/行囊共余奇材 ' + matTotal + ' 份 · <strong>免耗山海大妖内丹</strong>）')
+			? ('百工重淬耗材：<strong style="color:#7ee29a;">百工奇材 ×' + needMats + '</strong> + <strong>' + effSilver + ' 两纹银</strong>（药柜/行囊共余奇材 ' + matTotal + ' 份 · <strong>免耗山海大妖内丹</strong>）')
 			: ('百工重淬耗材：任意百工奇材 ×' + needMats + ' + ' + effSilver + ' 两纹银（当前余 0 份）');
 
 		var extraBadges = '';

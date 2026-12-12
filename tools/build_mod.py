@@ -188,6 +188,10 @@ def main() -> int:
             print("  -", e)
         return 1
 
+    if "--check-only" in sys.argv:
+        print(f"VALIDATION OK: {nut_count} .nut files, {js_count} ES3 .js files checked. No archives written.")
+        return 0
+
     is_release = "--release" in sys.argv
     count = build_zip(release=is_release)
     mode_tag = "RELEASE (Debug=false)" if is_release else "DEV (Debug=true)"

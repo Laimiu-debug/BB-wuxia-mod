@@ -56,6 +56,8 @@
 
 	_actor.setName(cfg.Name);
 	_actor.m.IsMiniboss <- true;
+	_actor.m.WX_BossID <- _bossID;
+	::Wuxia.BossDuels.begin(_actor, _bossID);
 
 	local b = _actor.m.BaseProperties;
 	b.Hitpoints = ::Math.max(180, ::Math.floor(b.Hitpoints * cfg.HpMult));
@@ -104,7 +106,6 @@
 
 	if (cfg.CustomBodySprite != null && _actor.hasSprite("body"))
 	{
-		_actor.m.WX_BossID <- _bossID;
 		_actor.m.WX_CustomEnemyBust <- cfg.CustomBodySprite;
 		if (::Wuxia.hasMember(_actor, "getFlags") && _actor.getFlags() != null)
 			_actor.getFlags().set("WX_CustomEnemyBust", cfg.CustomBodySprite);
@@ -181,7 +182,19 @@
 	if (aff == "waigong" && _manualDef.Category == "waigong") matched = true;
 	else if (aff == "qinggong" && _manualDef.Category == "qinggong") matched = true;
 	else if (aff == "henglian" && _manualDef.Category == "henglian") matched = true;
-	else if (aff == "tactics" && _manualDef.Category == "tactics") matched = true;
+	else if (aff == "tactics")
+	{
+		// Command and formation manuals share the utility slot with physical training.
+		matched = _manualDef.Category == "tactics";
+		if (_manualDef.Category == "henglian" && "Levels" in _manualDef)
+			foreach (level in _manualDef.Levels)
+			{
+				if (!("Flags" in level) || level.Flags == null) continue;
+				local f = level.Flags;
+				if (("CommandAuraPct" in f && f.CommandAuraPct > 0) || ("RallyBonus" in f && f.RallyBonus > 0)
+					|| ("FormationBondDef" in f && f.FormationBondDef > 0)) { matched = true; break; }
+			}
+	}
 	else if (aff == "neigong_yang" && _manualDef.Category == "neigong" && (_manualDef.Element == "yang" || _manualDef.Element == "harmony")) matched = true;
 	else if (aff == "neigong_yin" && _manualDef.Category == "neigong" && (_manualDef.Element == "yin" || _manualDef.Element == "evil" || _manualDef.Element == "harmony")) matched = true;
 
@@ -491,7 +504,13 @@
 {
 	if (_bossID == null || !(_bossID in ::Wuxia.Config.ShanHaiBosses)) return "";
 	if ((_bossID in ::Wuxia.ShanHai.BespokeBossSpecs) && ("CounterHint" in ::Wuxia.ShanHai.BespokeBossSpecs[_bossID]))
-		return ::Wuxia.ShanHai.BespokeBossSpecs[_bossID].CounterHint;
+	{
+		local hint = ::Wuxia.ShanHai.BespokeBossSpecs[_bossID].CounterHint;
+		local duels = ::Wuxia.BossDuels;
+		if (!(_bossID in duels.Rules)) return hint;
+		local r = duels.Rules[_bossID];
+		return hint + " 【" + r.Title + "】" + duels.Cues[r.Start] + "，首领行动前换同伴" + duels.Cues[r.Follow] + "，可压制一招。";
+	}
 	local cfg = ::Wuxia.Config.ShanHaiBosses[_bossID];
 	local mech = ("Mechanics" in cfg && cfg.Mechanics != null) ? cfg.Mechanics : {};
 	local hints = [];

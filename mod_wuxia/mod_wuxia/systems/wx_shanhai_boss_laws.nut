@@ -697,8 +697,12 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 		else
 		{
 			_trait.m.LastEnemySkills.push(sid);
+			_trait.m.WX_MemoryNames.push(::Wuxia.hasMember(_skill, "getName") ? _skill.getName() : sid);
 			if (_trait.m.LastEnemySkills.len() > 2)
+			{
 				_trait.m.LastEnemySkills.remove(0);
+				_trait.m.WX_MemoryNames.remove(0);
+			}
 		}
 	}
 	// 3. Xingxing《知人名》: Named main fighter deals 0.60x unless hidden in smoke/mirage!
@@ -872,26 +876,13 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 				_attacker.getSkills().add(::new("scripts/skills/effects/wx_status_poison_dart"));
 		}
 	}
-	// 22. Jiuwei & Dijiang: Auto-swap with a living Totem once per turn when hit hard in melee!
-	else if ((key == "jiuwei" || key == "dijiang") && !_trait.m.SwapUsedThisTurn && !isRng && _trait.countAliveTotems(_actor) > 0 && ::Wuxia.TileField.isLiveTactical() && ::Wuxia.isOnMap(_actor))
+	// A status tick or a field without an attacker cannot spend the melee swap.
+	else if ((key == "jiuwei" || key == "dijiang") && !_trait.m.SwapUsedThisTurn && !isRng
+		&& _attacker != null && _skill != null && ::Wuxia.hasMember(_skill, "isAttack") && _skill.isAttack()
+		&& _hitInfo != null && (_hitInfo.DamageRegular > 0 || _hitInfo.DamageArmor > 0)
+		&& ::Wuxia.isOnMap(_attacker) && !_actor.isAlliedWith(_attacker))
 	{
-		local recSw = ::Wuxia.ShanHaiMultiBody.getRecord(_actor);
-		if (recSw != null && recSw.Totems.len() > 0)
-		{
-			foreach (tot in recSw.Totems)
-			{
-				if (tot != null && tot.isAlive() && ::Wuxia.isOnMap(tot))
-				{
-					_trait.m.SwapUsedThisTurn = true;
-					local uTile = _actor.getTile();
-					local tPos = tot.getTile();
-					::Tactical.getNavigator().teleport(tot, null, null, null, false);
-					::Tactical.getNavigator().teleport(_actor, tPos, null, null, false);
-					::Tactical.addEntityToMap(tot, uTile.Coords.X, uTile.Coords.Y);
-					break;
-				}
-			}
-		}
+		_trait.m.SwapUsedThisTurn = ::Wuxia.ShanHaiMultiBody.swapWithAnchor(_actor, true);
 	}
 	// 23. Jingwei《灵体度化》: Pure Yang neigong pierces her drowned spirit veil!
 	else if (key == "jingwei" && _attacker != null && ::Wuxia.TileField.getPrimaryNeigongElement(_attacker) == "yang")
@@ -922,21 +913,11 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 		local sealed = (bsk2 != null && bsk2.hasSkill("effects.wx_status_regen_seal"));
 		if (!sealed)
 		{
-			if (key == "jiuwei" && _trait.countAliveTotems(_actor) > 0)
+			if (key == "jiuwei" && ::Wuxia.ShanHaiMultiBody.sacrificeAnchor(_actor))
 			{
 				_trait.m.NirvanaUsed = true;
 				_hitInfo.DamageRegular = 0;
-				_actor.setHitpoints(::Math.max(95, ::Math.floor(_actor.getHitpointsMax() * 0.40)));
-				local rec = ::Wuxia.ShanHaiMultiBody.getRecord(_actor);
-				if (rec != null && rec.Totems.len() > 0)
-				{
-					local sac = rec.Totems.pop();
-					if (sac != null && ::Wuxia.hasMember(sac, "isAlive") && sac.isAlive())
-					{
-						sac.m.WX_DeathHandled <- true;
-						sac.killSilently();
-					}
-				}
+				_actor.setHitpoints(::Math.min(_actor.getHitpointsMax(), ::Math.max(95, ::Math.floor(_actor.getHitpointsMax() * 0.40))));
 			}
 			else if (key == "yuanchu" && (!::Wuxia.isOnMap(_actor) || ::Wuxia.TileField.hasField(_actor.getTile(), "drought_scorch")))
 			{
@@ -1281,24 +1262,8 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 	// 8. Totem Position Swap (`totem_swap`)
 	if (g == "totem_swap")
 	{
-		local recS = ::Wuxia.ShanHaiMultiBody.getRecord(_user);
-		if (recS != null && recS.Totems.len() > 0 && ::Wuxia.TileField.isLiveTactical() && _uTile != null)
-		{
-			foreach (tot2 in recS.Totems)
-			{
-				if (tot2 != null && tot2.isAlive() && ::Wuxia.isOnMap(tot2))
-				{
-					local tPos = tot2.getTile();
-					::Tactical.getNavigator().teleport(tot2, null, null, null, false);
-					::Tactical.getNavigator().teleport(_user, tPos, null, null, false);
-					::Tactical.addEntityToMap(tot2, _uTile.Coords.X, _uTile.Coords.Y);
-					if (_move.m.FieldKind != "") ::Wuxia.TileField.setField(_uTile, _move.m.FieldKind, 3, _user);
-					return true;
-				}
-			}
-		}
-		if (_uTile != null && _move.m.FieldKind != "")
-			::Wuxia.TileField.setField(_uTile, _move.m.FieldKind, 3, _user);
+		if (_uTile == null || !::Wuxia.ShanHaiMultiBody.swapWithAnchor(_user, false)) return false;
+		if (_move.m.FieldKind != "") ::Wuxia.TileField.setField(_uTile, _move.m.FieldKind, 3, _user);
 		return true;
 	}
 

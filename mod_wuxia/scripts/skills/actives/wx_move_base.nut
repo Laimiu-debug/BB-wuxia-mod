@@ -21,7 +21,7 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 		local cont = this.getContainer();
 		local actor = cont != null ? cont.getActor() : null;
 		local idx = (actor != null && ("Streams" in ::Wuxia)) ? ::Wuxia.Streams.getComboStage(actor, this.m.ID) : 0;
-		if (idx < 0 || idx >= this.m.WX_ComboForms.len()) idx = 0;
+		if (idx < 0 || idx >= this.m.WX_ComboForms.len() || ("WX_FormLimit" in this.m && idx >= this.m.WX_FormLimit)) idx = 0;
 		return this.m.WX_ComboForms[idx];
 	}
 
@@ -243,9 +243,11 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 		return "";
 	}
 
-	function wxApplyTagPreHitProps( _targetEntity, _properties )
+	function wxApplyTagPreHitProps( _targetEntity, _properties, _fromContainer = false )
 	{
 		local cont0 = this.getContainer();
+		// Some NPC skills also call this directly when used without a martial container.
+		if (!_fromContainer && cont0 != null && cont0.hasSkill("special.wx_martial_container")) return;
 		local user0 = cont0 != null ? cont0.getActor() : null;
 		if (user0 != null && ("Streams" in ::Wuxia))
 		{
@@ -294,7 +296,7 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 			{
 				_properties.RangedSkill += diff * 6;
 				_properties.MeleeSkill += diff * 6;
-				_properties.DamageDirectAdd += ::Math.minf(0.12, diff * 0.06);
+				::Wuxia.Streams.addCappedPen(_properties, ::Math.minf(0.12, diff * 0.06));
 			}
 		}
 	}
@@ -305,7 +307,7 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 		if (tag == "step_through")     return "【掠影过身】出招后若目标正后方为空地，借势穿过敌身落至其背后（无视截击）";
 		if (tag == "backstep")         return "【燕返脱兔】出招后若身旁有敌军威胁，借反震之力向后方空位轻跃脱战 1 格";
 		if (tag == "push_advance")     return "【摧锋踏进】震退目标 1 格破除架势，并自动前踏一步抢占目标原格撕裂阵线";
-		if (tag == "detonate_opening") return "【破绽引爆】对带『破绽』目标无视盾防且命中+8；命中引爆破绽回气 8 点并追加 10 点透脉伤";
+		if (tag == "detonate_opening") return "【破绽引爆】对有破绽的敌人武艺 +12，额外穿甲至多 +6%。耗掉破绽且敌人存活时回气至多 8 点，敌人剩余气血超过 11 时再扣 10 点";
 		if (tag == "detonate_bleed")   return "【血煞催创】命中『流血』目标时撕裂旧创，立即爆出 14 点直伤并为自身恢复 6 点气血";
 		if (tag == "concuss_armor")    return "【隔甲寸劲】敌甲越厚反震越烈：按目标头身护甲直接震散最高 18 点内息，重甲者追加失衡/内伤";
 		if (tag == "pierce_line")      return "【隔山贯阵】劲力穿透主目标，对其正后方紧邻一格的敌军追加一次 65% 威力的贯体杀伤";
@@ -317,7 +319,7 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 		return "";
 	}
 
-	function wxTriggerTagPostMechanic( _user, _target, _targetTile, _hit )
+	function wxTriggerTagPostMechanic( _user, _target, _targetTile, _hit, _receipt = null )
 	{
 		if (_user != null && _user.isAlive() && ("Streams" in ::Wuxia))
 		{
@@ -394,16 +396,10 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 				::Tactical.getNavigator().teleport(_user, _targetTile, null, null, false);
 			}
 		}
-		else if (tag == "detonate_opening" && _target != null && _target.isAlive() && _target.getSkills() != null)
+		else if (tag == "detonate_opening")
 		{
-			local tsk2 = _target.getSkills();
-			if (tsk2.hasSkill("effects.wx_status_opening"))
-			{
-				tsk2.removeByID("effects.wx_status_opening");
-				::Wuxia.CombatRules.restoreQi(_user, 8);
-				if (_target.getHitpoints() > 11) _target.setHitpoints(_target.getHitpoints() - 10);
-				if ("VFX" in ::Wuxia) ::Wuxia.VFX.playTriggerVfx(_target, "wx_vfx_07", "wx_fx_sword_phantom", 0, 120, 1.12);
-			}
+			if (::Wuxia.CombatRules.redeemOpening(_receipt, _user, _target, this, true) && "VFX" in ::Wuxia)
+				::Wuxia.VFX.playTriggerVfx(_target, "wx_vfx_07", "wx_fx_sword_phantom", 0, 120, 1.12);
 		}
 		else if (tag == "detonate_bleed" && _target != null && _target.isAlive() && _target.getSkills() != null)
 		{

@@ -739,8 +739,7 @@
 	local bspTrait = ("ShanHai" in ::Wuxia && "findBossTrait" in ::Wuxia.ShanHai) ? ::Wuxia.ShanHai.findBossTrait(tsk) : null;
 	if (bspTrait != null && bspTrait != shTrait && ("m" in bspTrait))
 	{
-		if (("SealRegenTurns" in _opts) && _opts.SealRegenTurns > 0 && ("NirvanaUsed" in bspTrait.m))
-			bspTrait.m.NirvanaUsed = true;
+		// The timed seal above suspends rebirth. Only a real revival consumes it.
 		if (("CorrodeShell" in _opts) && _opts.CorrodeShell > 0 && ("BrokenPartsMap" in bspTrait.m) && bspTrait.m.BrokenPartsMap != null)
 		{
 			bspTrait.m.BrokenPartsMap["shell"] <- true;

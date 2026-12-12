@@ -29,25 +29,25 @@
 		frost = {
 			ID = "frost", Name = "寒潭灵泉引", Short = "玄阴淬", Color = "#6db4e8", TooltipColor = "#0e3969",
 			BiasF1 = 0.0, BiasF2 = 0.18, BiasF3 = 0.18,
-			AffixTitle = "寒泉淬锋", AffixDesc = "轻量化减重与透甲倾向 +18%，并附【寒泉淬锋：战斗中每轮额外回气 +1】",
+			AffixTitle = "寒泉淬锋", AffixDesc = "轻量化减重与透甲塑形目标 +18%，取同档最接近的品相，并附【寒泉淬锋：战斗中每轮额外回气 +1】",
 			MatchKeys = ["trophy:wx_mat_xuanlin", "trophy:wx_pmat_longni", "herb:wx_herb_huangguan", "herb:wx_herb_hanshui", "herb:wx_herb_bingpocao", "herb:wx_herb_xuelian"]
 		},
 		flame = {
 			ID = "flame", Name = "地肺赤火引", Short = "赤阳淬", Color = "#e87a42", TooltipColor = "#6c1f04",
 			BiasF1 = 0.18, BiasF2 = 0.18, BiasF3 = 0.0,
-			AffixTitle = "赤火淬锋", AffixDesc = "基伤与破甲倾向 +18%，并附【赤火淬锋：近战攻击命中额外灼损目标 5 点身甲】",
+			AffixTitle = "赤火淬锋", AffixDesc = "基伤与破甲塑形目标 +18%，取同档最接近的品相，并附【赤火淬锋：近战攻击命中额外灼损目标 5 点身甲】",
 			MatchKeys = ["trophy:wx_mat_chiling", "trophy:wx_pmat_jinwu_yu", "herb:wx_herb_wutiao", "herb:wx_herb_duheng", "herb:wx_herb_huolingzhi", "herb:wx_herb_longxuejie"]
 		},
 		thunder = {
 			ID = "thunder", Name = "天雷紫电引", Short = "惊雷淬", Color = "#b58ae6", TooltipColor = "#4b1c76",
 			BiasF1 = 0.16, BiasF2 = 0.0, BiasF3 = 0.18,
-			AffixTitle = "惊雷淬锋", AffixDesc = "基伤与锋芒耐久倾向 +18%，并附【惊雷淬锋：开场首轮先攻身法 +8】",
+			AffixTitle = "惊雷淬锋", AffixDesc = "基伤与锋芒耐久塑形目标 +18%，取同档最接近的品相，并附【惊雷淬锋：开场首轮先攻身法 +8】",
 			MatchKeys = ["trophy:wx_mat_xiongjiao", "trophy:wx_pmat_leigu", "trophy:wx_pmat_bingzhu_jiao", "trophy:wx_mat_renjin"]
 		},
 		blood = {
 			ID = "blood", Name = "凶兽煞血引", Short = "煞血淬", Color = "#e05a5a", TooltipColor = "#721010",
 			BiasF1 = 0.18, BiasF2 = 0.0, BiasF3 = 0.18,
-			AffixTitle = "煞血淬锋", AffixDesc = "主属性与器物耐久倾向 +18%，并附【煞血淬锋：斩杀血肉活物回血 +5（每轮限1次）】",
+			AffixTitle = "煞血淬锋", AffixDesc = "主属性与器物耐久塑形目标 +18%，取同档最接近的品相，并附【煞血淬锋：斩杀血肉活物回血 +5（每轮限1次）】",
 			MatchKeys = ["trophy:wx_mat_shagu", "trophy:wx_mat_gujing", "trophy:wx_pmat_taotie_chi", "trophy:wx_pmat_xingtian_sui"]
 		}
 	}
@@ -140,12 +140,13 @@
 	};
 };
 
-::Wuxia.Forge.findQuenchIngredient <- function( _quenchID, _stash = null )
+::Wuxia.Forge.findQuenchIngredient <- function( _quenchID, _stash = null, _reserved = 0 )
 {
 	if (_quenchID == null || _quenchID == "" || _quenchID == "none" || !(_quenchID in ::Wuxia.Forge.QuenchCatalysts))
 		return { Found = true, Source = "none", Name = "清泉守正", Available = 99 };
 
 	local qspec = ::Wuxia.Forge.QuenchCatalysts[_quenchID];
+	local reserveAll = _reserved > 0 && this.countTotalBeastMats(_stash) <= _reserved;
 	local stashRef = _stash;
 	if (stashRef == null && ::Wuxia.hasWorldField("Assets"))
 		stashRef = ::World.Assets.getStash();
@@ -154,6 +155,7 @@
 	{
 		foreach (ck in qspec.MatchKeys)
 		{
+			if (reserveAll && ck.find("trophy:") == 0 && (ck.slice(7) in ::Wuxia.Config.BeastMaterials)) continue;
 			local cnt = ::Wuxia.Alchemy.Cabinet.getCount(ck);
 			if (cnt > 0)
 			{
@@ -181,7 +183,7 @@
 			if (m == null) continue;
 			foreach (mk in qspec.MatchKeys)
 			{
-				if (m.Key == mk)
+				if (m.Key == mk && !(reserveAll && (it.getID().find("misc.wx_mat_") == 0 || it.getID().find("misc.wx_pmat_") == 0)))
 					return { Found = true, Source = "stash", StashIdx = j, Name = it.getName(), Available = 1 };
 			}
 		}
@@ -189,10 +191,10 @@
 	return { Found = false, Source = "", Name = qspec.Name + "对应奇材/灵草", Available = 0 };
 };
 
-::Wuxia.Forge.consumeQuenchIngredient <- function( _quenchID, _stash )
+::Wuxia.Forge.consumeQuenchIngredient <- function( _quenchID, _stash, _choice = null )
 {
 	if (_quenchID == null || _quenchID == "" || _quenchID == "none") return "";
-	local qi = ::Wuxia.Forge.findQuenchIngredient(_quenchID, _stash);
+	local qi = _choice != null ? _choice : ::Wuxia.Forge.findQuenchIngredient(_quenchID, _stash);
 	if (!qi.Found || qi.Source == "none") return "";
 	if (qi.Source == "cabinet")
 	{
@@ -1336,6 +1338,59 @@
 	return null;
 };
 
+// A save has exactly one variant byte per item. Select the nearest representable
+// result BEFORE applying stats. No extra bytes or shared per-blueprint roll flags.
+::Wuxia.Forge.resolveReforgeRoll <- function( _roll, prevDec, useQuench, useLock )
+{
+	if (useQuench == "none" && useLock == "") return _roll;
+	local dec = clone _roll;
+	// 1. Apply Quench Catalyst Directional Shaping (`淬火引子定向塑形`)
+	if (useQuench != "none")
+	{
+		local qsp = ::Wuxia.Forge.QuenchCatalysts[useQuench];
+		dec.F1 = ::Math.minf(1.0, dec.F1 + qsp.BiasF1);
+		dec.F2 = ::Math.minf(1.0, dec.F2 + qsp.BiasF2);
+		dec.F3 = ::Math.minf(1.0, dec.F3 + qsp.BiasF3);
+	}
+
+	// 2. Apply Stat-Lock Precision Reforging (`百炼锁词精铸`: locked dimension never downgrades!)
+	if (useLock == "f1" && prevDec.F1 > dec.F1)
+		dec.F1 = prevDec.F1;
+	else if (useLock == "f2" && prevDec.F2 > dec.F2)
+		dec.F2 = prevDec.F2;
+
+	dec.PerfectionPct = ::Math.min(100, ::Math.max(dec.PerfectionPct, ::Math.round(((dec.F1 + dec.F2 + dec.F3) / 3.0) * 100.0).tointeger()));
+	if (dec.PerfectionPct >= 92 && dec.Grade < 3)
+	{
+		dec.Grade      = 3;
+	}
+	else if (dec.PerfectionPct >= 70 && dec.Grade < 2)
+	{
+		dec.Grade      = 2;
+	}
+
+	local spec = this.Grades[dec.Grade];
+	local best = null, bestScore = 100.0;
+	for (local i = 0; i < spec.Span; ++i)
+	{
+		local cand = this.decodeVariantSeed(spec.BaseSeed + i);
+		if ((useLock == "f1" && cand.F1 < prevDec.F1) || (useLock == "f2" && cand.F2 < prevDec.F2)) continue;
+		local a = cand.F1 - dec.F1, b = cand.F2 - dec.F2, c = cand.F3 - dec.F3;
+		local diff = (cand.PerfectionPct - dec.PerfectionPct) / 100.0;
+		local score = a*a + b*b + c*c + diff*diff;
+		if (score < bestScore) { best = cand; bestScore = score; }
+	}
+	// An entire lower band can fail the lock. Retain the old roll, never promote
+	// a failed low roll to a fresh high-tier item or silently weaken the lock.
+	if (best == null)
+	{
+		best = ("Seed" in prevDec) ? this.decodeVariantSeed(prevDec.Seed) : this.decodeVariantSeed(156);
+		best.WX_LockHeld <- true;
+	}
+	best.UsedPity <- ("UsedPity" in _roll && _roll.UsedPity);
+	return best;
+};
+
 ::Wuxia.Forge.executeReforge <- function( _uid, _quenchID = "none", _lockSlot = "" )
 {
 	if (!::Wuxia.hasWorldField("Assets"))
@@ -1374,11 +1429,12 @@
 		};
 	}
 
+	local qChk = null;
 	if (useQuench != "none")
 	{
-		local qChk = ::Wuxia.Forge.findQuenchIngredient(useQuench, stash);
+		qChk = ::Wuxia.Forge.findQuenchIngredient(useQuench, stash, needMats);
 		if (!qChk.Found)
-			return { Ok = false, Reason = "缺少所选【" + ::Wuxia.Forge.QuenchCatalysts[useQuench].Name + "】对应的奇草或精粹引子！" };
+			return { Ok = false, Reason = "缺少所选【" + ::Wuxia.Forge.QuenchCatalysts[useQuench].Name + "】对应的独立引子。重锻奇材与淬火引子不能共用一份。" };
 	}
 
 	::Wuxia.Forge.syncExtendedMeta(item);
@@ -1392,46 +1448,16 @@
 	local oldSpec  = ::Wuxia.Forge.Grades[::Math.max(0, ::Math.min(3, oldGrade))];
 	local oldTitle = ("WX_ForgeGradeTitle" in item.m && item.m.WX_ForgeGradeTitle != null) ? item.m.WX_ForgeGradeTitle : oldSpec.Title;
 
+	// Spend the exact reserved ingredient first. The stash may compact on removal.
+	local spentQuenchName = qChk != null ? this.consumeQuenchIngredient(useQuench, stash, qChk) : "";
+	if (qChk != null && spentQuenchName == "") return { Ok = false, Reason = "引子不足，未开始重锻。" };
+	local spentMatName = this.consumeOneCatalyst(stash);
+	if (useLock != "") spentMatName += "、" + this.consumeOneCatalyst(stash);
 	::World.Assets.addMoney(-silverCost);
-	local spentMatName = ::Wuxia.Forge.consumeOneCatalyst(stash);
-	if (useLock != "")
-		::Wuxia.Forge.consumeOneCatalyst(stash);
-	local spentQuenchName = (useQuench != "none") ? ::Wuxia.Forge.consumeQuenchIngredient(useQuench, stash) : "";
 
 	local dec = ::Wuxia.Forge.rollNewSeed(true, 0);
 
-	// 1. Apply Quench Catalyst Directional Shaping (`淬火引子定向塑形`)
-	if (useQuench != "none")
-	{
-		local qsp = ::Wuxia.Forge.QuenchCatalysts[useQuench];
-		dec.F1 = ::Math.minf(1.0, dec.F1 + qsp.BiasF1);
-		dec.F2 = ::Math.minf(1.0, dec.F2 + qsp.BiasF2);
-		dec.F3 = ::Math.minf(1.0, dec.F3 + qsp.BiasF3);
-	}
-
-	// 2. Apply Stat-Lock Precision Reforging (`百炼锁词精铸`: locked dimension never downgrades!)
-	if (useLock == "f1" && prevDec.F1 > dec.F1)
-		dec.F1 = prevDec.F1;
-	else if (useLock == "f2" && prevDec.F2 > dec.F2)
-		dec.F2 = prevDec.F2;
-
-	dec.PerfectionPct = ::Math.min(100, ::Math.max(dec.PerfectionPct, ::Math.round(((dec.F1 + dec.F2 + dec.F3) / 3.0) * 100.0).tointeger()));
-	if (dec.PerfectionPct >= 92 && dec.Grade < 3)
-	{
-		dec.Grade      = 3;
-		dec.GradeTitle = ::Wuxia.Forge.Grades[3].Title;
-		dec.GradeColor = ::Wuxia.Forge.Grades[3].Color;
-		dec.ValueMult  = ::Wuxia.Forge.Grades[3].ValueMult;
-		dec.Seed       = ::Wuxia.Forge.encodeVariantSeed(3, dec.Seed % 40);
-	}
-	else if (dec.PerfectionPct >= 70 && dec.Grade < 2)
-	{
-		dec.Grade      = 2;
-		dec.GradeTitle = ::Wuxia.Forge.Grades[2].Title;
-		dec.GradeColor = ::Wuxia.Forge.Grades[2].Color;
-		dec.ValueMult  = ::Wuxia.Forge.Grades[2].ValueMult;
-		dec.Seed       = ::Wuxia.Forge.encodeVariantSeed(2, dec.Seed % 40);
-	}
+	dec = this.resolveReforgeRoll(dec, prevDec, useQuench, useLock);
 
 	::Wuxia.Forge.applySeedToItem(item, dec, false); // Repairs to full durability on reforge!
 	item.m.WX_WeaponModID <- prevWmod;
@@ -1451,9 +1477,10 @@
 
 	local pityNote   = dec.UsedPity ? "【五锤炉温保底激发！】" : "";
 	local lockNote   = (useLock == "f1") ? "【锁主词精铸】" : ((useLock == "f2") ? "【锁辅词精铸】" : "");
+	if ("WX_LockHeld" in dec) lockNote += "本次品阶无法保住锁词，保留旧品相。";
 	local quenchNote = (useQuench != "none") ? (" · 投引「" + spentQuenchName + "」塑成【" + ::Wuxia.Forge.QuenchCatalysts[useQuench].AffixTitle + "】") : "";
 	local mwNote     = (dec.Grade >= 3) ? " 炉吐金霞、神工天成！" : "";
-	local msg = pityNote + lockNote + "耗「" + spentMatName + "」×" + needMats + " 与纹银 " + silverCost + " 两重铸「" + item.getName() + "」" + quenchNote + "：" +
+	local msg = pityNote + lockNote + "耗「" + spentMatName + "」与纹银 " + silverCost + " 两重铸「" + item.getName() + "」" + quenchNote + "：" +
 		oldTitle + "(" + oldPerf + "%) → 【" + dec.GradeTitle + " · 完美度 " + dec.PerfectionPct + "%】！" + mwNote;
 
 	return {

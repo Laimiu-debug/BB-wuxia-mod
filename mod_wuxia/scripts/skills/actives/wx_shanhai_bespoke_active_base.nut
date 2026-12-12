@@ -120,6 +120,7 @@ this.wx_shanhai_bespoke_active_base <- this.inherit("scripts/skills/skill", {
 		if (this.m.Cooldown > 0 || !this.skill.isUsable()) return false;
 		local cont = this.getContainer();
 		local actor = cont != null ? cont.getActor() : null;
+		if (actor != null && this.m.GeoKind == "totem_swap" && ::Wuxia.ShanHaiMultiBody.getAliveTotems(actor).len() == 0) return false;
 		if (actor != null && ("ShanHaiMultiBody" in ::Wuxia) && ::Wuxia.ShanHaiMultiBody.isSkillLocked(actor, this.m.ID))
 			return false;
 		return true;
@@ -218,6 +219,7 @@ this.wx_shanhai_bespoke_active_base <- this.inherit("scripts/skills/skill", {
 	function onUse( _user, _targetTile )
 	{
 		if (_user == null || !_user.isAlive()) return false;
+		if (this.m.GeoKind == "totem_swap" && ::Wuxia.ShanHaiMultiBody.getAliveTotems(_user).len() == 0) return false;
 		this.m.Cooldown = this.m.MaxCooldown;
 		local uTile = ::Wuxia.hasMember(_user, "getTile") ? _user.getTile() : null;
 		local vfxTile = _targetTile != null ? _targetTile : uTile;

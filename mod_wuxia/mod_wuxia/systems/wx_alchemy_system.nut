@@ -1083,6 +1083,13 @@ if (!("Alchemy" in ::Wuxia))
 };
 
 // Compute Pill Quality Grade probabilities `[成丹%, 灵纹%, 丹霞极品%]` from surplus potency, harmony, mastery & fire mode!
+::Wuxia.Alchemy.calcDoubleChance <- function( _surplus, _harmony, _mastery, _mode )
+{
+	local cap = _mode == "fierce" ? 92 : 85;
+	local fire = ::Wuxia.Config.Alchemy.FireModes[_mode];
+	return ::Math.max(5, ::Math.min(cap, 12 + _surplus * 10 + _harmony + _mastery + fire.DoubleBonus));
+};
+
 ::Wuxia.Alchemy.calcPillGradeChances <- function( _surplus, _harmonyBonus, _masteryBonusPct, _fireMode = "balanced" )
 {
 	local fSpec = ("FireModes" in ::Wuxia.Config.Alchemy && (_fireMode in ::Wuxia.Config.Alchemy.FireModes))
@@ -1300,8 +1307,7 @@ if (!("Alchemy" in ::Wuxia))
 	}
 
 	local surplus = totalPotency - formula.TargetPotency;
-	local maxDbl = (useFire == "fierce") ? 92 : 85;
-	local doubleChance = ::Math.max(5, ::Math.min(maxDbl, 12 + surplus * 10 + harmonyBonus + mastery.BonusDoublePct + fModeSpec.DoubleBonus));
+	local doubleChance = ::Wuxia.Alchemy.calcDoubleChance(surplus, harmonyBonus, mastery.BonusDoublePct, useFire);
 	local gradeChances = ::Wuxia.Alchemy.calcPillGradeChances(surplus, harmonyBonus, mastery.BonusDoublePct, useFire);
 	local auxNature    = ::Wuxia.Alchemy.resolveDominantAuxNature(_slotKeys, map);
 	local auxPreview   = ::Wuxia.Alchemy.getAuxEffectPreviewLine(auxNature, pdef.Kind);

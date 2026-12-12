@@ -112,12 +112,47 @@
 	local out = [];
 	local rec = ::Wuxia.ShanHaiMultiBody.getRecord(_master);
 	if (rec == null) return out;
+	local live = this.isLiveMap(_master);
 	foreach (tot in rec.Totems)
 	{
-		if (tot != null && ::Wuxia.hasMember(tot, "isAlive") && tot.isAlive())
+		if (tot != null && ::Wuxia.hasMember(tot, "isAlive") && tot.isAlive()
+			&& !("m" in tot && "WX_TotemResolved" in tot.m && tot.m.WX_TotemResolved)
+			&& (!live || ::Wuxia.isOnMap(tot)))
 			out.push(tot);
 	}
 	return out;
+};
+
+// Both kinds of exchange and the forecast use the same stable spawn order.
+::Wuxia.ShanHaiMultiBody.swapWithAnchor <- function( _actor, _passive )
+{
+	if (!this.isLiveMap(_actor)) return false;
+	local living = this.getAliveTotems(_actor);
+	if (living.len() == 0) return false;
+	local anchor = living[0];
+	local from = _actor.getTile(), dest = anchor.getTile();
+	::Tactical.getNavigator().teleport(anchor, null, null, null, false);
+	::Tactical.getNavigator().teleport(_actor, dest, null, null, false);
+	::Tactical.addEntityToMap(anchor, from.Coords.X, from.Coords.Y);
+	::Wuxia.BossDuels.note((_passive ? "【受击换影】" : "【主动移形】") + _actor.getName() + "与" + anchor.getName() + "易位，阵眼仍在。");
+	::Wuxia.BossDuels.cue(_actor, "wx_qinggong_step_02", "wx_vfx_25");
+	return true;
+};
+
+// Mark the *last live* lamp before killSilently can re-enter onDeath. Keep the
+// registry stable for movement/cleanup. A sacrifice never grants a part break.
+::Wuxia.ShanHaiMultiBody.sacrificeAnchor <- function( _actor )
+{
+	local alive = this.getAliveTotems(_actor);
+	if (alive.len() == 0) return false;
+	local lamp = alive.top();
+	local name = lamp.getName();
+	lamp.m.WX_TotemResolved <- true;
+	lamp.m.WX_DeathHandled <- true;
+	lamp.killSilently();
+	::Wuxia.BossDuels.note("【狐灯替命】" + name + "熄灭，九尾保住性命，本战不能再替命。");
+	::Wuxia.BossDuels.cue(_actor, "wx_golden_bell_01", "wx_vfx_18");
+	return true;
 };
 
 ::Wuxia.ShanHaiMultiBody.findNearbyEmptyTiles <- function( _centerTile, _count, _minDist = 1, _maxDist = 2 )
@@ -352,6 +387,7 @@
 			: msk.getSkillByID("special.wx_shanhai_boss_trait");
 		if (tr != null && ::Wuxia.hasMember(tr, "onAppendageSevered"))
 			tr.onAppendageSevered(pKey, lockedSkill, cauterized, _tile);
+		::Wuxia.BossDuels.part(master, _killer, cauterized ? "cautery" : "sever");
 	}
 
 	if (::Wuxia.TileField.isLiveTactical() && "EventLog" in ::Tactical && ::Tactical.EventLog != null)
@@ -379,6 +415,7 @@
 			: msk.getSkillByID("special.wx_shanhai_boss_trait");
 		if (tr != null && ::Wuxia.hasMember(tr, "onTotemDestroyed"))
 			tr.onTotemDestroyed(_totem.m.WX_PartKey, _killer, _tile);
+		::Wuxia.BossDuels.part(master, _killer, "anchor");
 	}
 	return true;
 };
@@ -451,6 +488,7 @@
 			if (tot != null && ::Wuxia.hasMember(tot, "isAlive") && tot.isAlive())
 			{
 				tot.m.WX_Master = null;
+				tot.m.WX_TotemResolved <- true;
 				tot.m.WX_DeathHandled <- true;
 				tot.killSilently();
 			}

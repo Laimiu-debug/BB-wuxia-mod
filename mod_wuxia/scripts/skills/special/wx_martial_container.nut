@@ -121,6 +121,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 
 		// Remove previously granted skills no longer backed by equipped manuals
 		local desired = {};
+		local swordForms = 0;
 		local agg = ::Wuxia.CombatRules.getAggregateFlags(this);
 
 		foreach (s in this.m.Slots)
@@ -133,6 +134,8 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 			foreach (skillID in def.Levels[tierIdx].GrantSkills)
 			{
 				desired[skillID] <- true;
+				if (skillID == "actives.wx_sword_combo")
+					swordForms = ::Math.max(swordForms, s.ManualID == "wx_manual_jichujian" ? tierIdx + 1 : 3);
 			}
 		}
 
@@ -149,12 +152,14 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 		foreach (skillID, _ in desired)
 		{
 			local existing = container.getSkillByID(skillID);
+			if (existing != null && skillID == "actives.wx_sword_combo") existing.m.WX_FormLimit = swordForms;
 			if (existing == null)
 			{
 				local scriptPath = this.resolveSkillScriptPath(skillID);
 				if (scriptPath != null)
 				{
 					local sk = ::new(scriptPath);
+					if (skillID == "actives.wx_sword_combo") sk.m.WX_FormLimit = swordForms;
 					sk.m.IsSerialized = false; // Managed dynamically by wx_martial_container
 					container.add(sk);
 					nextGranted[skillID] <- sk;
@@ -337,7 +342,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 		{
 			directAdd = ::Math.minf(0.25, directAdd + agg.EmptyOffhandPen);
 		}
-		if (directAdd > 0.0) _properties.DamageDirectAdd += directAdd;
+		if (directAdd > 0.0) ::Wuxia.Streams.addCappedPen(_properties, directAdd);
 		if (agg.SurroundHitBonus > 0 && ("SurroundedBonus" in _properties))
 		{
 			_properties.SurroundedBonus += agg.SurroundHitBonus;
@@ -452,7 +457,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 	function onAnySkillUsed( _skill, _targetEntity, _properties )
 	{
 		if (_skill != null && ::Wuxia.hasMember(_skill, "wxApplyTagPreHitProps"))
-			_skill.wxApplyTagPreHitProps(_targetEntity, _properties);
+			_skill.wxApplyTagPreHitProps(_targetEntity, _properties, true);
 		local f = this.m.CachedAggFlags;
 		if (f == null || _skill == null || !_skill.isAttack() || !_skill.m.IsWeaponSkill) return;
 		local adaptHit = (f.FastAdaptBonus > 0 && this.m.FastAdaptStacks > 0) ? (this.m.FastAdaptStacks * f.FastAdaptBonus) : 0;

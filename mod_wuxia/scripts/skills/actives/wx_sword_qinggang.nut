@@ -27,7 +27,7 @@ this.wx_sword_qinggang <- this.inherit("scripts/skills/actives/wx_move_base", {
 	{
 		if (_skill == this)
 		{
-			_properties.MeleeSkill += 6; _properties.DamageArmorMult *= 1.32; _properties.DamageDirectAdd += 0.12;
+			_properties.MeleeSkill += 6; _properties.DamageArmorMult *= 1.32; ::Wuxia.Streams.addCappedPen(_properties, 0.12);
 		}
 	}
 

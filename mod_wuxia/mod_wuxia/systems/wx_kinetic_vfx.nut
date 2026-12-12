@@ -1769,10 +1769,13 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 				{
 					local origUTile = ::Wuxia.isOnMap(_u) ? _u.getTile() : null;
 					local preEnt = ::Wuxia.isTileOccupiedByActor(_tTile) ? _tTile.getEntity() : null;
+					local receipt = ::Wuxia.hasMember(_self, "wxResolveTagMechanic") && _self.wxResolveTagMechanic() == "detonate_opening"
+						? ::Wuxia.CombatRules.captureOpening(preEnt) : null;
 					local rHit = __original.call(_self, _u, _tTile);
 					if (::Wuxia.hasMember(_self, "wxTriggerTagPostMechanic"))
 					{
-						try { _self.wxTriggerTagPostMechanic(_u, preEnt, _tTile, rHit == true); } catch (_eM) {}
+						try { _self.wxTriggerTagPostMechanic(_u, preEnt, _tTile, rHit == true, receipt); }
+						catch (_eM) { ::Wuxia.VFX.logOnce("wx_post_" + _self.m.ID, _eM); }
 					}
 					else if (rHit && _self.m.ID.find("actives.wx_qinggong_") == 0 && ("CombatRules" in ::Wuxia) && ("triggerQinggongDistinctiveEffect" in ::Wuxia.CombatRules))
 					{

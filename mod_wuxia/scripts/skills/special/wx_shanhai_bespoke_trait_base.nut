@@ -14,7 +14,8 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 		RoundCount            = 0,
 		OrificeStacks         = 0, // Hundun《日凿七窍》counter (0..7)
 		OrificeRuptured       = false,
-		LastEnemySkills       = null, // Baize《通万物情》anti-repeat memory (last 3 skills)
+		LastEnemySkills       = null, // Baize remembers two distinct moves.
+		WX_MemoryNames        = null,
 		NamedPreyID           = -1,   // Xingxing《知人名》marked target ID
 		PrevTileID            = -1,   // Zhujian / Yingzhao movement tracker
 		TilesMovedThisTurn    = 0,
@@ -52,6 +53,7 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 		this.m.IsHidden = false;
 		this.m.IsSerialized = false;
 		this.m.LastEnemySkills = [];
+		this.m.WX_MemoryNames = [];
 		this.m.BrokenPartsMap = {};
 
 		local spec = ("ShanHaiBossSpecs" in ::Wuxia && (_bossKey in ::Wuxia.ShanHaiBossSpecs))
@@ -121,16 +123,10 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 		if (_actor == null || spec == null || !("StructureMode" in spec) || spec.StructureMode != "totems" || !("ShanHaiMultiBody" in ::Wuxia))
 			return 0;
 		local rec = ::Wuxia.ShanHaiMultiBody.getRecord(_actor);
-		if (rec == null) return ("DefaultTotemCount" in spec) ? spec.DefaultTotemCount : 0;
+		if (rec == null) return !::Wuxia.ShanHaiMultiBody.isLiveMap(_actor) && ("DefaultTotemCount" in spec) ? spec.DefaultTotemCount : 0;
 		if (!::Wuxia.ShanHaiMultiBody.isLiveMap(_actor) && rec.Totems.len() == 0 && ("DefaultTotemCount" in spec))
 			return ::Math.max(0, spec.DefaultTotemCount - this.m.BrokenPartsMap.len());
-		local alive = 0;
-		foreach (t in rec.Totems)
-		{
-			if (t != null && ::Wuxia.hasMember(t, "isAlive") && t.isAlive())
-				alive += 1;
-		}
-		return alive;
+		return ::Wuxia.ShanHaiMultiBody.getAliveTotems(_actor).len();
 	}
 
 	function isTotemKeyAlive( _actor, _totemKey )
@@ -140,10 +136,10 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 		local rec = ::Wuxia.ShanHaiMultiBody.getRecord(_actor);
 		if (rec == null || (!::Wuxia.ShanHaiMultiBody.isLiveMap(_actor) && rec.Totems.len() == 0))
 			return true;
-		foreach (t in rec.Totems)
+		foreach (t in ::Wuxia.ShanHaiMultiBody.getAliveTotems(_actor))
 		{
 			if (t != null && ("m" in t) && ("WX_PartKey" in t.m) && t.m.WX_PartKey == _totemKey)
-				return ::Wuxia.hasMember(t, "isAlive") && t.isAlive();
+				return true;
 		}
 		return false;
 	}
@@ -167,6 +163,7 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 		this.m.OrificeStacks = 0;
 		this.m.OrificeRuptured = false;
 		this.m.LastEnemySkills = [];
+		this.m.WX_MemoryNames = [];
 		this.m.NamedPreyID = -1;
 		this.m.PrevTileID = -1;
 		this.m.TilesMovedThisTurn = 0;
@@ -267,6 +264,7 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 
 	function onTotemDestroyed( _partKey, _killer, _tile )
 	{
+		if (this.isPartBroken(_partKey)) return;
 		this.m.BrokenPartsMap[_partKey] <- true;
 		local spec = this.getSpec();
 		local actor = this.getContainer() != null ? this.getContainer().getActor() : null;
@@ -281,6 +279,13 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 		local sk = actor.getSkills();
 		if (sk != null && !sk.hasSkill("effects.wx_status_opening"))
 			sk.add(::new("scripts/skills/effects/wx_status_opening"));
+
+		if (this.m.BossKey == "jiuwei")
+		{
+			local n = this.countAliveTotems(actor);
+			::Wuxia.BossDuels.cue(actor, "wx_finger_acupoint_02", "wx_vfx_07");
+			::Wuxia.BossDuels.note("【狐灯破碎】余灯 " + n + "，实伤减免 " + n * 16 + "%。" + (n == 0 ? "换影与替命已断。" : "") + "九尾反噬露隙。");
+		}
 
 		// Bespoke Totem-Break Myths:
 		// 1) Kuafu's Denglin Peach Staffs burst sweet dew (+20 Qi & +15 HP to chopper!)

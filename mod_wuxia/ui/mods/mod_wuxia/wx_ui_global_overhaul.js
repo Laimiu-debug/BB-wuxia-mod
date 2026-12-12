@@ -1202,6 +1202,56 @@
 		}
 	}
 
+	function wxSubmitSectQuest(_host, _handle, _sect, _done) {
+		var q = _sect.questInfo || {};
+		var pages = q.pageChoices;
+		if (!pages) {
+			SQ.call(_handle, 'onWXSanctumHandleQuest', [_sect.id], _done);
+			return;
+		}
+		if (!q.canComplete || _host.find('.wx-page-offer').length) return;
+		var cover = $('<div class="wx-page-offer"></div>').css({
+			position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 200,
+			background: 'rgba(10,7,4,0.88)', color: '#f4e4bd', textAlign: 'center', overflow: 'auto'
+		}).appendTo(_host);
+		var box = $('<div></div>').css({
+			margin: '4% auto', width: '86%', maxWidth: '38rem', padding: '1rem',
+			background: '#2a2119', border: '1px solid #9f794a'
+		}).appendTo(cover);
+		$('<div></div>').text('校勘残卷 · 选择两张交给长老').appendTo(box);
+		var summary = $('<div></div>').css({ margin: '0.6rem', color: '#f0c676' }).appendTo(box);
+		var list = $('<div></div>').css({ maxHeight: '16rem', overflowY: 'auto' }).appendTo(box);
+		var selected = [];
+		function button(parent, title, action) {
+			return $('<button type="button"></button>').text(title).css({
+				background: '#493622', color: '#ffebb9', border: '1px solid #a5814c',
+				padding: '0.45rem', margin: '0.25rem', cursor: 'pointer'
+			}).on('click', action).appendTo(parent);
+		}
+		function render() {
+			var names = [];
+			$.each(selected, function (i, page) { names.push('《' + page.name + '》'); });
+			summary.text(names.length ? '将交出 ' + names.join('、') : '库存充足时可选同一本两次');
+			list.empty();
+			$.each(pages, function (i, page) {
+				var left = page.count;
+				$.each(selected, function (j, picked) { if (page.id === picked.id) left--; });
+				if (left > 0 && selected.length < 2) {
+					button(list, page.name + ' ×' + left, function () { selected.push(page); render(); });
+				}
+			});
+			confirmBtn.toggle(selected.length === 2);
+		}
+		button(box, '取消', function () { cover.remove(); });
+		button(box, '撤回一张', function () { selected.pop(); render(); });
+		var confirmBtn = button(box, '确认交出两张', function () {
+			if (selected.length !== 2) return;
+			cover.remove();
+			SQ.call(_handle, 'onWXSanctumHandleQuest', [_sect.id, selected[0].id, selected[1].id], _done);
+		});
+		render();
+	}
+
 	function wxRenderSectDetail(_pane, _s, _payload, _onActionDone, _browseOnly) {
 		if (!_s) {
 			_pane.html('<div style="padding:2rem 0;color:#bd9d71;font-style:italic;text-align:center;">左键点击左侧宗门查阅渊源、独立山门方位、交情与传承秘籍。<br/><br/>（尚未结识的隐世宗门，可赴酒楼茶座结交、向酒保打探秘闻或踏勘荒山山门逐一揭开）</div>');
@@ -1488,7 +1538,7 @@
 				});
 			});
 			_pane.find('[data-tea-op="quest"]').on('click', function () {
-				SQ.call(wxSectModalState.sqHandle, 'onWXSanctumHandleQuest', [_s.id], function (_res) {
+				wxSubmitSectQuest(_pane, wxSectModalState.sqHandle, _s, function (_res) {
 					if (_onActionDone) _onActionDone(_res);
 				});
 			});
@@ -2370,7 +2420,7 @@
 				if (op === 'banquet') {
 					SQ.call(h, 'onWXTeaHouseBanquet', [s.id], handleSanctumAction);
 				} else if (op === 'quest') {
-					SQ.call(h, 'onWXSanctumHandleQuest', [s.id], handleSanctumAction);
+					wxSubmitSectQuest(overlayEl, h, s, handleSanctumAction);
 				} else if (op === 'empower') {
 					SQ.call(h, 'onWXSanctumElderEmpower', [s.id], handleSanctumAction);
 				} else if (op === 'heal') {

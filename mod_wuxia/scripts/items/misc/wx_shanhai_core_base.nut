@@ -42,7 +42,7 @@ this.wx_shanhai_core_base <- this.inherit("scripts/items/item", {
 				neigong_yin  = "阴柔/奇门内功",
 				qinggong     = "轻功身法",
 				henglian     = "横练硬功",
-				tactics      = "统帅奇术"
+				tactics      = "统帅奇术（军心、号令或结阵护卫）"
 			};
 			local affKey = ("Affinity" in cfg) ? cfg.Affinity : "waigong";
 			local affLabel = (affKey in affMap) ? affMap[affKey] : "诸般武学";

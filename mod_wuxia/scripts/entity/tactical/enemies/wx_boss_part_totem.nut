@@ -75,8 +75,12 @@ this.wx_boss_part_totem <- this.inherit("scripts/entity/tactical/enemies/ghost",
 
 	function onDeath( _killer, _skill, _tile, _fatalityType )
 	{
-		this.m.WX_DeathHandled <- true;
-		::Wuxia.ShanHaiMultiBody.onTotemDestroyed(this, _killer, _skill, _tile);
+		if (!("WX_TotemResolved" in this.m) || !this.m.WX_TotemResolved)
+		{
+			this.m.WX_TotemResolved <- true;
+			this.m.WX_DeathHandled <- true;
+			::Wuxia.ShanHaiMultiBody.onTotemDestroyed(this, _killer, _skill, _tile);
+		}
 		this.ghost.onDeath(_killer, _skill, _tile, _fatalityType);
 	}
 });

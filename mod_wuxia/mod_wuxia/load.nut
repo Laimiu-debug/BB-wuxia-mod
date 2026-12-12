@@ -56,6 +56,7 @@
 ::include("mod_wuxia/systems/wx_shanhai_boss_laws.nut");
 ::include("mod_wuxia/systems/wx_shanhai_boss_catalog_s1_s2.nut");
 ::include("mod_wuxia/systems/wx_shanhai_boss_catalog_s3_s4_s5.nut");
+::include("mod_wuxia/systems/wx_boss_duels.nut");
 ::Wuxia.ShanHaiBossLaws.registerAllBossKineticProfiles();
 ::include("mod_wuxia/systems/wx_martial_streams.nut");
 ::include("mod_wuxia/systems/wx_beast_craft_system.nut");

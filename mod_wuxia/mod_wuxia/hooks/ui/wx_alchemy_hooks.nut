@@ -1990,7 +1990,8 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 			isHiddenMutation = ("IsHiddenMutation" in f) && f.IsHiddenMutation,
 			minAuxCount      = f.MinAuxCount,
 			targetPotency    = f.TargetPotency,
-			silverCost       = ::Math.max(50, ::Math.floor(f.SilverCost * mastery.CostMult)),
+			baseSilverCost   = f.SilverCost,
+			silverCost       = ::Math.max(45, ::Math.floor(f.SilverCost * mastery.CostMult)),
 			ownedCount       = (f.PillID in ownedPills) ? ownedPills[f.PillID] : 0,
 			hasAutoIngredients = ("IngredientsReady" in autoPv) && autoPv.IngredientsReady,
 			canAutoBrew      = autoPv.Ok,
@@ -2038,7 +2039,8 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 			{
 				if (!(qk in ::Wuxia.Forge.QuenchCatalysts)) continue;
 				local qc = ::Wuxia.Forge.QuenchCatalysts[qk];
-				local qf = ::Wuxia.Forge.findQuenchIngredient(qk, stash);
+				local qf = ::Wuxia.Forge.findQuenchIngredient(qk, stash, 1);
+				local qLock = ::Wuxia.Forge.findQuenchIngredient(qk, stash, 2);
 				uiQuenches.push({
 					id         = qc.ID,
 					name       = qc.Name,
@@ -2047,6 +2049,8 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 					affixTitle = qc.AffixTitle,
 					affixDesc  = qc.AffixDesc,
 					available  = qf.Found,
+					lockAvailable = qLock.Found,
+					lockMatName = qLock.Name,
 					matName    = qf.Name
 				});
 			}
@@ -2173,6 +2177,8 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 		herbCodex              = uiHerbCodex,
 		formulas               = uiFormulas,
 		freeRules              = uiFreeRules,
+		meridianGenerates      = ::Wuxia.Config.Alchemy.MeridianRelations.Generates,
+		meridianOvercomes      = ::Wuxia.Config.Alchemy.MeridianRelations.Overcomes,
 		discoveredFormulaCount = uiFormulas.len(),
 		totalFormulaCount      = totalFormulaCount,
 		costMult               = mastery.CostMult,

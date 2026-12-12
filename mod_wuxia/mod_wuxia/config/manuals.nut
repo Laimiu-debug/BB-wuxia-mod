@@ -55,15 +55,15 @@
 		Element = null,
 		WeaponTypes = ["Sword"],
 		Icon = "ui/perks/wx_manual_jichujian.png",
-		Description = "武馆常见的基础剑法，提升持剑准头并降低出剑内息消耗。",
+		Description = "同一招位逐重学会起剑、流云、归风。起剑留下破绽，可让同伴接招。",
 		BasePrice = 350,
 		FragmentsNeeded = 0,
 		AllowFragmentLearn = false,
 		Requirements = {},
 		Levels = [
-			{ ExpNeeded = 0,   Stats = { MeleeSkill = 1 },                      GrantSkills = [], Flags = { WeaponQiDiscount = 0.08 }, Summary = "持剑武艺 +1，剑招内息消耗 -8%。" },
-			{ ExpNeeded = 80,  Stats = { MeleeSkill = 2, MeleeDefense = 1 },    GrantSkills = [], Flags = { WeaponQiDiscount = 0.14 }, Summary = "持剑武艺 +2，招架 +1，剑招消耗 -14%。" },
-			{ ExpNeeded = 180, Stats = { MeleeSkill = 3, MeleeDefense = 2 },    GrantSkills = ["actives.wx_sword_combo"], Flags = { WeaponQiDiscount = 0.20 }, Summary = "持剑武艺 +3，招架 +2，剑招消耗 -20%；习得「清风连环剑」。" }
+			{ ExpNeeded = 0,   Stats = { MeleeSkill = 1 },                      GrantSkills = ["actives.wx_sword_combo"], Flags = { WeaponQiDiscount = 0.08 }, Summary = "持剑武艺 +1，剑招消耗 -8%。每回合可用一次起剑。" },
+			{ ExpNeeded = 80,  Stats = { MeleeSkill = 2, MeleeDefense = 1 },    GrantSkills = ["actives.wx_sword_combo"], Flags = { WeaponQiDiscount = 0.14 }, Summary = "持剑武艺 +2，招架 +1，剑招消耗 -14%。起剑命中可接流云，凝出气剑。" },
+			{ ExpNeeded = 180, Stats = { MeleeSkill = 3, MeleeDefense = 2 },    GrantSkills = ["actives.wx_sword_combo"], Flags = { WeaponQiDiscount = 0.20 }, Summary = "持剑武艺 +3，招架 +2，剑招消耗 -20%。流云命中后可在下回合接归风。" }
 		]
 	},
 

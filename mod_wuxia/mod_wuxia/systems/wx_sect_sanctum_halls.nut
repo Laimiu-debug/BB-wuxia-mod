@@ -1072,7 +1072,7 @@
 // -----------------------------------------------------------------------------
 // 4. 【知客堂 · 宗门法帖试炼 & 本门药庐】(`sanctumHandleQuest` & `sanctumBuyHerbs`)
 // -----------------------------------------------------------------------------
-::Wuxia.SectRelations.getSanctumQuestInfo <- function( _sectID )
+::Wuxia.SectRelations.getSanctumQuestInfo <- function( _sectID, _withPages = false )
 {
 	if (!("World" in getroottable()) || ::World == null || ::World.Flags == null)
 		return { active = false, canComplete = false, cd = 0, label = "接领宗门法帖差事", detail = "" };
@@ -1136,15 +1136,22 @@
 	// qType == 3: Contribute any 2 spare manual pages from 藏经阁
 	local maps = ::Wuxia.Library.getOwnedMaps();
 	local totalPages = 0;
-	foreach (_m, pCnt in maps.Pages)
+	local choices = [];
+	foreach (mid, pCnt in maps.Pages)
+	{
+		if (pCnt <= 0 || !(mid in ::Wuxia.Config.Manuals)) continue;
 		totalPages += pCnt;
+		if (_withPages) choices.push({ id = mid, name = ::Wuxia.Config.Manuals[mid].Name, count = pCnt });
+	}
+	if (_withPages) choices.sort(@(a,b) a.id <=> b.id);
 	local readyP = (totalPages >= 2);
 	return {
 		active      = true,
 		canComplete = readyP,
+		pageChoices = choices,
 		cd          = 0,
-		label       = readyP ? "奉卷缴令 · 校勘残页(可交付!)" : ("校勘法帖(藏经阁残页" + totalPages + "/2)"),
-		detail      = "当前法帖：自藏经阁奉交任意 2 张武学残页供本门长老校勘武库（现存：" + totalPages + " 张）"
+		label       = readyP ? "挑选两张残页" : ("校勘法帖(藏经阁残页" + totalPages + "/2)"),
+		detail      = "当前法帖：亲选两张残页供长老校勘，确认后才会扣除（现存：" + totalPages + " 张）"
 	};
 };
 
@@ -1218,7 +1225,29 @@
 	return out;
 };
 
-::Wuxia.SectRelations.sanctumHandleQuest <- function( _sectID )
+::Wuxia.SectRelations.turnInSelectedPages <- function( _selected )
+{
+	if (typeof _selected != "array" || _selected.len() != 2)
+		return { ok = false, reason = "请先选定两张残页。" };
+	local need = {};
+	foreach (mid in _selected)
+	{
+		if (typeof mid != "string" || !(mid in ::Wuxia.Config.Manuals))
+			return { ok = false, reason = "卷册无效，未扣除残页。" };
+		need[mid] <- (mid in need) ? need[mid] + 1 : 1;
+	}
+	local after = {};
+	foreach (mid, count in need)
+	{
+		local have = ::Wuxia.Library.getPageCount(mid);
+		if (have < count) return { ok = false, reason = "残页数量已变，未扣除任何残页。请重新挑选。" };
+		after[mid] <- have - count;
+	}
+	foreach (mid, count in after) ::Wuxia.Library.setPageCount(mid, count);
+	return { ok = true };
+};
+
+::Wuxia.SectRelations.sanctumHandleQuest <- function( _sectID, _selected = null )
 {
 	if (!(_sectID in ::Wuxia.Config.Sects))
 		return { ok = false, reason = "未找到该江湖宗门。" };
@@ -1233,6 +1262,8 @@
 		return { ok = false, reason = "当前与【" + sect.Name + "】敌意深重（交情 " + rel + "），知客僧道拒发法帖（可先赴城镇易容阁敛息缓和）。" };
 
 	local qType = ::World.Flags.has("wx_sq_type_" + _sectID) ? ::World.Flags.getAsInt("wx_sq_type_" + _sectID) : 0;
+	if (_selected != null && qType != 3)
+		return { ok = false, reason = "法帖已经变更，请重新查看。" };
 	if (qType <= 0)
 	{
 		local cd = ::Wuxia.SectRelations.getTeaCooldownLeft("quest", _sectID, 3);
@@ -1288,25 +1319,8 @@
 	}
 	else if (qType == 3)
 	{
-		local maps = ::Wuxia.Library.getOwnedMaps();
-		local remNeed = 2;
-		local pKeys = [];
-		foreach (mid, cnt in maps.Pages)
-		{
-			if (cnt > 0) pKeys.push(mid);
-		}
-		pKeys.sort();
-		foreach (mid in pKeys)
-		{
-			if (remNeed <= 0) break;
-			local curP = ::Wuxia.Library.getPageCount(mid);
-			local take = ::Math.min(remNeed, curP);
-			if (take > 0)
-			{
-				::Wuxia.Library.setPageCount(mid, curP - take);
-				remNeed -= take;
-			}
-		}
+		local paid = ::Wuxia.SectRelations.turnInSelectedPages(_selected);
+		if (!paid.ok) return paid;
 	}
 
 	::World.Flags.set("wx_sq_type_" + _sectID, 0);

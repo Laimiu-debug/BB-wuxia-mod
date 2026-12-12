@@ -1151,7 +1151,7 @@
 			};
 		}
 		local questInfo = (isAtThisSanctum && ("getSanctumQuestInfo" in ::Wuxia.SectRelations))
-			? ::Wuxia.SectRelations.getSanctumQuestInfo(sid)
+			? ::Wuxia.SectRelations.getSanctumQuestInfo(sid, true)
 			: null;
 
 		local regKey = ("Region" in s) ? s.Region : "plains";
@@ -1545,7 +1545,8 @@
 		if (!_allowSanctum)
 			return { ok = false, reason = "须亲赴该派【独立山门】知客堂，方可揭领或复命宗门法帖！" };
 		local sid = (typeof _data == "array" && _data.len() > 0) ? _data[0] : ("" + _data);
-		local op = ::Wuxia.SectRelations.sanctumHandleQuest(sid);
+		local selected = (typeof _data == "array" && _data.len() == 3) ? [_data[1], _data[2]] : null;
+		local op = ::Wuxia.SectRelations.sanctumHandleQuest(sid, selected);
 		if (!op.ok) return op;
 		local payload = ::Wuxia.UI.buildSectRelationsDirectory(_allowTeaHouse, _allowSanctum);
 		payload.actionMessage <- op.message;

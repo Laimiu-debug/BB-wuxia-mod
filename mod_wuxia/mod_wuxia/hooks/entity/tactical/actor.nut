@@ -154,7 +154,9 @@
 	{
 		q.onDamageReceived = @(__original) function( _attacker, _skill, _hitInfo )
 		{
+			local duet = ("WX_Duel" in this.m) ? ::Wuxia.BossDuels.prepare(this, _attacker, _skill, _hitInfo) : null;
 			local ret = __original(_attacker, _skill, _hitInfo);
+			if (duet != null) ::Wuxia.BossDuels.resolve(this, _attacker, duet);
 			if (this.isAlive() && ("TileField" in ::Wuxia))
 				::Wuxia.TileField.onActorDamagedOnTile(this);
 			return ret;
@@ -179,6 +181,7 @@
 	{
 		q.onTurnStart = @(__original) function()
 		{
+			if ("WX_Duel" in this.m) ::Wuxia.BossDuels.onTurnStart(this);
 			if ("CombatRules" in ::Wuxia && "bumpTacticalAuraEpoch" in ::Wuxia.CombatRules)
 				::Wuxia.CombatRules.bumpTacticalAuraEpoch();
 			__original();
@@ -193,6 +196,7 @@
 	{
 		q.onCombatFinished = @(__original) function()
 		{
+			if ("WX_Duel" in this.m) delete this.m.WX_Duel;
 			if ("CombatRules" in ::Wuxia && "bumpTacticalAuraEpoch" in ::Wuxia.CombatRules)
 				::Wuxia.CombatRules.bumpTacticalAuraEpoch();
 			if (("WX_Motion" in this.m) && this.m.WX_Motion != null && ("VFX" in ::Wuxia) && ("clearActorMotion" in ::Wuxia.VFX))
@@ -211,6 +215,7 @@
 		local shTrait = ("ShanHai" in ::Wuxia && "findBossTrait" in ::Wuxia.ShanHai) ? ::Wuxia.ShanHai.findBossTrait(skills) : skills.getSkillByID("special.wx_shanhai_boss_trait");
 		if (shTrait != null)
 		{
+				if ("WX_Duel" in this.m) ::Wuxia.BossDuels.tooltip(this, shTrait, ret);
 			ret.push({
 				id = 97,
 				type = "text",

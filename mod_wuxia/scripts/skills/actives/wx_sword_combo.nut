@@ -4,7 +4,7 @@
 // Stage 2 (`三式·惊鸿归风`, 4 AP / 15 Qi): Finisher (+14 Hit, +10% Pen, detonates `破绽` for +8 Qi & spawns a 2nd `气剑残影`) -> resets to Stage 0
 
 this.wx_sword_combo <- this.inherit("scripts/skills/actives/wx_move_base", {
-	m = {},
+	m = { WX_FormLimit = 3, WX_Started = false },
 
 	function create()
 	{
@@ -44,15 +44,35 @@ this.wx_sword_combo <- this.inherit("scripts/skills/actives/wx_move_base", {
 			{
 				Stage = 1, AP = 4, Fatigue = 14, HitAdd = 12, DmgMult = 1.05, PenAdd = 0.05,
 				Name = "清风连环剑·二式流云",
-				Description = "剑宗同槽三叠连剑【二式·承接】：4 AP 随风递剑（命中 +12、总伤 +5%、穿甲 +5%），在目标身畔凝出一柄【驻场气剑残影】，并将此槽翻转为终结技【三式·惊鸿归风】！"
+				Description = "剑宗同槽三叠连剑【二式·承接】：4 AP 随风递剑（命中 +12、总伤 +5%、穿甲 +5%），在目标身畔凝出一柄【驻场气剑残影】，同槽转为【三式·惊鸿归风】，可留到下回合。"
 			},
 			{
 				Stage = 2, AP = 4, Fatigue = 15, HitAdd = 14, DmgMult = 1.16, PenAdd = 0.10,
 				Name = "清风连环剑·三式归风",
-				Description = "剑宗同槽三叠连剑【三式·终结】：4 AP 剑气贯虹（命中 +14、总伤 +16%、穿甲 +10%），引爆【破绽】回补 8 内息、再凝一柄【驻场气剑残影】，随后收剑归元！"
+				Description = "剑宗同槽三叠连剑【三式·终结】：4 AP 剑气贯虹（命中 +14、总伤 +16%、穿甲 +10%），耗掉已有【破绽】且目标存活时回气至多 8 点，再凝一柄【驻场气剑残影】，随后收剑归元！"
 			}
 		];
 	}
+
+	function getDescription()
+	{
+		if (this.m.WX_FormLimit == 1)
+			return "起剑每回合一次，武艺 +10，伤害 92%。命中留下破绽，同伴下一击伤害提高 15%。二重可接流云。";
+		if (this.m.WX_FormLimit == 2)
+			return this.wxGetActiveComboForm().Stage == 0
+				? "起剑每回合一次，武艺 +10，伤害 92%。命中留下破绽，本回合可接流云，也可让同伴接招。"
+				: "流云武艺 +12，伤害 +5%，穿甲至多 +5%。命中凝出气剑，随后收剑。三重可接归风。";
+		return this.wx_move_base.getDescription();
+	}
+
+	function isUsable()
+	{
+		if (this.m.WX_FormLimit < 3 && this.m.WX_Started && this.wxGetActiveComboForm().Stage == 0) return false;
+		return this.wx_move_base.isUsable();
+	}
+
+	function onTurnStart() { this.m.WX_Started = false; }
+	function onCombatFinished() { this.m.WX_Started = false; }
 
 	function onAnySkillUsed( _skill, _targetEntity, _properties )
 	{
@@ -63,7 +83,7 @@ this.wx_sword_combo <- this.inherit("scripts/skills/actives/wx_move_base", {
 			{
 				_properties.MeleeSkill += cf.HitAdd;
 				_properties.DamageTotalMult *= cf.DmgMult;
-				if (cf.PenAdd > 0.0) _properties.DamageDirectAdd += cf.PenAdd;
+				if (cf.PenAdd > 0.0) ::Wuxia.Streams.addCappedPen(_properties, cf.PenAdd);
 			}
 			else
 			{
@@ -74,9 +94,11 @@ this.wx_sword_combo <- this.inherit("scripts/skills/actives/wx_move_base", {
 
 	function onUse( _user, _targetTile )
 	{
-		local stage = ("Streams" in ::Wuxia) ? ::Wuxia.Streams.getComboStage(_user, this.m.ID) : 0;
+		local stage = this.wxGetActiveComboForm().Stage;
+		if (stage == 0) this.m.WX_Started = true;
 		::Wuxia.VFX.playSkillVfx(this, _user, _targetTile, (::Wuxia.hasMember(this.m, "WX_VfxBrush")) ? this.m.WX_VfxBrush : null);
 		local target = _targetTile.getEntity();
+		local receipt = stage == 2 ? ::Wuxia.CombatRules.captureOpening(target) : null;
 		local hit = this.attackEntity(_user, target);
 
 		if (hit && target != null && target.isAlive())
@@ -85,26 +107,17 @@ this.wx_sword_combo <- this.inherit("scripts/skills/actives/wx_move_base", {
 			{
 				this.wxApplyStatusToTarget(target, "effects.wx_status_opening", "scripts/skills/effects/wx_status_opening");
 			}
-			else if (stage == 1)
-			{
-				::Wuxia.Streams.spawnSwordNode(_user, _targetTile);
-			}
 			else
 			{
 				::Wuxia.Streams.spawnSwordNode(_user, _targetTile);
-				local tsk = target.getSkills();
-				if (tsk != null && tsk.hasSkill("effects.wx_status_opening"))
-				{
-					tsk.removeByID("effects.wx_status_opening");
-					::Wuxia.CombatRules.restoreQi(_user, 8);
-				}
+				if (stage == 2) ::Wuxia.CombatRules.redeemOpening(receipt, _user, target, this, false);
 			}
 		}
 
 		if ("Streams" in ::Wuxia)
 		{
-			if (hit)
-				::Wuxia.Streams.advanceComboStage(_user, this.m.ID, 3, false);
+			if (hit && this.m.WX_FormLimit > 1)
+				::Wuxia.Streams.advanceComboStage(_user, this.m.ID, this.m.WX_FormLimit, stage == 1 && this.m.WX_FormLimit == 3);
 			else
 				::Wuxia.Streams.resetComboStage(_user, this.m.ID);
 		}

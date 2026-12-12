@@ -2,6 +2,23 @@
 
 ::Wuxia.CombatRules.TacticalAuraEpoch <- 1;
 
+// Martial skills and gear can contribute in either order. Clamp the final bonus
+// on the per-attack copy, leaving the weapon's intrinsic DirectDamageMult intact.
+if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
+{
+	::Wuxia.HooksMod.hook("scripts/skills/skill_container", function( q )
+	{
+		q.buildPropertiesForUse = @(__original) function( _skill, _targetEntity = null )
+		{
+			local props = __original(_skill, _targetEntity);
+			if (props != null && props.DamageDirectAdd > 0.25 && _skill != null && _skill.m.IsWeaponSkill
+				&& (this.hasSkill("special.wx_martial_container") || ::Wuxia.hasMember(_skill, "wxResolveTagMechanic")))
+				props.DamageDirectAdd = 0.25;
+			return props;
+		};
+	});
+}
+
 ::Wuxia.CombatRules.bumpTacticalAuraEpoch <- function()
 {
 	::Wuxia.CombatRules.TacticalAuraEpoch += 1;
@@ -300,6 +317,34 @@
 	local curFat = _actor.getFatigue();
 	local nextFat = ::Math.max(0, curFat - _amount);
 	_actor.setFatigue(nextFat);
+};
+
+// Capture only the pre-existing opening. Its effect may be removed and even
+// re-applied by the time attackEntity returns. Never consume the successor.
+::Wuxia.CombatRules.captureOpening <- function( _target )
+{
+	if (_target == null || !_target.isAlive() || _target.getSkills() == null) return null;
+	local eff = _target.getSkills().getSkillByID("effects.wx_status_opening");
+	if (eff == null || !("WX_Window" in eff.m) || eff.m.WX_Window == null || eff.m.WX_Window.Spent) return null;
+	return { Target = _target.getID(), Window = eff.m.WX_Window };
+};
+
+::Wuxia.CombatRules.redeemOpening <- function( _receipt, _user, _target, _skill, _chase )
+{
+	if (_receipt == null || _user == null || !_user.isAlive() || _target == null
+		|| !_target.isAlive() || _receipt.Target != _target.getID()) return false;
+	local w = _receipt.Window;
+	if (!w.Spent || w.Redeemed || w.Actor != _user.getID() || w.Skill != _skill.getID()) return false;
+	w.Redeemed = true;
+	local before = _user.getFatigue();
+	this.restoreQi(_user, 8);
+	local follow = _chase && _target.getHitpoints() > 11;
+	if (follow) _target.setHitpoints(_target.getHitpoints() - 10);
+	if ("TileField" in ::Wuxia && ::Wuxia.TileField.isLiveTactical() && ::Wuxia.isOnMap(_target)
+		&& _target.getTile().IsVisibleForPlayer && "EventLog" in ::Tactical && ::Tactical.EventLog != null)
+		::Tactical.EventLog.log("【破绽引爆】" + _user.getName() + "回气 " + (before - _user.getFatigue())
+			+ (follow ? "，" + _target.getName() + "额外损失 10 气血。" : "。"));
+	return true;
 };
 
 ::Wuxia.CombatRules.spendQi <- function( _actor, _amount )
