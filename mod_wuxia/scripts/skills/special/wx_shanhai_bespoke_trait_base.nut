@@ -159,7 +159,11 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 
 	function onCombatStarted()
 	{
+		local actor = this.getContainer() != null ? this.getContainer().getActor() : null;
+		if (!::Wuxia.ShanHai.claimDeployment(actor)) return;
 		this.m.RoundCount = 0;
+		this.m.WX_KeepExposed <- false;
+		this.m.WX_PreyName <- "";
 		this.m.OrificeStacks = 0;
 		this.m.OrificeRuptured = false;
 		this.m.LastEnemySkills = [];
@@ -184,7 +188,6 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 		this.m.InternalBreakPts = 0;
 		this.m.InternalBroken = false;
 
-		local actor = this.getContainer() != null ? this.getContainer().getActor() : null;
 		local spec = this.getSpec();
 		if (actor == null || spec == null) return;
 
@@ -283,8 +286,9 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 		if (this.m.BossKey == "jiuwei")
 		{
 			local n = this.countAliveTotems(actor);
-			::Wuxia.BossDuels.cue(actor, "wx_finger_acupoint_02", "wx_vfx_07");
-			::Wuxia.BossDuels.note("【狐灯破碎】余灯 " + n + "，实伤减免 " + n * 16 + "%。" + (n == 0 ? "换影与替命已断。" : "") + "九尾反噬露隙。");
+			local result = ::Wuxia.BossDuels.breakLight(actor, this, _partKey);
+			::Wuxia.BossDuels.cue(actor, "wx_fox_crack", "wx_vfx_07");
+			::Wuxia.BossDuels.note("【狐灯破碎】" + result + "余灯 " + n + "，实伤减免 " + ::Math.round(n * spec.TotemShieldPerUnit * 100) + "%。" + (n == 0 ? "换影与替命已断。" : "") + "九尾反噬露隙。");
 		}
 
 		// Bespoke Totem-Break Myths:
@@ -322,11 +326,14 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 		this.m.KillAPUsedThisTurn = false;
 		this.m.SwapUsedThisTurn = false;
 		this.m.FollowUpUsedThisTurn = false;
-		this.m.BellyExposed = false;
+		this.m.BellyExposed = ("WX_KeepExposed" in this.m) && this.m.WX_KeepExposed;
+		this.m.WX_KeepExposed <- false;
 		if (this.m.DeafenedTurns > 0) this.m.DeafenedTurns -= 1;
 
 		if (spec.StructureMode == "segments" || (spec.StructureMode == "appendages" && this.m.BrokenPartsMap.len() == 0) || (spec.StructureMode == "totems" && this.m.BrokenPartsMap.len() == 0))
 			this.spawnMultiBodyStructure(actor);
+
+		if (this.m.BossKey == "gonggong") ::Wuxia.BossDuels.advanceTide(actor);
 
 		// Track movement distance for Zhujian《行衔尾·居蟠尾》& Yingzhao《徇于四海》
 		if (::Wuxia.isOnMap(actor) && actor.getTile() != null)
@@ -387,6 +394,12 @@ this.wx_shanhai_bespoke_trait_base <- this.inherit("scripts/skills/skill", {
 
 		if ("ShanHaiBossLaws" in ::Wuxia && "onBossBeforeDamage" in ::Wuxia.ShanHaiBossLaws)
 			::Wuxia.ShanHaiBossLaws.onBossBeforeDamage(this, actor, spec, _attacker, _skill, _hitInfo, _properties);
+	}
+
+	function onDamageReceived( _attacker, _damageHitpoints, _damageArmor )
+	{
+		if (this.m.BossKey == "jiuwei" && this.getContainer() != null)
+			::Wuxia.BossDuels.guardFox(this.getContainer().getActor(), this, _damageHitpoints);
 	}
 
 	function onTargetHit( _skill, _targetEntity, _bodyPart, _damageInflictedHitpoints, _damageInflictedArmor )

@@ -11,7 +11,9 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 		q.buildPropertiesForUse = @(__original) function( _skill, _targetEntity = null )
 		{
 			local props = __original(_skill, _targetEntity);
-			if (props != null && props.DamageDirectAdd > 0.25 && _skill != null && _skill.m.IsWeaponSkill
+			if (props != null && props.DamageDirectAdd > 0.25 && _skill != null
+				&& ((::Wuxia.hasMember(_skill, "m") && ::Wuxia.hasMember(_skill.m, "IsWeaponSkill") && _skill.m.IsWeaponSkill)
+					|| (::Wuxia.hasMember(_skill, "isAttack") && _skill.isAttack()))
 				&& (this.hasSkill("special.wx_martial_container") || ::Wuxia.hasMember(_skill, "wxResolveTagMechanic")))
 				props.DamageDirectAdd = 0.25;
 			return props;
@@ -189,6 +191,7 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 	local items = actor == null ? null : actor.getItems();
 	local weapon = items == null ? null : items.getItemAtSlot(::Const.ItemSlot.Mainhand);
 
+	local sameFamily = {};
 	foreach (s in _container.m.Slots)
 	{
 		if (s.ManualID == null || s.Tier <= 0) continue;
@@ -211,6 +214,15 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 			local value = delta;
 			if (def.Category == "neigong" && s.SlotIndex != 0 && (stat == "Stamina" || stat == "FatigueRecoveryRate"))
 				value = ::Math.floor(value * 0.5);
+			// Two evasive styles cannot double the initiative converted to defense.
+			// Other sources (traits, equipment, a different discipline) stay separate.
+			if (value > 0 && ((def.Category == "qinggong" && stat == "Initiative")
+				|| (def.Category == "henglian" && stat == "Hitpoints")))
+			{
+				local prior = stat in sameFamily ? sameFamily[stat] : 0;
+				sameFamily[stat] <- ::Math.max(prior, value);
+				value = sameFamily[stat] - prior;
+			}
 			if (!(stat in agg.Stats)) agg.Stats[stat] <- value;
 			else if (stat == "MeleeSkill" || stat == "MeleeDefense" || stat == "RangedSkill" || stat == "RangedDefense")
 				agg.Stats[stat] = ::Math.max(agg.Stats[stat], value);
@@ -324,14 +336,16 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 ::Wuxia.CombatRules.captureOpening <- function( _target )
 {
 	if (_target == null || !_target.isAlive() || _target.getSkills() == null) return null;
-	local eff = _target.getSkills().getSkillByID("effects.wx_status_opening");
+	local sk = _target.getSkills();
+	if (!::Wuxia.hasMember(sk, "getSkillByID")) return null;
+	local eff = sk.getSkillByID("effects.wx_status_opening");
 	if (eff == null || !("WX_Window" in eff.m) || eff.m.WX_Window == null || eff.m.WX_Window.Spent) return null;
 	return { Target = _target.getID(), Window = eff.m.WX_Window };
 };
 
 ::Wuxia.CombatRules.redeemOpening <- function( _receipt, _user, _target, _skill, _chase )
 {
-	if (_receipt == null || _user == null || !_user.isAlive() || _target == null
+	if (_receipt == null || _skill == null || _user == null || !_user.isAlive() || _target == null
 		|| !_target.isAlive() || _receipt.Target != _target.getID()) return false;
 	local w = _receipt.Window;
 	if (!w.Spent || w.Redeemed || w.Actor != _user.getID() || w.Skill != _skill.getID()) return false;
@@ -555,7 +569,7 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 	["actives.wx_henglian_tongtou"]= "push_advance",
 	["actives.wx_shield_bash_qi"]  = "push_advance",
 
-	// 4. 破绽引爆 (`detonate_opening`): Ignore shield & +8 Hit vs Opening; detonate Opening for +8 Qi & +10 direct dmg
+	// 4. 破绽引爆 (`detonate_opening`): +12 skill, up to +6% penetration. Spend an existing mark for up to 8 Qi. Chase only above 11 HP.
 	["actives.wx_sword_dugu"]      = "detonate_opening",
 	["actives.wx_sword_qinggang"]  = "detonate_opening",
 	["actives.wx_sword_miejian"]   = "detonate_opening",

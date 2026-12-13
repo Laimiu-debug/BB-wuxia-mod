@@ -1,0 +1,128 @@
+/* Main town footer. Mail is on the left and Leave retains the stock center. */
+.world-town-screen .wx-walk-gate {
+	-webkit-appearance: none; position: absolute; right: 3.1rem; top: 0; bottom: 0;
+	width: 23rem; height: 4.3rem; margin: auto 0; padding: 0 1rem; outline: none; border: 0;
+	background: url("coui://gfx/ui/skin/button_04_default.png") center no-repeat; background-size: 100% 100%;
+	font: 1.65rem/4.3rem 'Microsoft YaHei','SimSun',sans-serif; text-align: center; color: #dda21f;
+	text-shadow: 1px 1px 1px #000,-1px -1px 1px #000; cursor: pointer;
+}
+.world-town-screen .wx-walk-gate:hover { color: #ffe28a; background-image: url("coui://gfx/ui/skin/button_04_hovered.png"); }
+.world-town-screen .wx-walk-gate:active { background-image: url("coui://gfx/ui/skin/button_04_pressed.png"); }
+.wx-walk-gate img { width: 4.1rem; height: 3.8rem; margin-right: .7rem; vertical-align: middle; }
+.wx-walk-gate span { vertical-align: middle; }
+.wx-sect-quest-tracker .wx-walk-track .wx-sqt-look { width: 8.45rem; }
+.wx-walk-book .wx-walk-rest {
+	position: absolute; top: 1.34rem; left: .56rem; padding: 0; width: 12rem; height: 3.65rem;
+	font-size: 1.61rem; line-height: 3.65rem; margin: 0;
+}
+.wx-walk-cover {
+	z-index: 440; background: rgba(7,4,0,.68); white-space: nowrap; outline: none;
+	pointer-events: auto;
+}
+.wx-walk-cover:before { content: ""; display: inline-block; height: 100%; vertical-align: middle; }
+.wx-walk-cover .wx-walk-book { width: 96%; max-width: 96rem; padding: 0 1.52rem 1.05rem; }
+.wx-walk-book .wx-jy-head { padding-top: .6rem; height: 6.55rem; }
+.wx-walk-book .wx-jy-sub { font-style: normal; }
+.wx-walk-book .wx-jy-close { right: .6rem; }
+.wx-walk-book .wx-walk-table { position: relative; height: 47.4rem; }
+.wx-walk-book .wx-walk-rack { position: absolute; left: 0; top: 0; bottom: 0; width: 22.3rem; }
+.wx-walk-tabs { position: absolute; top: 4.65rem; right: .9rem; bottom: .9rem; left: .9rem; }
+.wx-journey .wx-walk-topic {
+	display: block; height: 16%; margin-bottom: .95%; padding: .45rem .3rem .45rem 7.05rem;
+	text-align: left; white-space: nowrap;
+}
+.wx-walk-topic img { position: absolute; left: .44rem; width: 6.15rem; height: 5.65rem; top: .56rem; }
+.wx-walk-place {
+	font: 600 1.85rem/2.65rem 'BBMOD Map','STSong','SimSun',serif; color: #f0c477;
+}
+.wx-walk-skill { color: #c8b08d; font: 1.46rem/2.2rem 'Microsoft YaHei','SimSun',sans-serif; }
+.wx-walk-topic.is-selected .wx-walk-place { color: #ffe397; }
+.wx-walk-topic .wx-walk-tag {
+	position: absolute; right: .7rem; top: 1.15rem; text-align: center;
+	font: 1.35rem/1.7rem 'Microsoft YaHei','SimSun',sans-serif; color: #c7ab7f;
+}
+.wx-walk-topic .wx-walk-tag.is-owned {
+	top: .85rem; color: #ffd190; padding: .07rem .28rem .15rem; border: 1px solid #b47b42;
+	background: #7f2814; font: bold 1.56rem/1.8rem 'SimSun',serif;
+	-webkit-transform: rotate(-7deg); transform: rotate(-7deg);
+}
+.wx-walk-right { position: absolute; top: 0; bottom: 0; left: 22.9rem; right: 0; }
+.wx-walk-scene {
+	position: absolute; top: .5rem; left: .8rem; right: .8rem; height: 18.4rem;
+	background-color: #342717; background-size: cover; background-position: center center;
+	box-shadow: 0 0 0 .16rem #281a0e, 0 0 0 .26rem #9b733f, 0 .32rem .65rem #110c05, inset 0 0 1.4rem .25rem #2a1609;
+}
+.wx-walk-book .wx-walk-frame { position: absolute; top: 19.68rem; bottom: 7.9rem; left: 0; right: 0; }
+.wx-walk-book .wx-walk-leaf {
+	top: .92rem; left: 1rem; right: 1rem; bottom: .94rem; padding: .9rem 2.1rem;
+	font-size: 1.81rem; line-height: 2.6rem;
+}
+.wx-walk-subject {
+	color: #6e210e; font-size: 1.98rem; font-weight: bold; margin-bottom: .24rem;
+	line-height: 2.76rem;
+}
+.wx-walk-prose { text-indent: 1.95em; }
+.wx-walk-use { color: #633310; font-size: 1.68rem; line-height: 2.45rem; margin-top: .38rem; }
+.wx-walk-quote { color: #65421d; font-size: 1.64rem; line-height: 2.35rem; margin-top: .26rem; }
+.wx-walk-keepsake { width: 10rem; float: right; margin: .43rem 0 .2rem .7rem; text-align: center; }
+.wx-walk-keepsake img { width: 9rem; height: 8.6rem; display: block; margin: auto; }
+.wx-walk-sign { color: #722e10; font: bold 1.66rem/2.2rem 'SimSun',serif; }
+.wx-walk-foot { position: absolute; bottom: 0; left: .6rem; right: .6rem; height: 7.8rem; text-align: center; }
+.wx-walk-tip {
+	font-size: 1.47rem; line-height: 2.85rem; height: 3rem; white-space: nowrap; overflow: hidden;
+	text-overflow: ellipsis; color: #e6c998;
+}
+.wx-journey .wx-walk-action { width: 30.5%; max-width: 30rem; margin: 0 .25rem; white-space: nowrap; font-size: 1.57rem; }
+.wx-walk-book .wx-walk-action:first-child:nth-last-child(2), .wx-walk-book .wx-walk-action:first-child:nth-last-child(2) ~ button,
+.wx-walk-book .wx-walk-action:only-child { width: 45%; }
+.wx-walk-book.is-waiting button { cursor: wait; }
+.wx-walk-book .wx-walk-bottom {
+	position: relative; min-height: 5.75rem; margin: .3rem .2rem 0;
+	background: url("coui://gfx/ui/skin/line_gold.png") top center no-repeat; background-size: 100% .32rem;
+}
+.wx-walk-stock { position: absolute; width: 35rem; top: 1.25rem; left: .9rem; line-height: 3.5rem; white-space: nowrap; }
+.wx-walk-stock span { display: inline-block; margin-right: 1.06rem; color: #e4cf91; }
+.wx-walk-stock img { vertical-align: middle; margin-right: .22rem; width: 2.8rem; height: 2.8rem; }
+.wx-walk-stock strong { font-size: 1.63rem; font-family: Georgia,'Times New Roman',serif; vertical-align: middle; }
+.wx-walk-note {
+	display: table-cell; width: 95rem; height: 5.55rem; padding: .44rem 1.15rem 0 36.6rem;
+	vertical-align: middle; font-size: 1.5rem; line-height: 2.12rem; text-align: right; color: #d1b283;
+}
+.wx-walk-note.is-new { color: #ffe2a2; }
+.wx-walk-who {
+	margin: .44rem auto 0; padding: .25rem 6.5rem .25rem 12.5rem; width: 47rem; position: relative;
+	border-top: 1px solid #ae915d;
+}
+.wx-walk-who img { position: absolute; left: 5.65rem; top: .15rem; width: 5.55rem; height: 5.55rem; }
+.wx-walk-person { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-walk-amount { color: #3f5128; font-size: 1.75rem; }
+.wx-walk-who .wx-jy-close { top: .8rem; font: 2.85rem/3.8rem Georgia,serif; }
+.wx-walk-who .wx-walk-prev { left: .3rem; right: auto; }
+.wx-walk-who .wx-walk-next { right: .3rem; }
+
+.wx-walk-book .wx-walk-invite {
+	position: absolute; left: 1rem; top: .63rem; width: 20.2rem; height: 3.58rem; margin: 0;
+	color: #ffde83; font-size: 1.81rem; line-height: 3.5rem; padding: 0;
+}
+.wx-walk-marks { text-align: center; margin: 0 0 .5rem; white-space: nowrap; }
+.wx-walk-token {
+	-webkit-appearance: none; display: inline-block; vertical-align: top; white-space: nowrap;
+	padding: .16rem 0; margin: 0 .2rem; width: 15.7%; color: #662e14; cursor: pointer;
+	border: .1rem solid transparent; outline: none; background: none; font: bold 1.46rem/1.98rem 'Microsoft YaHei','SimSun',sans-serif;
+}
+.wx-walk-token img { display: block; width: 4.74rem; height: 4.55rem; margin: 0 auto; }
+.wx-walk-token:hover, .wx-walk-token:focus, .wx-walk-token.is-lit { border-color: #9e713b; color: #7e1d0d; background: rgba(144,89,8,.13); }
+.wx-walk-book .wx-walk-token, .wx-walk-book .wx-walk-caption { text-shadow: none; color: #542e12; }
+.wx-walk-book .wx-walk-token.is-lit .wx-walk-caption { color: #8b1d0c; }
+.wx-walk-book .wx-walk-keepsake {
+	border: .1rem solid #977348; padding: .26rem .18rem .33rem; background: rgba(177,126,54,.13);
+	text-shadow: none; color: #673111; outline: none; cursor: pointer;
+}
+.wx-walk-book .wx-walk-keepsake:hover { background: rgba(155,82,17,.24); border-color: #743310; }
+.wx-walk-book .wx-walk-keepsake img { width: 7.6rem; height: 7.2rem; }
+.wx-walk-book .wx-walk-sign, .wx-walk-book .wx-walk-fit-label { text-shadow: none; }
+.wx-walk-fit-label { font: 1.4rem/2.05rem 'Microsoft YaHei','SimSun',sans-serif; color: #6a3c1e; }
+.wx-walk-thread { float: right; width: 14.7rem; margin: -.1rem .8rem 0 0; }
+.wx-walk-thread img { width: 14.4rem; height: 14.4rem; }
+.wx-walk-book .wx-walk-fit { width: 44rem; margin: 1.5rem 0 0; }
+.wx-walk-fit .wx-walk-amount { white-space: nowrap; }

@@ -599,6 +599,8 @@
 		if (banditFaction == null) return;
 		_state.m.WX_EncounterDay = day;
 		this.syncCrisisFlags();
+		local screen = _state.getWorldScreen();
+		if (screen != null) screen.WX_PushSectQuestTracker();
 		local shanhaiPending = [];
 		local activeShanHai = 0;
 		local curRenown = (("Assets" in ::World) && ::World.Assets != null && ::Wuxia.hasMember(::World.Assets, "getBusinessReputation")) ? ::World.Assets.getBusinessReputation() : 0;

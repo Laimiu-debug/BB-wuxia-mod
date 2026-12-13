@@ -340,7 +340,7 @@
 	_list.push({ id = _list.len() + 1, icon = _icon, text = _text });
 };
 
-::Wuxia.Events.addMoney <- function( _delta, _list = null )
+::Wuxia.Events.addMoney <- function( _delta, _list = null, _note = "" )
 {
 	if (_delta == 0) return;
 	local cur = ::World.Assets.getMoney();
@@ -349,8 +349,10 @@
 	::World.Assets.addMoney(actual);
 	if (_list != null)
 	{
+		actual = ::World.Assets.getMoney() - cur;
+		if (actual == 0) return;
 		local txt = actual > 0 ? ("获得 " + actual + " 银两") : ("支出 " + (-actual) + " 银两");
-		::Wuxia.Events.pushList(_list, "ui/icons/asset_money.png", txt);
+		::Wuxia.Events.pushList(_list, "ui/icons/asset_money.png", _note == "" ? txt : _note + "，" + txt);
 	}
 };
 
@@ -389,18 +391,43 @@
 ::Wuxia.Events.addMastery <- function( _bro, _amount, _list = null )
 {
 	if (!::Wuxia.Events.isAlive(_bro) || _amount <= 0) return;
-	::Wuxia.Mastery.addExpToEquipped(_bro, _amount);
-	if (_list != null)
-		::Wuxia.Events.pushList(_list, "ui/icons/xp_received.png", ::Wuxia.Events.shortName(_bro) + " 已修习武学获得 +" + _amount + " 火候");
+	local gains = _list != null ? [] : null;
+	::Wuxia.Mastery.addExpToEquipped(_bro, _amount, gains);
+	if (_list == null) return;
+
+	local name = ::Wuxia.Events.shortName(_bro);
+	if (gains.len() == 0)
+	{
+		::Wuxia.Events.pushList(_list, "ui/icons/xp_received.png", name + " 的功法未增加火候");
+		return;
+	}
+	local total = 0, uniform = true;
+	foreach (item in gains)
+	{
+		total += item.Gain;
+		if (item.Gain != gains[0].Gain) uniform = false;
+	}
+	local text = name + "《" + gains[0].Name + "》火候 +" + gains[0].Gain;
+	if (gains.len() > 1)
+		text = name + " 的 " + gains.len() + " 门功法" + (uniform ? "各得火候 +" + gains[0].Gain : "共得火候 +" + total);
+	::Wuxia.Events.pushList(_list, "ui/icons/xp_received.png", text);
 };
 
 ::Wuxia.Events.addCompanyMastery <- function( _amount, _list = null )
 {
 	if (_amount <= 0) return;
+	local gains = _list != null ? [] : null, people = 0;
 	foreach (bro in ::Wuxia.Events.getAliveBros())
-		::Wuxia.Mastery.addExpToEquipped(bro, _amount);
-	if (_list != null)
-		::Wuxia.Events.pushList(_list, "ui/icons/xp_received.png", "全队已装配的未满重武学获得 +" + _amount + " 火候");
+	{
+		local count = gains == null ? 0 : gains.len();
+		::Wuxia.Mastery.addExpToEquipped(bro, _amount, gains);
+		if (gains != null && gains.len() > count) ++people;
+	}
+	if (_list == null) return;
+	local total = 0;
+	foreach (item in gains) total += item.Gain;
+	local text = total == 0 ? "全队功法未增加火候" : people + " 人的 " + gains.len() + " 门功法共得火候 +" + total;
+	::Wuxia.Events.pushList(_list, "ui/icons/xp_received.png", text);
 };
 
 ::Wuxia.Events.addStat <- function( _bro, _statKey, _delta, _label, _icon, _list = null )
@@ -417,66 +444,93 @@
 	}
 };
 
+// Event receipts reflect the visible quantity actually recorded, after
+// origin and retinue modifiers, and after the game's inventory caps.
+::Wuxia.Events.signedChange <- function( _value )
+{
+	if (_value == 0) return "未变";
+	return (_value > 0 ? "+" : "") + _value;
+};
+
 ::Wuxia.Events.addSectRel <- function( _sectID, _delta, _list = null )
 {
 	if (_sectID == null || !(_sectID in ::Wuxia.Config.Sects) || _delta == 0) return;
+	local previous = ::Wuxia.SectRelations.getRelation(_sectID);
 	local next = ::Wuxia.SectRelations.addRelation(_sectID, _delta);
+	if (_list == null) return;
 	local sname = ::Wuxia.Config.Sects[_sectID].Name;
-	if (_list != null)
-	{
-		local sign = _delta > 0 ? "+" : "";
-		::Wuxia.Events.pushList(_list, "ui/icons/relations.png", "【" + sname + "】门派交情 " + sign + _delta + "（当前：" + next + "）");
-	}
+	::Wuxia.Events.pushList(_list, "ui/icons/relations.png", "【" + sname + "】门派交情 "
+		+ ::Wuxia.Events.signedChange(next - previous) + "（当前 " + next + "）");
 };
 
 ::Wuxia.Events.addReputation <- function( _biz, _moral, _list = null )
 {
+	local a = ::World.Assets;
 	if (_biz != 0)
 	{
-		::World.Assets.addBusinessReputation(_biz);
+		local before = a.getBusinessReputation();
+		a.addBusinessReputation(_biz);
 		if (_list != null)
-			::Wuxia.Events.pushList(_list, "ui/icons/special.png", "江湖名望 " + (_biz > 0 ? "+" : "") + _biz);
+			::Wuxia.Events.pushList(_list, "ui/icons/special.png", "江湖名望 "
+				+ ::Wuxia.Events.signedChange(a.getBusinessReputation() - before));
 	}
 	if (_moral != 0)
 	{
-		::World.Assets.addMoralReputation(_moral);
+		local before = a.getMoralReputation();
+		a.addMoralReputation(_moral);
 		if (_list != null)
-			::Wuxia.Events.pushList(_list, "ui/icons/special.png", _moral > 0 ? "侠义声名上扬" : "江湖恶名传开");
+			::Wuxia.Events.pushList(_list, "ui/icons/special.png", "江湖风评 "
+				+ ::Wuxia.Events.signedChange(a.getMoralReputation() - before));
 	}
+};
+
+// Keep option text compact enough for the original event buttons.
+::Wuxia.Events.supplyQuote <- function( _tools, _meds, _ammo )
+{
+	local a = ::World.Assets, caps = ::Const.Difficulty.MaxResources[a.getEconomicDifficulty()];
+	local text = "";
+	local part = function( name, amount, now, maximum )
+	{
+		if (amount == 0) return;
+		if (text != "") text += "、";
+		text += name;
+		if (amount < 0)
+			text += "-" + ::Math.min(now, -amount);
+		else
+		{
+			local take = ::Math.max(0, ::Math.min(amount, maximum - now));
+			text += (take == 0 ? "已满" : "+" + take + (take < amount ? "封顶" : ""));
+		}
+	};
+	part("器械", _tools, a.getArmorParts(), caps.ArmorParts + a.m.ArmorPartsMaxAdditional);
+	part("伤药", _meds, a.getMedicine(), caps.Medicine + a.m.MedicineMaxAdditional);
+	part("弹药", _ammo, a.getAmmo(), caps.Ammo + a.m.AmmoMaxAdditional);
+	return text == "" ? "" : "（" + text + "）";
 };
 
 ::Wuxia.Events.addSupplies <- function( _tools, _meds, _ammo, _list = null )
 {
-	if (_tools != 0)
+	local a = ::World.Assets;
+	local adjust = function( amount, name, icon, get, add )
 	{
-		local actualT = _tools < 0 ? -::Math.min(::World.Assets.getArmorParts(), -_tools) : _tools;
-		if (actualT != 0)
-		{
-			::World.Assets.addArmorParts(actualT);
-			if (_list != null)
-				::Wuxia.Events.pushList(_list, "ui/icons/asset_supplies.png", (actualT > 0 ? "获得 " : "消耗 ") + ::Math.abs(actualT) + " 修甲器械");
-		}
-	}
-	if (_meds != 0)
-	{
-		local actualM = _meds < 0 ? -::Math.min(::World.Assets.getMedicine(), -_meds) : _meds;
-		if (actualM != 0)
-		{
-			::World.Assets.addMedicine(actualM);
-			if (_list != null)
-				::Wuxia.Events.pushList(_list, "ui/icons/asset_medicine.png", (actualM > 0 ? "获得 " : "消耗 ") + ::Math.abs(actualM) + " 伤药补给");
-		}
-	}
-	if (_ammo != 0)
-	{
-		local actualA = _ammo < 0 ? -::Math.min(::World.Assets.getAmmo(), -_ammo) : _ammo;
-		if (actualA != 0)
-		{
-			::World.Assets.addAmmo(actualA);
-			if (_list != null)
-				::Wuxia.Events.pushList(_list, "ui/icons/asset_ammo.png", (actualA > 0 ? "获得 " : "消耗 ") + ::Math.abs(actualA) + " 箭矢弹药");
-		}
-	}
+		if (amount == 0) return;
+		local before = get(), change = amount < 0 ? -::Math.min(before, -amount) : amount;
+		if (change != 0) add(change);
+		if (_list == null) return;
+		local actual = get() - before;
+		local text = (actual > 0 ? "获得 " : "消耗 ") + ::Math.abs(actual) + " " + name;
+		if (actual == 0) text = name + (amount > 0 ? "已满，本次未入库" : "不足，本次未扣除");
+		else if (actual > 0 && actual < amount) text += "（已满，余下 " + (amount - actual) + " 未入库）";
+		::Wuxia.Events.pushList(_list, "ui/icons/" + icon + ".png", text);
+	};
+	adjust(_tools, "修甲器械", "asset_supplies", @() a.getArmorParts(), @(n) a.addArmorParts(n));
+	adjust(_meds, "伤药补给", "asset_medicine", @() a.getMedicine(), @(n) a.addMedicine(n));
+	adjust(_ammo, "箭矢弹药", "asset_ammo", @() a.getAmmo(), @(n) a.addAmmo(n));
+};
+
+::Wuxia.Events.itemFallback <- function( _name, _value, _list, _full = true )
+{
+	::Wuxia.Events.addMoney(_value, _list, (_full ? "行囊已满，" : "未能交付，") + _name + "折银");
 };
 
 ::Wuxia.Events.giveFood <- function( _script, _label, _list = null )
@@ -496,7 +550,7 @@
 			::Wuxia.Events.pushList(_list, "ui/items/" + item.getIcon(), "获得口粮：" + _label);
 		return true;
 	}
-	::Wuxia.Events.addMoney(45, _list);
+	::Wuxia.Events.itemFallback(_label, 45, _list, item != null && stash != null);
 	return false;
 };
 
@@ -514,7 +568,7 @@
 			::Wuxia.Events.pushList(_list, "ui/items/" + pill.getIcon(), "获得灵药【" + pdef.Name + "】");
 		return true;
 	}
-	::Wuxia.Events.addMoney(::Math.floor(pdef.Value * 0.5), _list);
+	::Wuxia.Events.itemFallback(pdef.Name, ::Math.floor(pdef.Value * 0.5), _list, stash != null);
 	return false;
 };
 
@@ -560,7 +614,7 @@
 			::Wuxia.Events.pushList(_list, "ui/items/" + page.getIcon(), "获得《" + def.Name + "》残页 ×" + _count);
 		return true;
 	}
-	::Wuxia.Events.addMoney(220 * _count, _list);
+	::Wuxia.Events.itemFallback("《" + def.Name + "》残页 ×" + _count + " ", 220 * _count, _list, stash != null);
 	return false;
 };
 
@@ -579,7 +633,7 @@
 			::Wuxia.Events.pushList(_list, "ui/items/" + book.getIcon(), "获得完整秘籍《" + def.Name + "》");
 		return true;
 	}
-	::Wuxia.Events.addMoney(260, _list);
+	::Wuxia.Events.itemFallback("《" + def.Name + "》", 260, _list, stash != null);
 	return false;
 };
 
@@ -589,7 +643,7 @@
 	try { item = ::new(_scriptPath); } catch (_e) { item = null; }
 	if (item == null)
 	{
-		::Wuxia.Events.addMoney(160, _list);
+		::Wuxia.Events.itemFallback("物品", 160, _list, false);
 		return false;
 	}
 	local stash = ::World.Assets.getStash();
@@ -600,7 +654,7 @@
 			::Wuxia.Events.pushList(_list, "ui/items/" + item.getIcon(), "获得物品：" + item.getName());
 		return true;
 	}
-	::Wuxia.Events.addMoney(::Math.max(80, ::Math.floor(item.getValue() * 0.4)), _list);
+	::Wuxia.Events.itemFallback(item.getName(), ::Math.max(80, ::Math.floor(item.getValue() * 0.4)), _list, stash != null);
 	return false;
 };
 

@@ -473,8 +473,18 @@
 	check("Background Wuxia remapping preserves vanilla IDs and assigns 0/1/2 starter manuals", function() {
 		foreach (bgID, cfg in ::Wuxia.Config.Backgrounds)
 		{
-			if ("CommonPool" in cfg) foreach (m in cfg.CommonPool) if (::Wuxia.Slots.getManualDef(m) == null) throw bgID + ":" + m;
-			if ("SectPool" in cfg)   foreach (m in cfg.SectPool)   if (::Wuxia.Slots.getManualDef(m) == null) throw bgID + ":" + m;
+			foreach (field, quality in { CommonPool = "common", SectPool = "sect" })
+			{
+				if (!(field in cfg)) continue;
+				foreach (mid in cfg[field])
+				{
+					local book = ::Wuxia.Slots.getManualDef(mid);
+					if (book == null || book.Quality != quality ||
+						(!::Wuxia.Slots.isCategoryAllowedInSlot(0, book.Category) &&
+						 !::Wuxia.Slots.isCategoryAllowedInSlot(1, book.Category)))
+						throw bgID + " cannot start with " + mid;
+				}
+			}
 		}
 
 		local makeMockBro = function( _bgScript, _weaponScript )
@@ -499,6 +509,7 @@
 			};
 			c.setContainer(skills);
 			actorRef = {
+				function getLevel() { return 1; },
 				function getBackground() { return bg; },
 				function getItems() { return items; },
 				function getSkills() { return skills; }
@@ -1043,7 +1054,7 @@
 			throw "SchemaVersion >= 2 appearance round-trip failed";
 
 		// 3. Verify 1000-Faces Appearance labels, seeding & stepping
-		if (::Wuxia.Appearance.FaceLabels.len() != 49 || ::Wuxia.Appearance.HairLabels.len() != 25 || ::Wuxia.Appearance.BeardLabels.len() != 25 || ::Wuxia.Appearance.ScarLabels.len() != 13)
+		if (::Wuxia.Appearance.FaceLabels.len() != 58 || ::Wuxia.Appearance.HairLabels.len() != 25 || ::Wuxia.Appearance.BeardLabels.len() != 25 || ::Wuxia.Appearance.ScarLabels.len() != 13)
 			throw "Appearance label table length mismatch";
 		local dummyActor = {
 			m = {},
@@ -1054,7 +1065,7 @@
 		};
 		local a1 = ::Wuxia.Appearance.stepAppearance(dummyActor, "face", 1);
 		local a2 = ::Wuxia.Appearance.stepAppearance(dummyActor, "hair", -1);
-		if (a1 == null || a2 == null || a1.faceIdx < 1 || a1.faceIdx > 48)
+		if (a1 == null || a2 == null || a1.faceIdx < 1 || a1.faceIdx > 57)
 			throw "Appearance stepAppearance failed";
 
 		// 4. Verify Paperdoll Armory visual remapping across vanilla & Wuxia weapons, shields, armors & helmets
@@ -1276,7 +1287,10 @@
 		::Wuxia.Library.addPages("wx_manual_zixia_gong", 2);
 		::Wuxia.Library.addPages("wx_manual_weiyuan", 1);
 		::Wuxia.Library.addPages("wx_manual_guiyuan", 1);
-		local wildRes = ::Wuxia.Library.craftManual("wx_manual_zixia_gong", true);
+		if (::Wuxia.Library.craftManual("wx_manual_zixia_gong", true).Ok)
+			throw "Library must refuse wildcard craft without chosen sources";
+		local wildRes = ::Wuxia.Library.craftManual("wx_manual_zixia_gong", true, 2,
+			[["wx_manual_weiyuan",1,1],["wx_manual_guiyuan",1,1]]);
 		if (!wildRes.Ok || !wildRes.UsedWildcard || ::Wuxia.Library.getManualCount("wx_manual_zixia_gong") != 1)
 			throw "Library 2:1 wildcard craft failed";
 
@@ -1574,12 +1588,12 @@
 	// Stage 3 (`3_characters`): Verify 8-Layer 1000-Faces Paperdoll, Multi-Tone Hair/Beard, 16 Back Gear, Armor Upgrades, Safe Death Restore & All 50 Enemy Busts
 	check("Stage 3 千人千面: 8-layer paperdoll, 4 hair tones, 16 back gear, Schema v4, safe death restore & 50 enemy busts", function() {
 		local cfg = ::Wuxia.Config.Appearance;
-		if (cfg.FaceLabels.len() != 49 || cfg.HairLabels.len() != 25 || cfg.HairTones.len() != 4 || cfg.BeardLabels.len() != 25 || cfg.ScarLabels.len() != 13 || cfg.BackLabels.len() != 17)
+		if (cfg.FaceLabels.len() != 58 || cfg.HairLabels.len() != 25 || cfg.HairTones.len() != 4 || cfg.BeardLabels.len() != 25 || cfg.ScarLabels.len() != 13 || cfg.BackLabels.len() != 17)
 			throw "Appearance config table length mismatch";
 
 		if ("doesBrushExist" in getroottable())
 		{
-			for (local fi = 1; fi <= 48; fi = ++fi)
+			for (local fi = 1; fi <= 57; fi = ++fi)
 			{
 				local fb = "wx_head_" + ::Wuxia.Appearance.pad2(fi);
 				if (!::doesBrushExist(fb)) throw "Missing face brush: " + fb;
@@ -1636,7 +1650,7 @@
 			function readString() { local v = this.buf[0]; this.buf.remove(0); return v; }
 		};
 		local cOut = ::new("scripts/skills/special/wx_martial_container");
-		cOut.m.FaceIdx     = 15;
+		cOut.m.FaceIdx     = 57;
 		cOut.m.HairIdx     = 9;
 		cOut.m.HairToneIdx = 3;
 		cOut.m.BeardIdx    = 14;
@@ -1646,7 +1660,7 @@
 
 		local cIn = ::new("scripts/skills/special/wx_martial_container");
 		cIn.onDeserialize(stream4);
-		if (cIn.m.SchemaVersion != 4 || cIn.m.HairToneIdx != 3 || cIn.m.BackIdx != 9 || cIn.m.FaceIdx != 15)
+		if (cIn.m.SchemaVersion != 4 || cIn.m.HairToneIdx != 3 || cIn.m.BackIdx != 9 || cIn.m.FaceIdx != 57)
 			throw "SchemaVersion 4 appearance round-trip failed";
 
 		// Verify 8-layer rendering: hair tone + back sword-box + permanent injury eyepatch + armor_upgrade override + safe death restore!
@@ -1714,8 +1728,8 @@
 		eqHero.head.getIcon();
 		::Wuxia.Appearance.refreshActorSprites(hero);
 
-		if (sp.body.BrushName != "wx_char_robe_swordsman")
-			throw "Unarmored swordmaster did not wear wx_char_robe_swordsman: " + sp.body.BrushName;
+		if (sp.body.BrushName != "wx_travel_coat_1")
+			throw "Unarmored swordmaster missing new travel coat: " + sp.body.BrushName;
 		if (sp.surcoat.Visible || sp.tattoo_body.Visible)
 			throw "Jianghu back ornaments were not suppressed on character surcoat/tattoo_body";
 		if (sp.armor_upgrade_back.BrushName != "wx_char_hat_bamboo_back" || sp.helmet.BrushName != "wx_char_hat_bamboo_front")
@@ -3244,7 +3258,11 @@
 				local sr = ::Wuxia.Gambling.handleCasinoAction(["gamble", startCmd[0], startCmd[1], startCmd[2], ::Wuxia.Gambling.State.revision], mockTown);
 				if (!sr.ok) throw "Failed to start tavern game " + startCmd[0] + ": " + sr.message;
 				local guard = 0;
-				while (::Wuxia.Gambling.State.game != null && guard < 16)
+				local round = ::Wuxia.Gambling.State.game;
+				// Hazard pre-generates the complete sequence. Long rolls are valid.
+				local limit = round != null && round.kind == "hazard" ? round.throws.len() - round.stage : 16;
+				if (limit < 1 || limit > 4096) throw "Invalid tavern action count: " + limit;
+				while (::Wuxia.Gambling.State.game != null && guard < limit)
 				{
 					guard += 1;
 					local gKind = ::Wuxia.Gambling.State.game.kind;
@@ -3252,10 +3270,11 @@
 					if (gKind == "raid") stepAct = "raid_stop";
 					else if (gKind == "blackjack") stepAct = "bj_stand";
 					else if (gKind == "holdem") stepAct = "holdem_call";
-					::Wuxia.Gambling.handleCasinoAction([stepAct, "", 0, 0, ::Wuxia.Gambling.State.revision], mockTown);
+					local played = ::Wuxia.Gambling.handleCasinoAction([stepAct, "", 0, 0, ::Wuxia.Gambling.State.revision], mockTown);
+					if (!played.ok) throw "Rejected tavern step " + stepAct + ": " + played.message;
 				}
 				if (::Wuxia.Gambling.State.game != null)
-					throw "Tavern game did not settle within 16 steps: " + startCmd[0];
+					throw "Tavern game did not settle within " + limit + " steps: " + startCmd[0];
 			}
 			if (::Wuxia.Gambling.State.metrics.handsPlayed < 7 || !("wx_gamble_meta" in mockFlagStore))
 				throw "Tavern metrics or segmented save meta not persisted";
@@ -3471,14 +3490,55 @@
 			LightArmorMitigation = 0.45,
 			QiShieldPct          = 0.35
 		};
+		// Keep the same shape as UI.buildBrotherMartialData, including all seven
+		// positions, a real main/offhand check and weight-dependent mitigation.
+		local armorLoad = 14, offhand = null;
+		local equipment = {
+			hasBlockedSlot = @(slot) false,
+			getItemAtSlot = function(slot)
+			{
+				if (slot == ::Const.ItemSlot.Mainhand) return { isItemType = @(k) k == ::Const.Items.ItemType.MeleeWeapon };
+				if (slot == ::Const.ItemSlot.Body) return { getStaminaModifier = @() -armorLoad };
+				if (slot == ::Const.ItemSlot.Offhand) return offhand;
+				return null;
+			}
+		};
+		local trained = function(id, tier = 1)
+		{
+			local def = ::Wuxia.Slots.getManualDef("wx_manual_" + id);
+			return { manualID = def.ID, tier = tier, isSealed = false, unlocked = true, category = def.Category,
+				matchesWeapon = true, missingReqs = [], rawName = def.Name, weaponLabel = "剑" };
+		};
 		local dummySlots = [
-			{ manualID = "wx_manual_tuna", tier = 1, isSealed = false, category = "neigong", matchesWeapon = true, missingReqs = [], rawName = "吐纳诀" },
-			{ manualID = "wx_manual_jichujian", tier = 2, isSealed = false, category = "waigong", matchesWeapon = true, missingReqs = ["武艺差4"], rawName = "基础剑法" },
-			{ manualID = "wx_manual_qingfeng", tier = 1, isSealed = false, category = "waigong", matchesWeapon = true, missingReqs = [], rawName = "清风连环剑" }
+			trained("tuna"), trained("jichujian", 2), { unlocked = true, manualID = null }, trained("gufeng"),
+			trained("songyang_tiejian_ru"), trained("xingqi"), trained("zhongzhou_changquan")
 		];
-		local diags = ::Wuxia.UI.buildBuildDiagnostics({}, {}, dummyAgg, dummySlots, 5);
-		if (diags == null || diags.len() < 4)
-			throw "Build diagnostics expected >= 4 warnings/infos, got " + (diags != null ? diags.len() : -1);
+		dummySlots[1].missingReqs.push("武艺差4");
+		dummySlots[6].matchesWeapon = false;
+		dummySlots[6].weaponLabel = "拳套";
+		dummySlots[6].unlocked = false;
+		local inspect = function()
+		{
+			local found = {};
+			foreach (d in ::Wuxia.UI.buildBuildDiagnostics({ getItems = @() equipment }, {}, dummyAgg, dummySlots, 5))
+			{
+				if (d.short in found) throw "duplicate build warning " + d.short;
+				found[d.short] <- d.detail;
+			}
+			return found;
+		};
+		local diags = inspect();
+		foreach (label in ["双外功取高", "辅内折半", "穿甲触顶25%", "卸力护体60%封顶", "三重欠属性"])
+			if (!(label in diags)) throw "missing build diagnostic " + label;
+		if ("兵器不合" in diags || "孤锋未生效" in diags) throw "inactive equipment warning on a locked slot";
+		armorLoad = 25;
+		offhand = {};
+		dummySlots[6].unlocked = true;
+		diags = inspect();
+		if (!("兵器不合" in diags) || diags["兵器不合"].find("拳套") == null || !("孤锋未生效" in diags)
+			|| "穿甲触顶25%" in diags || "卸力护体60%封顶" in diags) throw "weight, offhand or fist warning drifted";
+		dummySlots[6].isSealed = true;
+		if ("兵器不合" in inspect()) throw "sealed slot treated as active";
 
 		// 5. P2.2: 6 Wuxia-native Ambitions
 		foreach (ambScript in [
@@ -3952,19 +4012,15 @@
 		if (hadDR1) ::World.deleteRoster <- prevDR1; else ::World.rawdelete("deleteRoster");
 		::Wuxia.Gambling.State = null;
 
-		// 2. Bug #2: `buildAlchemyModalPayload` exposes all 50 `freeRules` with `f_jinchuang` cost == 80
-		s19Step = "S19-2-freeRules";
+		// Public state omits unknown recipes. Only one place computes the live price.
+		s19Step = "S19-2-recipePrivacy";
 		::Wuxia.Alchemy.resetFallback();
 		local alcP = ::Wuxia.UI.buildAlchemyModalPayload(true);
-		if (!("freeRules" in alcP) || alcP.freeRules.len() != ::Wuxia.Config.Alchemy.Formulas.len())
-			throw "Expected " + ::Wuxia.Config.Alchemy.Formulas.len() + " freeRules in alchemy payload";
-		local foundJc = false;
-		foreach (fr in alcP.freeRules)
-		{
-			if (fr.id == "f_jinchuang" && fr.silverCost == 80)
-				foundJc = true;
-		}
-		if (!foundJc) throw "f_jinchuang freeRule missing or silverCost != 80";
+		if ("freeRules" in alcP || alcP.totalFormulaCount != ::Wuxia.Config.Alchemy.Formulas.len())
+			throw "Alchemy public payload leaked undiscovered recipes or had the wrong count";
+		foreach (fr in alcP.formulas)
+			if (!::Wuxia.Alchemy.isFormulaDiscovered(fr.id) || fr.byFire.balanced.cost != fr.silverCost)
+				throw "Unrecorded formula or inconsistent price in handbook";
 
 		// 3. Bug #3: 1-battle `effects.trained` expiring in `onCombatFinished` still grants +45% mastery XP
 		s19Step = "S19-3-trained";
@@ -5025,6 +5081,15 @@
 		c.onBeforeDamageReceived(null, null, { DamageRegular = 100 }, props);
 		if (::Math.absf(props.DamageReceivedRegularMult - 0.40) > 0.001 || actor.fatigue != 0)
 			throw "Combined shield exceeded 60 percent reduction or charged Qi at the floor";
+		foreach (r in [[0.45, 100, 0.40, 3], [0.475, 100, 0.405, 4], [0.70, 100, 0.46, 12],
+			[0.45, 1, 0.43, 1], [0.45, 0, 0.45, 0], [0.40, 90, 0.40, 0]])
+		{
+			actor.fatigue = 100 - r[1];
+			props.DamageReceivedRegularMult = r[0];
+			c.onBeforeDamageReceived(null, null, { DamageRegular = 100 }, props);
+			if (::Math.absf(props.DamageReceivedRegularMult - r[2]) > 0.0001 || actor.fatigue != 100 - r[1] + r[3])
+				throw "Shield charge " + r[0] + " left " + props.DamageReceivedRegularMult + " / " + actor.fatigue;
+		}
 		actor.getItems = function() {
 			return { function getItemAtSlot(s) { return { function getStaminaModifier() { return -30; } }; } };
 		};
@@ -5115,6 +5180,25 @@
 		::Wuxia.Appearance.enforceWuxiaFacing(mockEnemy);
 		if (flipCaptured != false)
 			throw "enforceWuxiaFacing failed to unflip allied custom bust (got " + flipCaptured + ")";
+
+		foreach (frame in ["wx_char_enemy_corpse", "wx_enemy_iron_jiangshi"])
+		{
+			foreach (suffix in ["", "_injured"])
+			{
+				local name = frame + suffix;
+				mockSpr.getBrush = function() { return { Name = name }; };
+				mockEnemy.m.WX_CustomEnemyBust = frame;
+				foreach (allied in [false, true, false])
+				{
+					mockEnemy.isAlliedWithPlayer = function() { return allied; };
+					local expected = frame == "wx_char_enemy_corpse" ? allied : !allied;
+					flipCaptured = !expected;
+					if (!::Wuxia.Appearance.enforceWuxiaFacing(mockEnemy) || flipCaptured != expected ||
+						::Wuxia.Appearance.enforceWuxiaFacing(mockEnemy))
+						throw "Wrong or unstable undead facing for " + name;
+				}
+			}
+		}
 
 		// 1b. Verify real vanilla monster & human subclasses hooked via actor + hookTree flip custom wx_* busts correctly on onFactionChanged()!
 		foreach (eScript in [
@@ -7490,6 +7574,24 @@
 		if (recOut.recalled != 3 || recallFoe.getHitpoints() >= 120 || swordHero.getFatigue() != 38)
 			throw "recallSwordNodes failed to converge 3 swords, damage foe, and restore 12 Qi!";
 
+		local tileOrder = [9831, 9002, 9555, 9011, 9131, 9111];
+		foreach (tid in tileOrder)
+			::Wuxia.TileField.setField({ ID = tid }, "sword_node", 3, swordHero);
+		if (::Wuxia.TileField.getField(9831) != null || ::Wuxia.TileField.getField(9002) == null)
+			throw "Sword nodes removed by tile number instead of creation order";
+		::Wuxia.TileField.setField({ ID = 9555 }, "sword_node", 5, swordHero);
+		if (::Wuxia.TileField.getFieldsByKind("sword_node", swordHero.getID()).len() != 5)
+			throw "Refreshing a node evicted an unrelated sword";
+		local hover = { ID = 9555, Level = 2, IsDiscovered = true, IsVisibleForPlayer = true, IsEmpty = true };
+		local hint = ::Wuxia.TileField.emptyTileHint(hover, 0);
+		if (hint == null || hint.find("高出 2 层") == null || hint.find("余 5 轮") == null)
+			throw "Missing elevation, remaining duration or field";
+		hover.IsVisibleForPlayer = false;
+		if (::Wuxia.TileField.emptyTileHint(hover, 0) != null) throw "Tile hint revealed fog";
+		hover.IsVisibleForPlayer = true; hover.IsEmpty = false;
+		if (::Wuxia.TileField.emptyTileHint(hover, 0) != null) throw "Duplicate actor tooltip";
+		foreach (tid in tileOrder) ::Wuxia.TileField.removeField(tid);
+
 		local shieldFoe = mkMockUnit(4010, 2, 100, 100, null, ::new("scripts/items/weapons/arming_sword"), ::new("scripts/items/shields/wooden_shield"));
 		local spearFoe  = mkMockUnit(4011, 2, 100, 100, null, ::new("scripts/items/weapons/boar_spear"));
 		local bowFoe    = mkMockUnit(4012, 2, 100, 100, null, ::new("scripts/items/weapons/hunting_bow"));
@@ -7567,7 +7669,11 @@
 		local openingTarget = {
 			function isPlacedOnMap() { return false; },
 			function getFlags() { return { function has( _k ) { return false; } }; },
-			function getSkills() { return { function hasSkill( _id ) { return _id == "effects.wx_status_opening"; } }; },
+			function getID() { return 873; },
+			function isAlive() { return true; },
+			function getSkills() { return { function getSkillByID( id ) {
+				return id == "effects.wx_status_opening" ? { m = { WX_Window = { Spent = false } } } : null;
+			} }; },
 			function getCurrentProperties() { return ::Const.CharacterProperties.getClone(); },
 			function isArmedWithShield() { return false; },
 			function getArmor( _p ) { return 80; }
@@ -7589,11 +7695,23 @@
 		local swCombo = ::new("scripts/skills/actives/wx_sword_combo");
 		::Wuxia.VFX.Config.EnableWuxiaSfx = true;
 		swCombo.wxSyncAuthenticSounds();
-		if (swCombo.m.SoundOnUse.len() == 0 || swCombo.m.SoundOnUse[0].find("sounds/wx_combat/wx_sword_qi") == null)
-			throw "wx_sword_combo failed to bind Wuxia sword Qi SFX";
+		if (swCombo.m.SoundOnUse.len() == 0 || swCombo.m.SoundOnUse[0].find("sounds/wx_combat/wx_jian_flick") == null ||
+			swCombo.m.SoundOnHit[0].find("wx_jian_return_") == null || swCombo.m.SoundOnMiss[0].find("wx_evade") == null ||
+			swCombo.m.SoundOnHitShield[0].find("wx_block") == null)
+			throw "wx_sword_combo sound phases mismatch";
+		local saber = ::Wuxia.VFX.resolveMoveSoundBank(::new("scripts/skills/actives/wx_saber_abi"));
+		if (saber == null || saber.hit[0].find("wx_dao_weight") == null) throw "saber misidentified as sword";
+		local mix = ::Wuxia.BattleSound;
+		mix.reset();
+		if (!mix.admit("one", 5.0) || mix.admit("one", 5.06) || !mix.admit("two", 5.07)
+			|| mix.admit("three", 5.08) || !mix.admit("boss", 5.09, true) || !mix.admit("one", 5.25))
+			throw "SFX voice limits";
+		mix.reset();
 		::Wuxia.VFX.Config.EnableWuxiaSfx = false;
 		swCombo.wxSyncAuthenticSounds();
-		if (swCombo.m.SoundOnUse.len() > 0 && swCombo.m.SoundOnUse[0].find("sounds/wx_combat/") != null)
+		if ((swCombo.m.SoundOnUse.len() > 0 && swCombo.m.SoundOnUse[0].find("sounds/wx_combat/") != null) ||
+			swCombo.m.SoundOnMiss.len() != swCombo.m.WX_VanillaSoundBackup.miss.len() ||
+			swCombo.m.SoundOnHitShield.len() != swCombo.m.WX_VanillaSoundBackup.shield.len())
 			throw "wx_sword_combo failed to restore vanilla sounds when EnableWuxiaSfx=false";
 		::Wuxia.VFX.Config.EnableWuxiaSfx = true;
 
@@ -7895,6 +8013,17 @@
 				throw "Duplicate Boss TraitID shared across Bosses: " + spec.TraitID;
 			uniqueTraits[spec.TraitID] <- bossID;
 
+			if (!("WX_Duel" in bUnit.m) || bUnit.m.WX_Duel.ID != bossID || !(bossID in ::Wuxia.BossDuels.Rules))
+				throw bossID + " missing opening counterplay";
+			local duet = ::Wuxia.BossDuels.Rules[bossID];
+			local suppressed = bsk.getSkillByID(duet.Move);
+			if (suppressed == null) throw bossID + " missing suppressed move " + duet.Move;
+			if (!::Wuxia.hasMember(suppressed.m, "Cooldown")) throw bossID + " cannot read timer " + duet.Move;
+			if (::Wuxia.ShanHai.getBossCounterHint(bossID).find(duet.Title) == null) throw bossID + " missing clue " + duet.Title;
+			local savedTimer = suppressed.m.Cooldown;
+			suppressed.m.Cooldown = 2;
+			if (suppressed.m.Cooldown != 2) throw bossID + " cannot delay " + duet.Move;
+			suppressed.m.Cooldown = savedTimer;
 			local trInst = bsk.getSkillByID(spec.TraitID);
 			local trProps = ::Const.CharacterProperties.getClone();
 			trInst.onUpdate(trProps);

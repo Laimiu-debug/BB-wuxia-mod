@@ -99,8 +99,13 @@
 	::Hooks.registerCSS("ui/mods/mod_wuxia/wx_combat_vfx_stage.css");
 	::Hooks.registerLateJS("ui/mods/mod_wuxia/wx_showcase_fx.js");
 	::Hooks.registerLateJS("ui/mods/mod_wuxia/wx_combat_vfx_stage.js");
+	::Hooks.registerCSS("ui/mods/mod_wuxia/wx_gazetteer.css");
+	::Hooks.registerLateJS("ui/mods/mod_wuxia/wx_gazetteer.js");
 	::Hooks.registerLateJS("ui/mods/mod_wuxia/wx_ui_global_overhaul.js");
 	::Hooks.registerLateJS("ui/mods/mod_wuxia/screens_wuxia.js");
+	::Hooks.registerCSS("ui/mods/mod_wuxia/wx_regalia.css");
+	::Hooks.registerLateJS("ui/mods/mod_wuxia/wx_portrait_atlas.js");
+	::Hooks.registerLateJS("ui/mods/mod_wuxia/wx_regalia.js");
 	::Hooks.registerLateJS("ui/mods/mod_wuxia/character_screen_wuxia_module.js");
 	::Hooks.registerLateJS("ui/mods/mod_wuxia/wx_alchemy_ui.js");
 	::Hooks.registerLateJS("ui/mods/mod_wuxia/wx_gambling_ui.js");
@@ -136,6 +141,13 @@ if ("QueueBucket" in ::Hooks && "Last" in ::Hooks.QueueBucket)
 		targets.sort();
 		foreach (s in targets)
 			preloadSrc(s);
+
+		// hookTree only sees prototypes loaded before Modern Hooks finalizes.
+		// Load just our own active classes, including the shared move bases.
+		local actives = ::IO.enumerateFiles("scripts/skills/actives");
+		if (actives != null)
+			foreach (path in actives)
+				if (path.find("scripts/skills/actives/wx_") == 0) preloadSrc(path);
 
 		foreach (dir in [
 			"scripts/entity/tactical",

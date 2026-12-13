@@ -35,9 +35,10 @@ this.wx_boss_trait_xiangliu <- this.inherit("scripts/skills/skill", {
 
 	function onCombatStarted()
 	{
+		local actor = this.getContainer() != null ? this.getContainer().getActor() : null;
+		if (!::Wuxia.ShanHai.claimDeployment(actor)) return;
 		this.m.RegrowTicker = 0;
 		this.m.SeveredCount = 0;
-		local actor = this.getContainer() != null ? this.getContainer().getActor() : null;
 		if (actor != null)
 			::Wuxia.ShanHaiMultiBody.spawnSeverableAppendages(actor, this.getHeadSpecs());
 	}
@@ -103,12 +104,17 @@ this.wx_boss_trait_xiangliu <- this.inherit("scripts/skills/skill", {
 			if (actor.getHitpoints() < actor.getHitpointsMax())
 				actor.setHitpoints(::Math.min(actor.getHitpointsMax(), actor.getHitpoints() + heal));
 
-			if (rec != null && rec.SeveredParts.len() > 0)
+			// Sealed stumps cannot bank turns for an unrelated future wound.
+			local raw = false;
+			if (rec != null)
+				foreach (key, _ in rec.SeveredParts) if (!(key in rec.CauterizedParts)) { raw = true; break; }
+			if (!raw) this.m.RegrowTicker = 0;
+			else
 			{
-				this.m.RegrowTicker += 1;
+				this.m.RegrowTicker = ::Math.min(3, this.m.RegrowTicker + 1);
 				if (this.m.RegrowTicker >= 3)
 				{
-					local mires = ::Wuxia.TileField.getFieldsByKind("bitter_mire");
+					local mires = ::Wuxia.TileField.getFieldsByKind("bitter_mire", actor.getID());
 					if (mires.len() > 0)
 					{
 						foreach (spec in this.getHeadSpecs())
@@ -116,6 +122,8 @@ this.wx_boss_trait_xiangliu <- this.inherit("scripts/skills/skill", {
 							if (::Wuxia.ShanHaiMultiBody.tryRegrowAppendage(actor, spec))
 							{
 								::Wuxia.TileField.removeField(mires[0].TileRef);
+								this.m.SeveredCount = ::Math.max(0, this.m.SeveredCount - 1);
+								::Wuxia.BossDuels.cue(actor, "wx_serpent", "wx_vfx_28");
 								this.m.RegrowTicker = 0;
 								if (::Wuxia.TileField.isLiveTactical() && ::Tactical.EventLog != null)
 									::Tactical.EventLog.log("[color=#c9382b]【汲泽生首】相柳生肌血首吸干一处苦毒腐泽，断颈处竟重新钻出一颗凶首！[/color]");

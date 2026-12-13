@@ -30,76 +30,43 @@
 		local reqs = (::Wuxia.hasMember(_skill, "m") && _skill.m != null && ::Wuxia.hasMember(_skill.m, "RequiredWeaponTypes") && _skill.m.RequiredWeaponTypes != null)
 			? _skill.m.RequiredWeaponTypes : [];
 
+		if (sid == "actives.wx_team_press")
+			return { use = ["sounds/wx_combat/wx_team_swing.wav"], hit = ["sounds/wx_combat/wx_team_press.wav"] };
+		local prefix = function( _name ) { return sid.find("actives.wx_" + _name + "_") == 0; };
+		local first = reqs.len() > 0 ? reqs[0] : "";
 		if (sid.find("acupoint") != null || sid.find("yiyang") != null || sid.find("canhe") != null || sid.find("nianhua") != null || sid.find("fuxue") != null)
-		{
-			return {
-				use = ["sounds/wx_combat/wx_finger_acupoint_01.wav", "sounds/wx_combat/wx_finger_acupoint_02.wav"],
-				hit = ["sounds/wx_combat/wx_finger_acupoint_02.wav", "sounds/wx_combat/wx_palm_inch_01.wav"]
-			};
-		}
-		if (sid.find("wx_gun_") == 8 || sid.find("pilidan") != null || reqs.find("Firearm") != null)
-		{
-			return {
-				use = ["sounds/wx_combat/wx_firelance_boom_01.wav"],
-				hit = ["sounds/wx_combat/wx_thunder_quake_01.wav"]
-			};
-		}
+			return { use = ["sounds/wx_combat/wx_finger_acupoint_01.wav", "sounds/wx_combat/wx_finger_acupoint_02.wav"],
+				hit = ["sounds/wx_combat/wx_finger_acupoint_02.wav", "sounds/wx_combat/wx_palm_inch_01.wav"] };
+		if (prefix("gun") || sid.find("pilidan") != null || reqs.find("Firearm") != null)
+			return { use = ["sounds/wx_combat/wx_firelance_boom_01.wav"],
+				hit = ["sounds/wx_combat/wx_thunder_quake_01.wav"] };
 		if (reqs.find("Fist") != null)
 		{
 			if (sid.find("xianglong") != null || sid.find("rulai") != null || sid.find("jingang") != null || sid.find("nuchao") != null || sid.find("hama") != null)
-			{
-				return {
-					use = ["sounds/wx_combat/wx_palm_dragon_01.wav", "sounds/wx_combat/wx_palm_dragon_02.wav"],
-					hit = ["sounds/wx_combat/wx_palm_inch_01.wav", "sounds/wx_combat/wx_thunder_quake_01.wav"]
-				};
-			}
-			return {
-				use = ["sounds/wx_combat/wx_palm_inch_01.wav", "sounds/wx_combat/wx_palm_dragon_01.wav"],
-				hit = ["sounds/wx_combat/wx_palm_inch_01.wav"]
-			};
+				return { use = ["sounds/wx_combat/wx_palm_dragon_01.wav", "sounds/wx_combat/wx_palm_dragon_02.wav"],
+				hit = ["sounds/wx_combat/wx_quan_pulse_2.wav", "sounds/wx_combat/wx_palm_inch_01.wav"] };
+			return { use = ["sounds/wx_combat/wx_quan_sleeve_1.wav", "sounds/wx_combat/wx_quan_sleeve_2.wav"],
+				hit = ["sounds/wx_combat/wx_quan_pulse_1.wav", "sounds/wx_combat/wx_quan_pulse_2.wav"] };
 		}
-		if (reqs.find("Sword") != null || reqs.find("Dagger") != null)
-		{
-			return {
-				use = ["sounds/wx_combat/wx_sword_qi_01.wav", "sounds/wx_combat/wx_sword_qi_02.wav"],
-				hit = ["sounds/wx_combat/wx_sword_hit_01.wav"]
-			};
-		}
-		if (reqs.find("Saber") != null || reqs.find("Cleaver") != null)
-		{
-			return {
-				use = ["sounds/wx_combat/wx_saber_gale_01.wav", "sounds/wx_combat/wx_saber_gale_02.wav"],
-				hit = ["sounds/wx_combat/wx_sword_hit_01.wav"]
-			};
-		}
-		if (reqs.find("Flail") != null || sid.find("whip") != null)
-		{
-			return {
-				use = ["sounds/wx_combat/wx_whip_crack_01.wav"],
-				hit = ["sounds/wx_combat/wx_whip_crack_01.wav", "sounds/wx_combat/wx_sword_hit_01.wav"]
-			};
-		}
-		if (reqs.find("Hammer") != null || reqs.find("Axe") != null)
-		{
-			return {
-				use = ["sounds/wx_combat/wx_saber_gale_02.wav", "sounds/wx_combat/wx_thunder_quake_01.wav"],
-				hit = ["sounds/wx_combat/wx_thunder_quake_01.wav"]
-			};
-		}
+		// A sword can be a secondary requirement for a sabre form.
+		if (prefix("saber") || first == "Saber" || first == "Cleaver")
+			return { use = ["sounds/wx_combat/wx_dao_arc_1.wav", "sounds/wx_combat/wx_dao_arc_2.wav"],
+				hit = ["sounds/wx_combat/wx_dao_weight_1.wav", "sounds/wx_combat/wx_dao_weight_2.wav"] };
+		if (prefix("whip") || reqs.find("Flail") != null)
+			return { use = ["sounds/wx_combat/wx_whip_crack_01.wav"],
+				hit = ["sounds/wx_combat/wx_whip_crack_01.wav", "sounds/wx_combat/wx_pole_knock.wav"] };
+		if (prefix("axe") || prefix("hammer") || first == "Hammer" || first == "Axe")
+			return { use = ["sounds/wx_combat/wx_saber_gale_02.wav", "sounds/wx_combat/wx_dao_arc_2.wav"],
+				hit = ["sounds/wx_combat/wx_thunder_quake_01.wav", "sounds/wx_combat/wx_dao_weight_2.wav"] };
 		if (reqs.find("Spear") != null || reqs.find("Polearm") != null || reqs.find("Staff") != null)
-		{
-			return {
-				use = ["sounds/wx_combat/wx_spear_phoenix_01.wav"],
-				hit = ["sounds/wx_combat/wx_sword_hit_01.wav", "sounds/wx_combat/wx_palm_inch_01.wav"]
-			};
-		}
+			return { use = ["sounds/wx_combat/wx_spear_phoenix_01.wav"],
+				hit = ["sounds/wx_combat/wx_pole_knock.wav"] };
 		if (reqs.find("Throwing") != null || reqs.find("Bow") != null || reqs.find("Crossbow") != null)
-		{
-			return {
-				use = ["sounds/wx_combat/wx_throwing_rain_01.wav"],
-				hit = ["sounds/wx_combat/wx_sword_hit_01.wav"]
-			};
-		}
+			return { use = ["sounds/wx_combat/wx_throwing_rain_01.wav"],
+				hit = ["sounds/wx_combat/wx_feather_stop.wav"] };
+		if (reqs.find("Sword") != null || reqs.find("Dagger") != null)
+			return { use = ["sounds/wx_combat/wx_jian_flick_1.wav", "sounds/wx_combat/wx_jian_flick_2.wav"],
+				hit = ["sounds/wx_combat/wx_jian_return_1.wav", "sounds/wx_combat/wx_jian_return_2.wav"] };
 		return null;
 	},
 	Cache                  = {},
@@ -132,12 +99,16 @@
 		"gfx/wx_corpses_1.png"
 	],
 	TacticalBaseTextures = [
+		"gfx/wx_waycoats_0.png",
+		"gfx/wx_seal_mini_0.png",
 		"gfx/wx_effects_4.png",
 		"gfx/wx_projectiles_0.png",
 		"gfx/wx_corpses_1.png"
 	],
 	// One brush per combat texture lets the renderer finish the upload during deployment.
 	BattleTextureBrushes = {
+		["gfx/wx_river_fx_0.png"] = "wx_river_edge",
+		["gfx/wx_breath_trails_0.png"] = "wx_breath_fx_pair",
 		["gfx/wx_kinetic_0.png"] = "wx_kin_sword_slash_00",
 		["gfx/wx_kinetic_1.png"] = "wx_kin_blood_arc_00",
 		["gfx/wx_kinetic_2.png"] = "wx_kin_buddha_palm_00",
@@ -283,6 +254,7 @@
 		wx_fist_xianglong  = ["亢龙有悔·真龙盘空", "wx_anim_05", "dragon_coil",  "wx_vfx_09", "wx_fx_dragon_head",   2, 8],
 
 		// 4. Spear / Polearm / Staff (9)
+		wx_team_press      = ["并肩合势·破阵", "wx_anim_10", "earth_wave", "wx_vfx_05", "wx_fx_sonic_ring", 0, 2],
 		wx_spear_guard     = ["威远枪阵·拒马铁壁", "wx_anim_53", "spear_wall",   "wx_vfx_03", "wx_fx_sonic_ring",    0, 3],
 		wx_spear_thrust2   = ["百鸟朝凤·九影攒刺", "wx_anim_25", "phoenix9",     "wx_vfx_02", "wx_fx_sword_phantom", 3, 5],
 		wx_spear_liuhua    = ["梨花暴雨·万点寒星", "wx_anim_54", "petal_storm",  "wx_vfx_03", "wx_fx_gold_needle",   3, 5],
@@ -600,7 +572,7 @@ if (!("Settings" in ::Wuxia))
 	local showVfx = ::Wuxia.VFX.isVfxEnabled();
 	if (showVfx)
 	{
-		foreach (path in ["gfx/wx_effects_0.png", "gfx/wx_effects_1.png", "gfx/wx_effects_2.png",
+		foreach (path in ["gfx/wx_river_fx_0.png", "gfx/wx_breath_trails_0.png", "gfx/wx_effects_0.png", "gfx/wx_effects_1.png", "gfx/wx_effects_2.png",
 			"gfx/wx_effects_3.png", "gfx/wx_effects_5.png", "gfx/wx_kinetic_0.png", "gfx/wx_kinetic_3.png"])
 			::Wuxia.VFX.queueBattleTexture(path);
 	}
@@ -1146,7 +1118,7 @@ if (!("Settings" in ::Wuxia))
 	if (_target == null || !_target.isAlive() || !_target.isPlacedOnMap() || _originTile == null) return;
 	if ("getShaker" in ::Tactical && ::Tactical.getShaker() != null)
 	{
-		::Tactical.getShaker().shake(_target, _originTile, _intensity);
+		::Tactical.getShaker().shake(_target, _originTile, ::Math.min(5, _intensity));
 	}
 };
 
@@ -1557,6 +1529,11 @@ if (!("Settings" in ::Wuxia))
 			return;
 	}
 
+	if (kind == "wx_brace" || kind.find("wx_river_") == 0)
+	{
+		::Wuxia.RiverForms.pose(_actor, mo, p);
+		return;
+	}
 	if (kind == "lunge_pierce" || kind == "basic_strike")
 	{
 		local isBasic = (kind == "basic_strike");
@@ -2872,6 +2849,7 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 			local prevAP = (user != null && ::Wuxia.hasMember(user, "getActionPoints")) ? user.getActionPoints() : 0;
 			local prevFat = (user != null && ::Wuxia.hasMember(user, "getFatigue")) ? user.getFatigue() : 0;
 			this.m.WX_InSkillUse <- true;
+			this.m.WX_RiverCast <- false;
 			this.m.WX_AttackAttempted <- false;
 			this.m.WX_RecordedThisUse <- false;
 			::Wuxia.VFX.playFolkloricCastVfx(this, user, _targetTile);
@@ -2899,7 +2877,7 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 			this.m.WX_RecordedThisUse <- false;
 			if (!alreadyRec && didExecute && user != null && user.isPlayerControlled() && ("Mastery" in ::Wuxia) && ("recordSkillUse" in ::Wuxia.Mastery))
 			{
-				::Wuxia.Mastery.recordSkillUse(user, this.getID());
+				::Wuxia.Mastery.recordSkillUse(user, this.getID(), this.isAttack());
 			}
 			if ("WX_PendingImpactVfx" in this.m) this.m.WX_PendingImpactVfx = null;
 			return ret;
@@ -2915,14 +2893,32 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 			{
 				if (("WX_InSkillUse" in this.m) && this.m.WX_InSkillUse)
 					this.m.WX_RecordedThisUse <- true;
-				::Wuxia.Mastery.recordSkillUse(_user, this.getID());
+				::Wuxia.Mastery.recordSkillUse(_user, this.getID(), true);
 			}
 			local targetTile = ::Wuxia.isOnMap(_targetEntity) ? _targetEntity.getTile() : null;
-			local hit = __original(_user, _targetEntity, _allowDiversion);
+			local ctx = suppressRec && ("WX_KineticActiveCtx" in this.m) ? this.m.WX_KineticActiveCtx : null;
+			local stroke = suppressRec ? null : ::Wuxia.RiverForms.begin(this, _user, _targetEntity, targetTile);
+		local hit = false;
+		if (ctx == null || !("WX_VanillaSoundBackup" in this.m) || !::Wuxia.VFX.isSfxEnabled())
+			hit = __original(_user, _targetEntity, _allowDiversion);
+		else
+		{
+			// Keep one real hit and one real miss per cast. Never substitute
+			// an empty shield bank: vanilla would play a second shield sample.
+			local oldHit = this.m.SoundOnHit, oldMiss = this.m.SoundOnMiss;
+			if (ctx.anyHit) this.m.SoundOnHit = [];
+			if (ctx.anyMiss) this.m.SoundOnMiss = [];
+			try { hit = __original(_user, _targetEntity, _allowDiversion); }
+			catch (e) { this.m.SoundOnHit = oldHit; this.m.SoundOnMiss = oldMiss; throw e; }
+			this.m.SoundOnHit = oldHit;
+			this.m.SoundOnMiss = oldMiss;
+		}
 			local finalTile = ::Wuxia.isOnMap(_targetEntity) ? _targetEntity.getTile() : targetTile;
 			if (finalTile != null)
 			{
-				if (hit)
+				if (stroke != null)
+					::Wuxia.RiverForms.finish(stroke, _user, _targetEntity, finalTile, hit);
+				else if (hit)
 					::Wuxia.VFX.onAttackLanded(this, _user, finalTile, _targetEntity);
 				else
 					::Wuxia.VFX.onAttackMissed(this, _user, finalTile, _targetEntity);
@@ -2949,6 +2945,7 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 			::Wuxia.VFX.BattleTextures = {};
 			::Wuxia.VFX.BattleResourcesQueued = false;
 			::Wuxia.VFX.LastQinggongCast = {};
+		::Wuxia.BattleSound.reset();
 			local result = __original();
 			::Wuxia.VFX.warmBattleTextures();
 			return result;
@@ -2973,6 +2970,7 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 				::Wuxia.VFX.BattleResourcesQueued = false;
 				::Wuxia.VFX.BattleTextures = {};
 				::Wuxia.VFX.LastQinggongCast = {};
+		::Wuxia.BattleSound.reset();
 				local ret = __original();
 				::Wuxia.VFX.clearAllActiveMotions(true);
 				return ret;

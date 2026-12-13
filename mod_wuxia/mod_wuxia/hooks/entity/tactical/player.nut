@@ -31,7 +31,10 @@
 		__original(_in);
 		this.m.WX_HeroineNameChecked <- true;
 		// The saved skill reads its data before the game binds it to the actor.
-		::Wuxia.Slots.getContainer(this).syncGrantedSkills();
+		local manuals = ::Wuxia.Slots.getContainer(this);
+		local moved = ::Wuxia.Slots.restoreMisplacedStarter(this, manuals);
+		manuals.syncGrantedSkills();
+		if (moved) this.getSkills().update();
 		if ("ShanHaiSets" in ::Wuxia) ::Wuxia.ShanHaiSets.ensureActorResonanceSkill(this);
 		::Wuxia.Armory.syncActorHandheldAndArmor(this);
 		if ("VFX" in ::Wuxia && "clearActorMotion" in ::Wuxia.VFX)
@@ -58,7 +61,12 @@
 		__original();
 		if (this.isAlive() && this.isPlayerControlled() && !this.isGuest())
 		{
-			::Wuxia.Mastery.awardPostBattleExp(this);
+			local retreated = ("Tactical" in getroottable()) && ::Tactical != null && "Entities" in ::Tactical
+				&& ::Tactical.Entities != null && ::Wuxia.hasMember(::Tactical.Entities, "getCombatResult")
+				&& ::Tactical.Entities.getCombatResult() == ::Const.Tactical.CombatResult.PlayerRetreated;
+			::Wuxia.Mastery.awardPostBattleExp(this, retreated);
+			if (this.getFlags().has("wx_inn_from") && ::Wuxia.Mastery.foughtBeforeRetreat(this))
+				::Wuxia.Wayfarers.firstJourney(this, this.m.WX_LastHandoffs);
 			this.m.WX_HadTrainedThisBattle <- false;
 		}
 	};

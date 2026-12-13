@@ -1,7 +1,7 @@
 // Stage 3 (`3_characters`) Declarative 1000-Faces Modular Paperdoll & Enemy Bust Configuration
 // Referenced by `art/manifest.json` (`mod_wuxia/mod_wuxia/config/wx_appearance.nut`).
 // Covers:
-//   - 48 Wuxia faces (`wx_head_01..32` male + `wx_head_33..48` female heroines)
+//   - 57 Wuxia faces (`wx_head_01..32` male + `wx_head_33..48` female heroines)
 //   - 25 hair states (`0` shaved + `wx_hair_01..24` & `wx_hair_01..24_tucked`) x 4 tones (`乌墨黑/风霜褐/两鬓霜灰/鹤发银白`)
 //   - 25 beard states (`0` clean-shaven + `wx_beard_01..24`) x 4 tones
 //   - 13 facial scar/mark/eyepatch overlays (`0` unscarred + `wx_scar_01..12`) + permanent injury auto-mapping
@@ -23,7 +23,10 @@
 		"清冷剑眉峨眉女侠面", "英气明眸镖局少主面", "蜜色高颧塞外女骑面", "泪痣丹凤客栈掌柜面",
 		"灵动圆颊小师妹面", "玄纱覆面圣女面", "疤面冷眸女刺客面", "慈威深纹古庵老尼面",
 		"碧瞳清冷南疆蛊女面", "朱砂额印刀马旦面", "素雅温婉药谷医女面", "风霜坚韧江海渔妇面",
-		"柳眉冷笑黑道女魁面", "端庄清丽书香才女面", "金瞳深目西域胡姬面", "铁面霜眉六扇女捕面"
+		"柳眉冷笑黑道女魁面", "端庄清丽书香才女面", "金瞳深目西域胡姬面", "铁面霜眉六扇女捕面",
+		"断眉清峻剑客面", "晒痕挑眉女弓手面", "断唇方颌甲士面",
+		"雀斑含笑掌柜面", "霜眉垂耳老禅师面", "颧下小痣斥候面",
+		"厚颐沉眉老卒面", "霜鬓素面女宗师面", "左眼旧痕行脚客面"
 	],
 
 	HairLabels = [

@@ -38,13 +38,15 @@
 	if (sample.find("title") != null)
 		return ["Title"];
 	if (sample.find("worldmap") != null)
-		return ["Worldmap1", "Worldmap2", "Worldmap3", "Worldmap4"];
+		return ["Tianfeng", "Worldmap1", "Yunhai", "Worldmap2", "Worldmap3", "Worldmap4"];
 	if (sample.find("city") != null || sample.find("village") != null || sample.find("stronghold") != null || sample.find("gilded") != null)
-		return ["Settlement1", "Settlement2"];
-	if (sample.find("bandit") != null || sample.find("civilian") != null)
+		return ["Wanjia", "Settlement1", "Settlement2"];
+	if (sample.find("bandit") != null || sample.find("brigand") != null)
+		return ["RiverPass", "Bandits1", "Bandits2"];
+	if (sample.find("civilian") != null)
 		return ["Bandits1", "Bandits2"];
 	if (sample.find("noble") != null)
-		return ["Noble1", "Noble2"];
+		return ["Qianqi", "Noble1", "Noble2"];
 	if (sample.find("barbarian") != null || sample.find("orc") != null)
 		return ["Barbarians"];
 	if (sample.find("beast") != null || sample.find("goblin") != null)

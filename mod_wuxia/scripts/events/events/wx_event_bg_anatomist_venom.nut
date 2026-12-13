@@ -41,7 +41,7 @@ this.wx_event_bg_anatomist_venom <- this.inherit("scripts/events/event", {
 				if (::World.Assets.getMoney() >= 160)
 				{
 					this.Options.push({
-						Text = "「拿弟兄当药罐子？给 160 银两，去买牲畜与正经药材稳妥提炼！」",
+						Text = "「给你 160 两，用牲畜试药，炼一丸清心解毒丹。」" + ::Wuxia.Events.supplyQuote(0, 8, 0),
 						function getResult( _ev ) { return "SafeRefine"; }
 					});
 				}

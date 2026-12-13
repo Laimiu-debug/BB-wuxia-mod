@@ -885,7 +885,7 @@
 // -----------------------------------------------------------------------------
 // 3. 【传功堂 & 疗伤禅房】长老灌顶指点 (`sanctumElderEmpower`) & 运功疗内伤 (`sanctumHealInternal`)
 // -----------------------------------------------------------------------------
-::Wuxia.SectRelations.sanctumElderEmpower <- function( _sectID )
+::Wuxia.SectRelations.sanctumElderEmpower <- function( _sectID, _ticket = null )
 {
 	if (!(_sectID in ::Wuxia.Config.Sects))
 		return { ok = false, reason = "未找到该江湖宗门。" };
@@ -907,54 +907,23 @@
 	if (::World.Assets.getMoney() < cost)
 		return { ok = false, reason = "奉上传功堂香火束脩需纹银 " + cost + " 两。" };
 
-	local sectManualSet = {};
-	foreach (sm in sect.ShopManuals)
-		sectManualSet[sm.ManualID] <- true;
+	if (typeof _ticket != "string") return { ok = false, reason = "请选择受教侠客与功法。" };
+	local lesson = this.lessonChoices(_sectID, "empower", meet, _ticket);
+	if (!lesson.ok) return lesson;
+	local student = lesson.Actor, slot = lesson.Slot;
+	local manualName = lesson.Def.Name, manualID = lesson.Def.ID;
 
-	local bestBro = null;
-	local bestSlot = -1;
-	local bestScore = -1;
-	local bestMName = "";
-	local bestManualID = null;
-
-	local bros = (::World.getPlayerRoster() != null) ? ::World.getPlayerRoster().getAll() : [];
-	foreach (b in bros)
-	{
-		if (b == null || !b.isAlive()) continue;
-		local c = ::Wuxia.Slots.getContainer(b);
-		if (c == null) continue;
-		for (local si = 0; si < c.m.Slots.len(); si = ++si)
-		{
-			local check = ::Wuxia.Mastery.checkInfusionSlot(b, c, si);
-			if (!check.Ok) continue;
-			local s = c.m.Slots[si];
-			local score = (s.ManualID in sectManualSet) ? 100 : (si == 0 ? 50 : 25);
-			score += s.Tier * 10;
-			if (score > bestScore)
-			{
-				bestScore = score;
-				bestBro = b;
-				bestSlot = si;
-				bestMName = check.Def.Name;
-				bestManualID = s.ManualID;
-			}
-		}
-	}
-
-	if (bestBro == null || bestSlot < 0)
-		return { ok = false, reason = "麾下侠客当前没有可继续灌注火候的已装功法。" };
-
-	local res = ::Wuxia.Mastery.addExpToSlot(bestBro, bestSlot, 160);
+	local res = ::Wuxia.Mastery.addExpToSlot(student, slot, lesson.WinExp, true);
 	if (!("ExpGained" in res) || res.ExpGained <= 0)
 		return { ok = false, reason = "此功法当前无法再获得火候。" };
 	::World.Assets.addMoney(-cost);
 	::World.Flags.set("wx_tea_emp_" + _sectID, ::World.getTime().Days);
-	bestBro.getSkills().update();
+	student.getSkills().update();
 
 	local breakNote = res.Advanced ? ("，当场贯通关窍突破至【第 " + res.NewTier + " 重】") : "";
-	local eMsg = "传功灌顶：奉银 " + cost + " 两，【" + sect.Name + "】长老掌抵百会助【" + bestBro.getName() + "】参透《" + bestMName + "》（火候 +" + res.ExpGained + breakNote + "）！";
+	local eMsg = "传功灌顶：奉银 " + cost + " 两，【" + sect.Name + "】长老掌抵百会助【" + student.getName() + "】参透《" + manualName + "》（火候 +" + res.ExpGained + breakNote + "）！";
 	local eTierName = (res.NewTier in ::Wuxia.Text.TierNames) ? ::Wuxia.Text.TierNames[res.NewTier] : ("第" + res.NewTier + "重");
-	local eCard = bestManualID != null ? ::Wuxia.UI.buildManualShowcaseCard(bestManualID, res.Advanced ? ("突破至 " + eTierName) : ("火候 +" + res.ExpGained)) : null;
+	local eCard = manualID != null ? ::Wuxia.UI.buildManualShowcaseCard(manualID, res.Advanced ? ("突破至 " + eTierName) : ("火候 +" + res.ExpGained)) : null;
 	return {
 		ok       = true,
 		message  = eMsg,
@@ -962,8 +931,8 @@
 			kind        = res.Advanced ? "breakthrough" : "empower",
 			outcome     = res.Advanced ? "crit" : "great",
 			title       = res.Advanced ? ("长老灌顶 · 突破" + eTierName + "！") : "传功长老 · 灌顶指点",
-			subtitle    = sect.Name + "宿老真气贯通【" + bestBro.getName() + "】经脉（火候 +" + res.ExpGained + "）",
-			broName     = bestBro.getName(),
+			subtitle    = sect.Name + "宿老真气贯通【" + student.getName() + "】经脉（火候 +" + res.ExpGained + "）",
+			broName     = student.getName(),
 			expAmount   = res.ExpGained,
 			newTier     = res.NewTier,
 			newTierName = eTierName,
@@ -1072,6 +1041,33 @@
 // -----------------------------------------------------------------------------
 // 4. 【知客堂 · 宗门法帖试炼 & 本门药庐】(`sanctumHandleQuest` & `sanctumBuyHerbs`)
 // -----------------------------------------------------------------------------
+// Each accepted bounty owns six consecutive credits. Old saves may have several
+// overlapping targets. Sort by old deadline and sect ID for a repeatable tie
+// break. Only commit adjusted targets when accepting or redeeming a bounty.
+::Wuxia.SectRelations.bountyTargets <- function( _commit = false, _joining = null )
+{
+	local flags = ::World.Flags, active = [], result = {};
+	local current = flags.getAsInt("wx_sq_enemies_slain");
+	foreach (id, _ in ::Wuxia.Config.Sects)
+	{
+		if (id == _joining || flags.getAsInt("wx_sq_type_" + id) != 1) continue;
+		local due = flags.getAsInt("wx_sq_target_" + id);
+		active.push({ ID = id, Due = due > 0 ? due : current + 6 });
+	}
+	active.sort(@(a,b) a.Due == b.Due ? a.ID <=> b.ID : a.Due <=> b.Due);
+	local tail = 0;
+	foreach (row in active)
+	{
+		tail = ::Math.max(tail + 6, row.Due);
+		result[row.ID] <- tail;
+	}
+	if (_joining != null) result[_joining] <- ::Math.max(current, tail) + 6;
+	if (_commit)
+		foreach (id, due in result)
+			if (flags.getAsInt("wx_sq_target_" + id) != due) flags.set("wx_sq_target_" + id, due);
+	return result;
+};
+
 ::Wuxia.SectRelations.getSanctumQuestInfo <- function( _sectID, _withPages = false )
 {
 	if (!("World" in getroottable()) || ::World == null || ::World.Flags == null)
@@ -1079,6 +1075,9 @@
 
 	local qType = ::World.Flags.has("wx_sq_type_" + _sectID) ? ::World.Flags.getAsInt("wx_sq_type_" + _sectID) : 0;
 	local cd = ::Wuxia.SectRelations.getTeaCooldownLeft("quest", _sectID, 3);
+	// An accept and a turn-in are distinct commands even if two clicks arrive
+	// together. Bind an herb offer to its exact source and quantity as well.
+	local order = _sectID + "|" + qType + "|" + ::World.Flags.getAsInt("wx_sq_serial_" + _sectID);
 
 	if (qType <= 0)
 	{
@@ -1086,6 +1085,7 @@
 			active      = false,
 			canComplete = false,
 			cd          = cd,
+			ticket      = order,
 			label       = cd > 0 ? ("宗门法帖(隔" + cd + "日)") : "接领宗门法帖(交情+22)",
 			detail      = "可于知客堂领受本门法帖差事（荡寇除恶 / 奉山采药 / 校勘残卷），功成回山大涨交情与威名并获赐残页。"
 		};
@@ -1094,7 +1094,8 @@
 	if (qType == 1)
 	{
 		local curSlain = ::World.Flags.has("wx_sq_enemies_slain") ? ::World.Flags.getAsInt("wx_sq_enemies_slain") : 0;
-		local targetSlain = ::World.Flags.getAsInt("wx_sq_target_" + _sectID);
+		local targetSlain = this.bountyTargets()[_sectID];
+		local ahead = ::Math.max(0, targetSlain - 6 - curSlain);
 		local need = 6;
 		local done = ::Math.max(0, ::Math.min(need, need - (targetSlain - curSlain)));
 		local ready = (curSlain >= targetSlain);
@@ -1102,8 +1103,10 @@
 			active      = true,
 			canComplete = ready,
 			cd          = 0,
-			label       = ready ? "缴令领赏 · 荡寇法帖(已完成!)" : ("荡寇法帖(" + done + "/" + need + "敌)"),
-			detail      = "当前法帖：下山诛除任意绿林匪寇或邪派凶徒（进度 " + done + " / " + need + "）"
+			ticket      = order + "|" + targetSlain + "|" + done,
+			label       = ready ? "缴令领赏 · 荡寇法帖" : (ahead > 0 ? "靖乱候补 · 前单还差 " + ahead + " 人" : "荡寇法帖(" + done + "/" + need + "敌)"),
+			detail      = "诛除绿林匪寇或邪派凶徒（" + done + " / " + need + "）。按接帖顺序记功，一敌只计一次。" +
+				(ahead > 0 ? "前面的法帖尚缺 " + ahead + " 人，记满后自动续记本帖。" : "")
 		};
 	}
 	if (qType == 2)
@@ -1128,10 +1131,14 @@
 			active      = true,
 			canComplete = ready,
 			cd          = 0,
-			label       = ready ? ("奉药缴令 · " + hName + "(可交付!)") : ("采药法帖 · 需" + hName + "(0/1)"),
-			detail      = "当前法帖：为本门丹房寻回 1 株【" + hName + "】（药柜/行囊现存：" + totalCnt + " 株）"
+			ticket      = order + "|" + herbId + "|" + cnt + "|" + stashCnt,
+			label       = ready ? ("交 " + hName + " ×1 · " + (cnt > 0 ? "药柜" : "行囊")) : ("采药法帖 · 需" + hName + "(0/1)"),
+			detail      = "为丹房寻回 1 株【" + hName + "】。药柜 " + cnt + " 株，行囊 " + stashCnt + " 株。优先交药柜里的药材。"
 		};
 	}
+
+	if (qType != 3)
+		return { active = true, canComplete = false, cd = 0, label = "法帖类型未知", detail = "保留原帖和物资，无法缴令。" };
 
 	// qType == 3: Contribute any 2 spare manual pages from 藏经阁
 	local maps = ::Wuxia.Library.getOwnedMaps();
@@ -1141,14 +1148,24 @@
 	{
 		if (pCnt <= 0 || !(mid in ::Wuxia.Config.Manuals)) continue;
 		totalPages += pCnt;
-		if (_withPages) choices.push({ id = mid, name = ::Wuxia.Config.Manuals[mid].Name, count = pCnt });
+		if (_withPages)
+		{
+			local def = ::Wuxia.Config.Manuals[mid], quality = def.Quality;
+			local need = "FragmentsNeeded" in def ? def.FragmentsNeeded : 0;
+			local rare = quality == "secret" || quality == "unique";
+			choices.push({ id = mid, name = def.Name, count = pCnt, need = need,
+				icon = "ui/items/misc/wx_page_" + quality + ".png",
+				quality = quality in ::Wuxia.Text.Qualities ? ::Wuxia.Text.Qualities[quality] : quality,
+				rare = rare, risk = (rare ? 2 : 0) + (need > 0 && pCnt >= need-1 && pCnt <= need ? 1 : 0) });
+		}
 	}
-	if (_withPages) choices.sort(@(a,b) a.id <=> b.id);
+	if (_withPages) choices.sort(@(a,b) a.risk != b.risk ? a.risk <=> b.risk : a.id <=> b.id);
 	local readyP = (totalPages >= 2);
 	return {
 		active      = true,
 		canComplete = readyP,
 		pageChoices = choices,
+		pageSerial  = ::World.Flags.getAsInt("wx_sq_serial_" + _sectID),
 		cd          = 0,
 		label       = readyP ? "挑选两张残页" : ("校勘法帖(藏经阁残页" + totalPages + "/2)"),
 		detail      = "当前法帖：亲选两张残页供长老校勘，确认后才会扣除（现存：" + totalPages + " 张）"
@@ -1225,15 +1242,19 @@
 	return out;
 };
 
-::Wuxia.SectRelations.turnInSelectedPages <- function( _selected )
+::Wuxia.SectRelations.turnInSelectedPages <- function( _selected, _seen = null )
 {
 	if (typeof _selected != "array" || _selected.len() != 2)
 		return { ok = false, reason = "请先选定两张残页。" };
+	if (_seen != null && (typeof _seen != "array" || _seen.len() != 2))
+		return { ok = false, reason = "请重新查看藏经阁库存。" };
 	local need = {};
-	foreach (mid in _selected)
+	foreach (idx, mid in _selected)
 	{
 		if (typeof mid != "string" || !(mid in ::Wuxia.Config.Manuals))
 			return { ok = false, reason = "卷册无效，未扣除残页。" };
+		if (_seen != null && ::Wuxia.Library.getPageCount(mid) != _seen[idx])
+			return { ok = false, reason = "《" + ::Wuxia.Config.Manuals[mid].Name + "》库存已变，未扣除残页。请重新挑选。" };
 		need[mid] <- (mid in need) ? need[mid] + 1 : 1;
 	}
 	local after = {};
@@ -1247,7 +1268,7 @@
 	return { ok = true };
 };
 
-::Wuxia.SectRelations.sanctumHandleQuest <- function( _sectID, _selected = null )
+::Wuxia.SectRelations.sanctumHandleQuest <- function( _sectID, _selected = null, _seen = null, _serial = null )
 {
 	if (!(_sectID in ::Wuxia.Config.Sects))
 		return { ok = false, reason = "未找到该江湖宗门。" };
@@ -1262,7 +1283,10 @@
 		return { ok = false, reason = "当前与【" + sect.Name + "】敌意深重（交情 " + rel + "），知客僧道拒发法帖（可先赴城镇易容阁敛息缓和）。" };
 
 	local qType = ::World.Flags.has("wx_sq_type_" + _sectID) ? ::World.Flags.getAsInt("wx_sq_type_" + _sectID) : 0;
-	if (_selected != null && qType != 3)
+	local qInfo = this.getSanctumQuestInfo(_sectID);
+	if (_selected == null && _serial != null && (!("ticket" in qInfo) || qInfo.ticket != _serial))
+		return { ok = false, reason = "法帖或药材数量已变，请重新查看。未扣除物资。" };
+	if (_selected != null && (qType != 3 || _serial != ::World.Flags.getAsInt("wx_sq_serial_" + _sectID)))
 		return { ok = false, reason = "法帖已经变更，请重新查看。" };
 	if (qType <= 0)
 	{
@@ -1272,13 +1296,15 @@
 
 		local roll = (::World.getTime().Days + ::Wuxia.WorldVisuals.hashString(_sectID)) % 3 + 1;
 		::World.Flags.set("wx_sq_type_" + _sectID, roll);
+		::World.Flags.increment("wx_sq_serial_" + _sectID);
 		if (roll == 1)
 		{
 			local curSlain = ::World.Flags.has("wx_sq_enemies_slain") ? ::World.Flags.getAsInt("wx_sq_enemies_slain") : 0;
-			::World.Flags.set("wx_sq_target_" + _sectID, curSlain + 6);
+			local ahead = this.bountyTargets(true, _sectID)[_sectID] - curSlain - 6;
 			return {
 				ok      = true,
-				message = "接领法帖：【" + sect.Name + "】知客长老授下靖乱法帖——下山诛灭 6 名绿林匪寇或邪派凶徒后即可回山领赏！"
+				message = "接领法帖：【" + sect.Name + "】靖乱法帖。诛除 6 名绿林匪寇或邪派凶徒可回山领赏。按接帖顺序记功，一敌只计一次。" +
+					(ahead > 0 ? "前单还差 " + ahead + " 人，记满后自动续记本帖。" : "")
 			};
 		}
 		if (roll == 2)
@@ -1299,8 +1325,7 @@
 		};
 	}
 
-	// Turn in active quest if complete!
-	local qInfo = ::Wuxia.SectRelations.getSanctumQuestInfo(_sectID);
+	// Turn in only the order the player saw.
 	if (!qInfo.canComplete)
 		return { ok = false, reason = "法帖差事尚未达成：" + qInfo.detail };
 
@@ -1308,21 +1333,27 @@
 	{
 		local herbId = ::World.Flags.get("wx_sq_item_" + _sectID);
 		if (herbId == null || typeof herbId != "string" || herbId == "") herbId = "wx_marrow_herb";
-		if (::Wuxia.Alchemy.Cabinet.getCount("herb:" + herbId) >= 1)
+		local key = "herb:" + herbId;
+		local before = ::Wuxia.Alchemy.Cabinet.getCount(key);
+		if (before > 0)
 		{
-			::Wuxia.Alchemy.Cabinet.addCount("herb:" + herbId, -1);
+			if (::Wuxia.Alchemy.Cabinet.addCount(key, -1) != before - 1)
+				return { ok = false, reason = "未能从药柜交药，法帖仍保留。" };
 		}
-		else if (::Wuxia.hasWorldField("Assets") && ::World.Assets.getStash() != null)
+		else
 		{
-			::World.Assets.getStash().removeByID("misc." + herbId);
+			local stash = ::Wuxia.hasWorldField("Assets") ? ::World.Assets.getStash() : null;
+			if (stash == null || stash.removeByID("misc." + herbId) == null)
+				return { ok = false, reason = "未能从行囊交药，法帖仍保留。" };
 		}
 	}
 	else if (qType == 3)
 	{
-		local paid = ::Wuxia.SectRelations.turnInSelectedPages(_selected);
+		local paid = ::Wuxia.SectRelations.turnInSelectedPages(_selected, _seen);
 		if (!paid.ok) return paid;
 	}
 
+	if (qType == 1) this.bountyTargets(true);
 	::World.Flags.set("wx_sq_type_" + _sectID, 0);
 	::World.Flags.set("wx_tea_quest_" + _sectID, ::World.getTime().Days);
 
@@ -1344,9 +1375,16 @@
 		local rewardMid = sect.ShopManuals[::Math.rand(0, sect.ShopManuals.len() - 1)].ManualID;
 		if (rewardMid in ::Wuxia.Config.Manuals)
 		{
+			// The original roll still chooses the rarity. A teacher can dedicate
+			// a page only after the party earns the corresponding trust.
+			local aim = ::Wuxia.StudyRoad.current();
+			local dedicated = aim != null && aim.sid == _sectID && aim.def.Quality == ::Wuxia.Config.Manuals[rewardMid].Quality
+				&& newRel >= this.askingRelation(sect, aim.offer)
+				&& ::Wuxia.StudyRoad.have(aim.def) == "";
+			if (dedicated) rewardMid = aim.def.ID;
 			local curPg = ::Wuxia.Library.getPageCount(rewardMid);
 			::Wuxia.Library.setPageCount(rewardMid, curPg + 1);
-			pageNote = "，并获赐《" + ::Wuxia.Config.Manuals[rewardMid].Name + "》残页 ×1（已入藏经阁）";
+			pageNote = (dedicated ? "，长老特为" + aim.student.getName() + "挑出《" : "，并获赐《") + ::Wuxia.Config.Manuals[rewardMid].Name + "》残页 ×1（已入藏经阁）";
 			rewardItems.push(::Wuxia.UI.buildManualShowcaseCard(rewardMid, "法帖赏赐残页 ×1（已入藏经阁）"));
 		}
 	}

@@ -267,7 +267,7 @@ if (!("BackgroundBios" in ::Wuxia.Config))
 	if ("Appearance" in ::Wuxia && "getOrInitState" in ::Wuxia.Appearance)
 	{
 		local st = ::Wuxia.Appearance.getOrInitState(_actor);
-		if (st != null && ("FaceIdx" in st) && st.FaceIdx >= 33)
+		if (st != null && ("FaceIdx" in st) && ::Wuxia.Appearance.isFemaleFace(st.FaceIdx))
 			isFem = true;
 	}
 
@@ -303,6 +303,25 @@ if (!("BackgroundBios" in ::Wuxia.Config))
 	if (::Wuxia.hasMember(_actor, "m")) _actor.m.WX_HeroineNameChecked <- true;
 	if (::Wuxia.hasMember(_actor, "setName")) _actor.setName(chosen);
 	return chosen;
+};
+
+// Only used at creation of scripted parties. An inherited background quiver
+// belongs to the discarded kit. Never rewrite existing recruits or saved gear.
+::Wuxia.Backgrounds.fitOriginKit <- function( _bro, _main, _off = null )
+{
+	local items = _bro.getItems();
+	foreach (slot in [::Const.ItemSlot.Mainhand, ::Const.ItemSlot.Offhand, ::Const.ItemSlot.Ammo])
+	{
+		local old = items.getItemAtSlot(slot);
+		if (old != null) items.unequip(old);
+	}
+	local main = ::new("scripts/items/" + _main);
+	items.equip(main);
+	if (_off != null) items.equip(::new("scripts/items/" + _off));
+	local supply = { ["ammo.arrows"] = "quiver_of_arrows", ["ammo.bolts"] = "quiver_of_bolts", ["ammo.powder"] = "powder_bag" };
+	local want = main.getAmmoID();
+	if (want in supply) items.equip(::new("scripts/items/ammo/" + supply[want]));
+	return main;
 };
 
 // Pick a manual from the full 264-manual catalog matching `_category`, `_quality`, and `_mainhand` weapon, avoiding duplicates in `_usedMap`
@@ -373,29 +392,25 @@ if (!("BackgroundBios" in ::Wuxia.Config))
 	if (tier == 1)
 	{
 		// 江湖行当: 1 Common manual in either Slot 0 (neigong) or Slot 1 (waigong)
-		local mid = commonPool[::Math.rand(0, commonPool.len() - 1)];
+		local mid = commonPool.len() > 0 ? commonPool[::Math.rand(0, commonPool.len() - 1)] : null;
 		local def = ::Wuxia.Slots.getManualDef(mid);
-		if (def != null && def.Category == "waigong" && mainhand != null && !::Wuxia.CombatRules.matchesWeapon(mainhand, def.WeaponTypes))
+		// Never put a later discipline into the second slot. If a recruit has
+		// no suitable equipment, the single starting book should still work.
+		if (def != null && def.Quality == "common" && def.Category == "waigong" && mainhand != null &&
+			!::Wuxia.CombatRules.matchesWeapon(mainhand, def.WeaponTypes))
 		{
-			// Weapon mismatch -> switch to weapon-matching common waigong or common neigong
-			local altWai = ::Wuxia.Backgrounds.pickWeaponAwareWaigong("common", mainhand, null);
-			local altDef = ::Wuxia.Slots.getManualDef(altWai);
-			if (altDef != null && ::Wuxia.CombatRules.matchesWeapon(mainhand, altDef.WeaponTypes))
-				mid = altWai;
-			else
-				mid = ::Wuxia.Backgrounds.pickNeigong("common", commonPool);
+			mid = this.pickWeaponAwareWaigong("common", mainhand, null);
 			def = ::Wuxia.Slots.getManualDef(mid);
 		}
-
-		if (def != null)
+		if (def == null || def.Quality != "common" ||
+			(def.Category != "neigong" && (def.Category != "waigong" || mainhand == null ||
+			 !::Wuxia.CombatRules.matchesWeapon(mainhand, def.WeaponTypes))))
 		{
-			local slotIdx = (def.Category == "neigong") ? 0 : 1;
-			c.m.Slots[slotIdx].ManualID   = mid;
-			c.m.Slots[slotIdx].Tier       = 1;
-			c.m.Slots[slotIdx].Exp        = 0;
-			c.m.Slots[slotIdx].IsFragment = false;
-			granted.push(def.Name);
+			mid = this.pickNeigong("common", null);
+			def = ::Wuxia.Slots.getManualDef(mid);
 		}
+		if (def != null && ::Wuxia.Slots.equipManual(_actor, def.Category == "neigong" ? 0 : 1, mid).Ok)
+			granted.push(def.Name);
 	}
 	else if (tier >= 2)
 	{
@@ -425,31 +440,14 @@ if (!("BackgroundBios" in ::Wuxia.Config))
 			waiID = ::Wuxia.Backgrounds.pickWeaponAwareWaigong("common", mainhand, commonPool);
 		}
 
-		if (neiID != null)
-		{
-			c.m.Slots[0].ManualID   = neiID;
-			c.m.Slots[0].Tier       = 1;
-			c.m.Slots[0].Exp        = 0;
-			c.m.Slots[0].IsFragment = false;
+		if (neiID != null && ::Wuxia.Slots.equipManual(_actor, 0, neiID).Ok)
 			granted.push(::Wuxia.Slots.getManualDef(neiID).Name);
-		}
-		if (waiID != null)
-		{
-			c.m.Slots[1].ManualID   = waiID;
-			c.m.Slots[1].Tier       = 1;
-			c.m.Slots[1].Exp        = 0;
-			c.m.Slots[1].IsFragment = false;
+		if (waiID != null && ::Wuxia.Slots.equipManual(_actor, 1, waiID).Ok)
 			granted.push(::Wuxia.Slots.getManualDef(waiID).Name);
-		}
 	}
 
-	if (granted.len() > 0)
-	{
-		c.ensureSlotsRegisteredInLearned();
-		c.syncGrantedSkills();
-		_actor.getSkills().update();
-		if (bg != null && ::Wuxia.hasMember(bg, "WX_RefreshStarterNote")) bg.WX_RefreshStarterNote(granted);
-	}
+	if (granted.len() > 0 && ::Wuxia.hasMember(bg, "WX_RefreshStarterNote"))
+		bg.WX_RefreshStarterNote(granted);
 	return granted;
 };
 

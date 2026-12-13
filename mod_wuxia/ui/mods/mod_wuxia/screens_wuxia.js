@@ -45,6 +45,96 @@
 		return path;
 	}
 
+	// Draw only from the same seven sightings the base scout table actually prints.
+	var wxScoutLand = {
+		grass: '青原', grass_hills: '青丘', forest: '密林', autumn: '秋林',
+		needles: '松林', swamp: '泽地', tundra: '寒原', tundra_hills: '冻丘',
+		snow: '雪野', snow_hills: '雪岗', forest_snow: '雪林', mountains: '山隘',
+		steppe: '草海', steppe_hills: '荒丘', desert: '大漠', desert_hills: '赤峡',
+		oasis: '绿洲', quarry: '石场'
+	};
+
+	// Use these portraits only inside this roster. Leave all other markers alone.
+	var wxScoutHead = /^(bandit_thug|bandit_raider|bandit_poacher|bandit_marksman|militia|militia_ranged|militia_veteran|militia_captain|footman_veteran|billman|arbalester|sergeant|nomad_0[1-4])_orientation$/;
+
+	// Use the printed troop name rather than the file name. Special units
+	// often borrow a common troop's icon but have their own tactics.
+	var wxTells = [
+		[/绿林打手|绿林劫客|绿林悍匪|山贼喽啰/, 'knot', '红绳', '爱合围，两人分开夹击，贴身普攻可破'],
+		[/绿林暗箭手|绿林射手/, 'feather', '翠翎', '专挑无盾者，贴身普攻可破'],
+		[/沙路短刃客|塞外马贼/, 'sand', '黄巾', '专截落单者，和同伴并肩贴身出手'],
+		[/藩镇刀盾步卒|军镇应征卒/, 'scale', '青鳞', '爱替同袍解围，趁他落单贴身出手'],
+		[/藩镇钩镰戟兵|官军神臂弩手/, 'silk', '白绶', '专挑被缠住的人，让同伴贴住他再远攻'],
+		[/关外战帮役卒|关外掠阵武夫/, 'fang', '黑牙', '爱追伤员，等他近战扑空后贴身还手']
+	];
+	function wxKnownTells(column, seen, original) {
+		var caption = column.find('.title-label').addClass('wx-scout-line').text(original);
+		column.find('.entity-table tr').each(function (i) {
+			var row = $(this), name = i < 7 && seen[i] ? seen[i].Name : '', j, info, mark, how;
+			if (typeof name !== 'string' || !name) return;
+			for (j = 0; j < wxTells.length; ++j) {
+				info = wxTells[j];
+				if (info[0].test(name)) {
+					how = info[2] + '　·　' + info[3];
+					mark = $('<span class="wx-scout-sign"></span>').appendTo(row.find('.entity-label').first());
+					$('<img alt=""/>').attr('src','coui://gfx/ui/wx_fengchen/wx_livery_' + info[1] + '.png').appendTo(mark);
+					$('<span></span>').text(info[2]).appendTo(mark);
+					row.addClass('wx-scout-known').attr('title',how)
+						.on('mouseenter.wxLore',function () { caption.text(how); })
+						.on('mouseleave.wxLore',function () { caption.text(original); });
+					break;
+				}
+			}
+		});
+	}
+
+	function wxScoutReport(sightings, terrain) {
+		var icons = '', i;
+		for (i = 0; i < sightings.length && i < 7; ++i) {
+			if (sightings[i] && sightings[i].Icon) icons += ' ' + sightings[i].Icon;
+		}
+		if (/ (bandit_marksman|bandit_poacher|arbalester|gunner|militia_ranged)_/.test(icons)) return '有远射手，持盾的走在前头';
+		if (/ (ghost|vampire|hexe|alp)_/.test(icons)) return '有邪祟，定力弱的跟紧同伴';
+		if (/ (zombie|skeleton)_/.test(icons)) return '尸傀不知疲倦，莫与它耗气';
+		if (/ (direwolf|hyena|spider|serpent)_/.test(icons)) return '提防绕后，两翼各留人接应';
+		if (/ goblin_/.test(icons)) return '小心毒物，别让伤员落单';
+		if (/ (footman|greatsword|billman|orc|unhold)_/.test(icons)) return '前排稳住阵脚，同伴合势破阵';
+		if (/ (bandit_raider|bandit_leader|nomad)_/.test(icons)) return '留一人换位，接出被围的兄弟';
+		if (/ bandit_thug_/.test(icons)) return '两人盯紧一处，一人开隙一人接';
+		if (/forest|autumn|needles/.test(terrain)) return '林深难望，过窄道时前后照应';
+		if (/hills|mountains|quarry/.test(terrain)) return '先看高处，再定进退';
+		if (terrain === 'swamp') return '留意脚下，先找落脚的硬地';
+		return '哨探回报，见到以下人马';
+	}
+
+	if (typeof WorldCombatDialog !== 'undefined' && WorldCombatDialog.prototype.loadFromData) {
+		var wxLoadEncounter = WorldCombatDialog.prototype.loadFromData;
+		WorldCombatDialog.prototype.loadFromData = function (_data) {
+			var m = _data && typeof _data.Image === 'string' && /^engage\/engage_([a-z_]+?)(_night)?\.png$/.exec(_data.Image);
+			if (!m || !wxScoutLand.hasOwnProperty(m[1])) return wxLoadEncounter.apply(this, arguments);
+			var data = $.extend({}, _data);
+			data.Image = 'engage/wx_engage_' + m[1] + (m[2] || '') + '.png';
+			var i, troop;
+			if (data.Entities && data.Entities.length) {
+				data.Entities = _data.Entities.slice();
+				for (i = 0; i < data.Entities.length && i < 7; ++i) {
+					troop = data.Entities[i];
+					if (troop && wxScoutHead.test(troop.Icon)) {
+						data.Entities[i] = $.extend({}, troop, { Icon: 'wx_' + troop.Icon });
+					}
+				}
+			}
+			var ret = wxLoadEncounter.call(this, data);
+			var location = wxScoutLand[m[1]] + (m[2] ? '夜战' : '日战');
+			var column = this.mContentContainer.find('.right-column');
+			column.find('.terrain-image').attr('title', location);
+			if (data.Entities && data.Entities.length) {
+				wxKnownTells(column, _data.Entities, location + '　·　' + wxScoutReport(_data.Entities, m[1]));
+			}
+			return ret;
+		};
+	}
+
 	// 1. Tavern Rumor & Drink Event Illustrations
 	if (typeof Asset !== 'undefined') {
 		Asset.IMAGE_TAVERN_RUMORS = 'ui/events/wx_ev_01.png';

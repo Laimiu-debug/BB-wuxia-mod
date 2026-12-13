@@ -14,14 +14,14 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 	TraitName = "青丘九尾·幻灯换影替命相",
 	CanonQuote = "《南山经》：青丘之山，有兽焉，其状如狐而九尾，其音如婴儿，能食人。",
 	TraitDesc = "青丘千年天狐妖主：开场立起 3 盏白骨【青丘幻狐火灯】并弥漫青丘迷障；每存 1 盏狐灯减免 16% 实伤，每回合首次受近战攻击自动与存活狐灯移形换位脱围，濒死时更可献祭 1 盏狐灯替命重生！",
-	CounterHint = "施展《狮吼功/夔牛鼓》震散迷障，神射/轻功优先点灭 3 盏【青丘幻狐火灯】断其换位脱身与替死重生！",
+	CounterHint = "击碎月灯可暂断近击换影、檐灯可散迷障、结灯可暂封替命。三灯尽灭，换位与替命永断。",
 	StructureMode = "totems",
 	DefaultTotemCount = 3, TotemShieldPerUnit = 0.16,
 	InitFieldKind = "mirage_mist",
 	Parts = [
-		{ Key = "foxlamp_1", Name = "青丘幻狐火灯·贪妄", HP = 70, Brush = "wx_totem_fox_lantern" },
-		{ Key = "foxlamp_2", Name = "青丘幻狐火灯·嗔痴", HP = 70, Brush = "wx_totem_fox_lantern" },
-		{ Key = "foxlamp_3", Name = "青丘幻狐火灯·迷魂", HP = 70, Brush = "wx_totem_fox_lantern" },
+		{ Key = "foxlamp_1", Name = "青丘幻狐火灯·月灯", HP = 70, Brush = "wx_fox_moon" },
+		{ Key = "foxlamp_2", Name = "青丘幻狐火灯·檐灯", HP = 70, Brush = "wx_fox_ridge" },
+		{ Key = "foxlamp_3", Name = "青丘幻狐火灯·结灯", HP = 70, Brush = "wx_fox_knot" },
 	],
 };
 
@@ -53,7 +53,7 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 	TraitScript = "scripts/skills/special/wx_boss_trait_jiuwei",
 	TraitID = "special.wx_boss_trait_jiuwei",
 	Skills = ["scripts/skills/actives/wx_boss_jiuwei_foxfire_fan", "scripts/skills/actives/wx_boss_jiuwei_infant_charm", "scripts/skills/actives/wx_boss_jiuwei_mirage_swap"],
-	CounterHint = "施展《狮吼功/夔牛鼓》震散迷障，神射/轻功优先点灭 3 盏【青丘幻狐火灯】断其换位脱身与替死重生！"
+	CounterHint = "击碎月灯可暂断近击换影、檐灯可散迷障、结灯可暂封替命。三灯尽灭，换位与替命永断。"
 };
 
 // 2. 苍梧吞象巴蛇 (南山经 · 三格蜿蜒巨蟒躯：蟒首 + 吞象鼓胀腹囊躯 + 碧鳞巨尾)

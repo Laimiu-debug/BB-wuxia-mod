@@ -2,9 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 Idempotently adds zero-VRAM `<brush>_injured` aliases to Wuxia `.brush` sheets
-(`wx_busts_0.brush`, `wx_weapons_0.brush`, `wx_beasts_0.brush`) so Battle Brothers C++
+(`wx_busts_0.brush`, `wx_weapons_0.brush`, `wx_beasts_0.brush`, `wx_travelers_0.brush`) so Battle Brothers C++
 `SceneManager` never logs `Unknown Brush requested: wx_*_injured` when injured characters
-load from saves or fight in tactical battles.
+load from saves or fight in tactical battles. Also pairs traveler art with
+existing fallen poses used in the player casualty roster.
 """
 
 import os
@@ -98,6 +99,7 @@ def needs_injured_alias(sid: str) -> bool:
         return False
     prefixes = (
         "wx_body_",
+        "wx_travel_coat_",
         "wx_char_",
         "wx_armor_",
         "wx_sh_body_",
@@ -111,9 +113,53 @@ def needs_injured_alias(sid: str) -> bool:
     return sid.startswith(prefixes)
 
 
-def main():
+SHEETS = ("wx_busts_0.brush", "wx_weapons_0.brush", "wx_beasts_0.brush", "wx_travelers_0.brush")
+
+
+# The player casualty roster is built before human.onDeath. It requests
+# live ID + "_dead" directly, even when the battlefield uses a replacement
+# decal. Match the existing painted fallen poses without adding a texture.
+FALLEN = {
+    **{f"wx_travel_coat_{i}": key for i, key in enumerate((
+        "wx_char_robe_swordsman", "wx_body_arm_02", "wx_body_hvy_03",
+        "wx_body_sect_05", "wx_char_robe_monk", "wx_body_hvy_01"), start=1)},
+    **{f"wx_head_{i}": "wx_head_" + ref for i, ref in enumerate(
+        ("01", "35", "27", "37", "08", "31", "32", "40", "03"), start=49)}
+}
+
+
+def traveler_frames(write=False):
+    """Verify all live, injured and fallen IDs or append missing fallen aliases."""
+    live = parse_wuxia_brush(os.path.join(BRUSH_DIR, 'wx_travelers_0.brush'))
+    path = os.path.join(BRUSH_DIR, 'wx_corpses_1.brush')
+    poses = parse_wuxia_brush(path)
+    names = {r['id'] for r in live['records']}
+    indexed = {r['id']: r for r in poses['records']}
+    if len(indexed) != len(poses['records']) or len(names) != len(live['records']):
+        raise ValueError('Duplicate traveler or casualty brush')
+    added = 0
+    for key, ref in FALLEN.items():
+        target = key + '_dead'
+        if key not in names or key + '_injured' not in names or ref + '_dead' not in indexed:
+            raise ValueError(f'Missing base frame for {key}')
+        source = indexed[ref + '_dead']
+        if target not in indexed and write:
+            indexed[target] = dict(source, id=target)
+            poses['records'].append(indexed[target])
+            added += 1
+        if target not in indexed:
+            raise ValueError(f'Missing frame {target}')
+        if indexed[target] != dict(source, id=target):
+            raise ValueError(f'Check the intended fallen pose for {key}. Existing data was not overwritten.')
+    if added:
+        save_wuxia_brush(path, poses)
+        traveler_frames()
+    return added
+
+
+def main(sheets=SHEETS):
     total_added = 0
-    for fname in ["wx_busts_0.brush", "wx_weapons_0.brush", "wx_beasts_0.brush"]:
+    for fname in sheets:
         fpath = os.path.join(BRUSH_DIR, fname)
         if not os.path.exists(fpath):
             continue
@@ -137,8 +183,13 @@ def main():
             save_wuxia_brush(fpath, parsed)
             total_added += added
         print(f"[{fname}] existing={len(parsed['records']) - added}, added_injured={added}, total={len(parsed['records'])}")
+    if "wx_travelers_0.brush" in sheets:
+        print(f"Traveler fallen aliases added: {traveler_frames(write=True)}")
     print(f"Done. Total _injured brush aliases added: {total_added}")
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sheet", choices=SHEETS, action="append")
+    main(parser.parse_args().sheet or SHEETS)

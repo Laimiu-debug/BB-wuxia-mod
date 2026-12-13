@@ -1,5 +1,13 @@
 ::Wuxia.HooksMod.hook("scripts/ui/screens/tactical/modules/turn_sequence_bar/turn_sequence_bar", function( q )
 {
+	// Closing the result screen still runs equipment and appearance callbacks.
+	// Never enqueue portraits for a turn bar whose tactical resources are unloading.
+	q.updateEntity = @(__original) function( _entityId )
+	{
+		if (this.m.IsBattleEnded || (::Tactical.State != null && ::Tactical.State.m.IsBattleEnded)) return;
+		return __original(_entityId);
+	};
+
 	// A lethal wait or turn end may also remove other slots (e.g. a lindwurm's tail).
 	// Hold the native removal lock until the callbacks have finished, then use the surviving queue.
 	local finishAction = function( _bar, _actor, _wait )

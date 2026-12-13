@@ -8,7 +8,7 @@ this.wx_jianghu_start <- this.inherit("scripts/scenarios/world/starting_scenario
 	{
 		this.m.ID = "scenario.wx_jianghu_start";
 		this.m.Name = "初走江湖 · 威远散镖队";
-		this.m.Description = "[p=c][img]gfx/ui/events/wx_ev_06.png[/img][/p][p]五名出身各异的江湖散客结伴同行，凭一纸护镖红契踏入风云激荡的九州武林。队中并无铁律绑定的不死主角——谁觅得秘籍机缘、熬过刀光剑影，谁便是名震天下的当家大哥；亦人人皆可马革裹尸。[/p][p][color=#bcad8c]• 开局阵容：5 名散客各带基础武学。让持剑者先用「起剑」，同伴再打有破绽的敌人，伤害提高 15%。\n• 起始资财：2,500 两纹银，附金疮散、护心丹与随机轻功或横练一本\n• 四海皆友：州府友好度衰减减缓 25%，九州宗门正面交情涨幅 +10%，无门派禁令[/color][/p]";
+		this.m.Description = "[p=c][img]gfx/ui/events/wx_origin_escort.png[/img][/p][p]五人凑了一面旧镖旗，谁也没先坐头把交椅。剑客能留破绽，后排也能望隙传声。趁对方没收势，叫同伴合势破阵。有人被围，就换位接阵，或揽敌护友。谁都能当家，谁都可能回不来。[/p][p][color=#bcad8c]• 开局阵容：五人各学一内一外。大地图悬停人数看分工。趁破绽再打，下一击伤害提高 15%。\n• 起始资财：2,500 两纹银，附金疮散、护心丹与随机轻功或横练一本\n• 四海皆友：州府友好度衰减减缓 25%，主动结交宗门多得 10% 交情（至少多 1 点，至多 100），无门派禁令[/color][/p]";
 		this.m.Difficulty = 2;
 		this.m.Order = 1;
 	}
@@ -19,28 +19,32 @@ this.wx_jianghu_start <- this.inherit("scripts/scenarios/world/starting_scenario
 			this.World.Assets.m.RelationDecayGoodMult *= 0.75;
 	}
 
-	function onSpawnAssets()
+	function WX_starterKit()
 	{
-		local roster = this.World.getPlayerRoster();
-
-		local starters = [
-			{ Pool = "jianghu", Bg = "caravan_hand_background", Wpns = [["weapons/boar_spear", "shields/wooden_shield"], ["weapons/hooked_blade", null]], Ammo = null, Place = 2 },
-			{ Pool = "jianghu", Bg = "squire_background",       Wpns = [["weapons/shortsword", null], ["weapons/arming_sword", null]],                        Ammo = null, Place = 3 },
-			{ Pool = "jianghu", Bg = "brawler_background",      Wpns = [["weapons/falchion", "shields/buckler_shield"], ["weapons/hand_axe", "shields/wooden_shield"]], Ammo = null, Place = 4 },
-			{ Pool = "folk",    Bg = "militia_background",      Wpns = [["weapons/wx_fist_wraps", null], ["weapons/wooden_stick", null]],                      Ammo = null, Place = 5 },
-			{ Pool = "jianghu", Bg = "poacher_background",      Wpns = [["weapons/short_bow", null], ["weapons/light_crossbow", null]],                        Ammo = "auto", Place = 11 }
+		return [
+			{ Pool = "jianghu", Bg = "caravan_hand_background", Form = "cover", Wpns = [["weapons/boar_spear", "shields/wooden_shield"], ["weapons/hooked_blade", null]], Place = 2 },
+			{ Pool = "jianghu", Bg = "squire_background", Form = "sword",       Wpns = [["weapons/shortsword", null], ["weapons/arming_sword", null]],                        Place = 3 },
+			{ Pool = "jianghu", Bg = "brawler_background", Form = "press",      Wpns = [["weapons/falchion", "shields/buckler_shield"], ["weapons/hand_axe", "shields/wooden_shield"]], Place = 4 },
+			{ Pool = "folk",    Bg = "militia_background", Form = "challenge",      Wpns = [["weapons/wx_fist_wraps", null], ["weapons/wooden_stick", null]],                      Place = 5 },
+			{ Pool = "jianghu", Bg = "poacher_background", Form = "signal",      Wpns = [["weapons/short_bow", null], ["weapons/light_crossbow", null]],                        Place = 11 }
 		];
+	}
 
+	// The world roster and isolated tactical checks use the same five starters.
+	function WX_gatherCompanions( _create )
+	{
+		local starters = this.WX_starterKit();
 		local usedNames = {};
 		local usedManuals = {};
 
+		local previous = ::Wuxia.Backgrounds.SuppressAutoAssign;
 		::Wuxia.Backgrounds.SuppressAutoAssign = true;
 		try
 		{
 			for (local i = 0; i < starters.len(); i = ++i)
 			{
 				local st = starters[i];
-				local bro = roster.create("scripts/entity/tactical/player");
+				local bro = _create(i);
 				bro.setStartValuesEx([st.Bg]);
 				::Wuxia.Backgrounds.rollUniqueActorName(bro, usedNames, st.Pool);
 				bro.setPlaceInFormation(st.Place);
@@ -48,27 +52,10 @@ this.wx_jianghu_start <- this.inherit("scripts/scenarios/world/starting_scenario
 				bro.m.PerkPoints = 0;
 
 				local loadout = st.Wpns[::Math.rand(0, st.Wpns.len() - 1)];
-				local items = bro.getItems();
-				if (items.getItemAtSlot(this.Const.ItemSlot.Mainhand) != null)
-					items.unequip(items.getItemAtSlot(this.Const.ItemSlot.Mainhand));
-				if (items.getItemAtSlot(this.Const.ItemSlot.Offhand) != null)
-					items.unequip(items.getItemAtSlot(this.Const.ItemSlot.Offhand));
-				local mainWpn = ::new("scripts/items/" + loadout[0]);
-				items.equip(mainWpn);
-				if (loadout[1] != null)
-					items.equip(::new("scripts/items/" + loadout[1]));
-				if (st.Ammo == "auto")
-				{
-					if (items.getItemAtSlot(this.Const.ItemSlot.Ammo) != null)
-						items.unequip(items.getItemAtSlot(this.Const.ItemSlot.Ammo));
-					local ammoScript = (loadout[0].find("crossbow") != null) ? "ammo/quiver_of_bolts" : "ammo/quiver_of_arrows";
-					items.equip(::new("scripts/items/" + ammoScript));
-				}
+				local mainWpn = ::Wuxia.Backgrounds.fitOriginKit(bro, loadout[0], loadout[1]);
 
 				local neiID = ::Wuxia.Backgrounds.pickCatalogManual("neigong", "common", null, usedManuals, "wx_manual_tuna");
-				local waiID = st.Bg == "squire_background" ? "wx_manual_jichujian"
-					: ::Wuxia.Backgrounds.pickCatalogManual("waigong", "common", mainWpn, usedManuals, "wx_manual_jichujian");
-				if (st.Bg == "squire_background") usedManuals[waiID] <- true;
+				local waiID = ::Wuxia.Teamwork.startingBook(st.Form, mainWpn, usedManuals);
 				local grantedNames = [];
 				if (neiID != null)
 				{
@@ -87,10 +74,17 @@ this.wx_jianghu_start <- this.inherit("scripts/scenarios/world/starting_scenario
 		}
 		catch (err)
 		{
-			::Wuxia.Backgrounds.SuppressAutoAssign = false;
+			::Wuxia.Backgrounds.SuppressAutoAssign = previous;
 			throw err;
 		}
-		::Wuxia.Backgrounds.SuppressAutoAssign = false;
+		::Wuxia.Backgrounds.SuppressAutoAssign = previous;
+		return usedManuals;
+	}
+
+	function onSpawnAssets()
+	{
+		local roster = this.World.getPlayerRoster();
+		local usedManuals = this.WX_gatherCompanions(function(_i) { return roster.create("scripts/entity/tactical/player"); });
 
 		// Starter medical pills + 1 randomized spare common Qinggong/Henglian manual
 		local stash = this.World.Assets.getStash();

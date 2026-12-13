@@ -17,7 +17,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 	wx_boss_xiangliu_mire_ram      = { title = "所抵成泽·噬山撞", subtitle = "铁首摧垣·地陷苦泽", seal = "噬山", arch = "earth_shatter",  seq = "wx_kin_earth_shatter",  seq2 = "wx_kin_venom_mire",    motionKind = "kin_heavy_chop",    react = "kin_hit_launch", theme = "venom",   tint = [175, 250, 140], kind = "melee",  isFootwork = false, isAoe = false, ground = "venom",  impactMs = 395, releaseMs = 540, totalMs = 940, hits = [395], shakePow = 8 },
 	wx_boss_xiangliu_poison_deluge = { title = "禹厥三沮·苦泉涌", subtitle = "腥血化溪·万泽齐喷", seal = "苦泽", arch = "tidal_wave",     seq = "wx_kin_tidal_wave",     seq2 = "wx_kin_venom_mire",    motionKind = "kin_roar_pulse",    react = "kin_hit_venom",  theme = "venom",   tint = [150, 255, 128], kind = "stance", isFootwork = false, isAoe = true,  ground = "venom",  impactMs = 350, releaseMs = 490, totalMs = 900, hits = [350], shakePow = 8 },
 	wx_boss_xiangliu_miasma_hex    = { title = "腥风夺魄·九首啸", subtitle = "苦瘴迷心·百谷不生", seal = "惑心", arch = "smoke_cloud",    seq = "wx_kin_smoke_cloud",    seq2 = "wx_kin_soul_vortex",   motionKind = "kin_roar_pulse",    react = "kin_hit_venom",  theme = "violet",  tint = [215, 165, 255], kind = "stance", isFootwork = false, isAoe = true,  ground = "",       impactMs = 320, releaseMs = 460, totalMs = 860, hits = [320], shakePow = 6 },
-	wx_boss_nvchou_ten_suns_ray    = { title = "十日焦山·阳炎线", subtitle = "十日居上·交叉焚骨", seal = "十日", arch = "celestial_beam", seq = "wx_kin_celestial_beam", seq2 = "wx_kin_flame_pillar",  motionKind = "kin_celestial_beam",react = "kin_hit_launch", theme = "fire",    tint = [255, 210, 120], kind = "ranged", isFootwork = false, isAoe = true,  ground = "scorch", impactMs = 390, releaseMs = 535, totalMs = 940, hits = [390], shakePow = 8 },
+	wx_boss_nvchou_ten_suns_ray    = { title = "十日焦山·交叉阳炎线", subtitle = "十日居上·交叉焚骨", seal = "十日", arch = "celestial_beam", seq = "wx_kin_celestial_beam", seq2 = "wx_kin_flame_pillar",  motionKind = "kin_celestial_beam",react = "kin_hit_launch", theme = "fire",    tint = [255, 210, 120], kind = "ranged", isFootwork = false, isAoe = true,  ground = "scorch", impactMs = 390, releaseMs = 535, totalMs = 940, hits = [390], shakePow = 8 },
 	wx_boss_nvchou_sleeve_shift    = { title = "青袂障面·移日影", subtitle = "右手鄣面·化虹易位", seal = "青袂", arch = "warp_seal",      seq = "wx_kin_warp_seal",      seq2 = "wx_kin_smoke_cloud",   motionKind = "kin_qg_vault",      react = "kin_hit_heavy",  theme = "fire",    tint = [255, 195, 130], kind = "util",   isFootwork = false, isAoe = false, ground = "",       impactMs = 220, releaseMs = 390, totalMs = 780, hits = [220], shakePow = 4 },
 	wx_boss_nvchou_scorch_apocalypse = { title = "十日同炙·千里旱", subtitle = "赤魃暴衣·万山俱焚", seal = "旱魃", arch = "cannon_blast", seq = "wx_kin_cannon_blast",   seq2 = "wx_kin_flame_pillar",  motionKind = "kin_roar_pulse",    react = "kin_hit_launch", theme = "gold",    tint = [255, 224, 145], kind = "stance", isFootwork = false, isAoe = true,  ground = "scorch", impactMs = 360, releaseMs = 510, totalMs = 960, hits = [360], shakePow = 9 }
 };
@@ -152,8 +152,8 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 
 ::Wuxia.KineticVFX.playSoundAt <- function( _delayMs, _paths, _vol = 0.85, _pitch = 1.0 )
 {
-	if (_paths == null || _paths.len() == 0) return;
-	local pick = _paths[::Math.rand(0, _paths.len() - 1)];
+	if (!::Wuxia.VFX.isSfxEnabled() || _paths == null || _paths.len() == 0) return;
+	local pick = _paths[(::Wuxia.VFX.getNowF() * 1000).tointeger() % _paths.len()];
 	if (_delayMs <= 0)
 	{
 		try { ::Sound.play(pick, _vol); } catch (_e) {}
@@ -161,8 +161,9 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 	}
 	::Time.scheduleEvent(::TimeUnit.Virtual, _delayMs.tointeger(), function( _tag ) {
 		if (!("Tactical" in getroottable()) || ::Tactical == null || !::Tactical.isActive()) return;
-		try { ::Sound.play(_tag.p, _tag.v); } catch (_e2) {}
-	}, { p = pick, v = _vol });
+		if (::Wuxia.VFX.isSfxEnabled() && _tag.epoch == ::Wuxia.BattleSound.Epoch)
+			try { ::Sound.play(_tag.p, _tag.v); } catch (_e2) {}
+	}, { p = pick, v = _vol, epoch = ::Wuxia.BattleSound.Epoch });
 };
 
 // ============================================================================
@@ -273,6 +274,22 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 	}
 };
 
+// A rolling budget for spark emitters only. Leave the attack arc, terrain
+// markers, lamp state, status icons and the real damage calculation intact.
+::Wuxia.KineticVFX.Sparks <- { Last = -1.0, Left = 48 };
+::Wuxia.KineticVFX.limitSparks <- function( _want, _now )
+{
+	local s = this.Sparks;
+	if (_now < s.Last || _now - s.Last >= 0.12)
+	{
+		s.Left = 48;
+		s.Last = _now;
+	}
+	local n = ::Math.min(s.Left, ::Math.min(_want, 19));
+	s.Left -= n;
+	return n;
+};
+
 ::Wuxia.KineticVFX.spawnBurst <- function( _tile, _brushes, _cfg )
 {
 	if (!::Wuxia.VFX.isVfxEnabled()) return;
@@ -284,6 +301,8 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 
 	local delay    = ("delay" in _cfg)    ? ::Math.max(0, _cfg.delay.tointeger()) : 0;
 	local qty      = ("qty" in _cfg)      ? ::Math.max(1, _cfg.qty.tointeger())   : 16;
+	qty = ::Wuxia.KineticVFX.limitSparks(qty, ::Wuxia.BattleSound.now());
+	if (qty == 0) return;
 	local rate     = ("rate" in _cfg)     ? _cfg.rate : 1000;
 	local vMin     = ("vMin" in _cfg)     ? _cfg.vMin.tofloat() : 90.0;
 	local vMax     = ("vMax" in _cfg)     ? _cfg.vMax.tofloat() : 240.0;
@@ -1089,6 +1108,10 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 
 ::Wuxia.KineticVFX.playWindupAndExecution <- function( _profileID, _prof, _user, _originTile, _targetTile, _behindTile, _dir, _flipX, _angDeg, _spd, _skill = null )
 {
+	// The native skill owns the contact/miss/shield sounds. Only unscored
+	// actions without a native sound may add one windup layer.
+	local needsFoley = _prof.kind != "qinggong" && (_skill == null ||
+		(_skill.m.SoundOnUse.len() == 0 && _skill.m.SoundOnHit.len() == 0));
 	local ms = function( _raw ) { return ::Math.round(_raw * _spd).tointeger(); };
 	// Right-facing sprites point along +X (0 deg); mirrored `_L_` sprites point along -X (+/-180 deg).
 	// OpenGL 2D rotation is CCW(+), so NW (+150 deg) needs -30 deg CW from -X, and SW (-150 deg) needs +30 deg CCW from -X.
@@ -1172,7 +1195,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 				: ((arch == "flying_knives" || arch == "peacock_fan")
 					? ["sounds/combat/javelin_throw_01.wav", "sounds/combat/javelin_throw_02.wav"]
 					: ["sounds/combat/aimed_shot_01.wav", "sounds/combat/bolt_shot_01.wav"]);
-			::Wuxia.KineticVFX.playSoundAt(ms(15), launchSnd, 0.82);
+			if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(15), launchSnd, 0.82);
 		}
 		else if (arch == "sword_combo3" || arch == "shadow_cross" || arch == "spear_drill")
 		{
@@ -1181,7 +1204,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 				delay = ms(20), qty = 1, vMin = 0, vMax = 10, scMin = 0.85, scMax = 0.98, scEnd = 0.1,
 				lifeMin = 0.15, lifeMax = 0.19, ox = -_dir.X * 18.0, oy = 12.0, fx = 0, fy = 0, rotMin = 0, rotMax = 0, tqMin = 90, tqMax = 90
 			});
-			::Wuxia.KineticVFX.playSoundAt(0, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_01.wav", "sounds/wx_combat/wx_sword_qi_02.wav"] : ["sounds/combat/riposte_01.wav", "sounds/combat/riposte_03.wav"], 0.72);
+			if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(0, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_01.wav", "sounds/wx_combat/wx_sword_qi_02.wav"] : ["sounds/combat/riposte_01.wav", "sounds/combat/riposte_03.wav"], 0.72);
 		}
 		else if (arch == "dragon_surge" || arch == "buddha_palm" || arch == "sonic_wave")
 		{
@@ -1191,7 +1214,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 				delay = ms(20), qty = 16, vMin = 45, vMax = 125, dirMinX = -0.8, dirMaxX = 0.8, dirMinY = 0.2, dirMaxY = 1.0,
 				scMin = 0.45, scMax = 0.92, lifeMin = 0.25, lifeMax = 0.42, fy = 75, spreadX = 30, spreadY = 16
 			});
-			::Wuxia.KineticVFX.playSoundAt(0, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_palm_dragon_01.wav", "sounds/wx_combat/wx_palm_dragon_02.wav"] : ["sounds/combat/shield_hit_metal_01.wav", "sounds/combat/shield_hit_metal_03.wav"], 0.74);
+			if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(0, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_palm_dragon_01.wav", "sounds/wx_combat/wx_palm_dragon_02.wav"] : ["sounds/combat/shield_hit_metal_01.wav", "sounds/combat/shield_hit_metal_03.wav"], 0.74);
 		}
 		else if (arch == "flame_leap" || arch == "earth_shatter" || arch == "heavy_cleave" || arch == "blood_cleave")
 		{
@@ -1200,7 +1223,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 				delay = ms(40), qty = 14, vMin = 60, vMax = 160, dirMinX = -0.75, dirMaxX = 0.75, dirMinY = 0.3, dirMaxY = 1.0,
 				scMin = 0.50, scMax = 1.02, lifeMin = 0.26, lifeMax = 0.46, fy = 85, spreadX = 24, spreadY = 12
 			});
-			::Wuxia.KineticVFX.playSoundAt(ms(35), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_saber_gale_01.wav", "sounds/wx_combat/wx_saber_gale_02.wav"] : ["sounds/combat/crush_armor_02.wav", "sounds/combat/crush_armor_03.wav"], 0.72);
+			if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(35), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_saber_gale_01.wav", "sounds/wx_combat/wx_saber_gale_02.wav"] : ["sounds/combat/crush_armor_02.wav", "sounds/combat/crush_armor_03.wav"], 0.72);
 		}
 		else if (arch == "thunder_slam")
 		{
@@ -1209,7 +1232,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 				delay = ms(35), qty = 14, vMin = 50, vMax = 140, dirMinX = -0.8, dirMaxX = 0.8, dirMinY = -0.4, dirMaxY = 1.0,
 				scMin = 0.50, scMax = 0.95, lifeMin = 0.22, lifeMax = 0.36, fy = 40, spreadX = 34, spreadY = 30, oy = 48
 			});
-			::Wuxia.KineticVFX.playSoundAt(0, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_thunder_quake_01.wav"] : ["sounds/combat/shatter_01.wav", "sounds/combat/shatter_03.wav"], 0.68);
+			if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(0, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_thunder_quake_01.wav"] : ["sounds/combat/shatter_01.wav", "sounds/combat/shatter_03.wav"], 0.68);
 		}
 		else if (arch == "celestial_beam")
 		{
@@ -1222,7 +1245,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 			{
 				try { ::Tactical.spawnProjectileEffect("wx_pt_sword_ray", _originTile, _targetTile, 1.55, 1.08, true, false); } catch (_eP) {}
 			}
-			::Wuxia.KineticVFX.playSoundAt(0, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_01.wav", "sounds/wx_combat/wx_sword_qi_02.wav"] : ["sounds/combat/riposte_01.wav", "sounds/combat/riposte_03.wav"], 0.76);
+			if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(0, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_01.wav", "sounds/wx_combat/wx_sword_qi_02.wav"] : ["sounds/combat/riposte_01.wav", "sounds/combat/riposte_03.wav"], 0.76);
 		}
 		else if (arch == "qinggong_gust" || arch == "snow_step" || arch == "warp_seal")
 		{
@@ -1232,7 +1255,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 				delay = 0, qty = 16, vMin = 80, vMax = 200, dirMinX = -0.9, dirMaxX = 0.9, dirMinY = 0.1, dirMaxY = 1.0,
 				scMin = 0.50, scMax = 0.95, lifeMin = 0.30, lifeMax = 0.52, fy = 45
 			});
-			::Wuxia.KineticVFX.playSoundAt(0, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_qinggong_step_01.wav", "sounds/wx_combat/wx_qinggong_step_02.wav"] : ["sounds/cloth_01.wav"], 0.72);
+			// The navigator confirms the landing sound separately.
 			return;
 		}
 		else
@@ -1252,38 +1275,38 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 		local slash1Rot = _flipX ? (tilt - 28.0) : (tilt + 28.0);
 		local slash2Rot = _flipX ? (tilt + 24.0) : (tilt - 24.0);
 		::Wuxia.KineticVFX.playSeqAuto(focusTile, seq, ms(135), ms(32), 1.04, 1.16, slash1Rot, _flipX, -_dir.X * 12.0, 10.0, _dir.X * 22.0, _dir.Y * 22.0, 238, tint);
-		::Wuxia.KineticVFX.playSoundAt(ms(160), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_01.wav", "sounds/wx_combat/wx_sword_hit_01.wav"] : ["sounds/combat/slash_01.wav", "sounds/combat/slash_02.wav"], 0.80);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(160), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_01.wav", "sounds/wx_combat/wx_sword_hit_01.wav"] : ["sounds/combat/slash_01.wav", "sounds/combat/slash_02.wav"], 0.80);
 		::Wuxia.KineticVFX.spawnBurst(focusTile, [spkB[0], spkB[1]], {
 			delay = ms(180), qty = 10, vMin = 110, vMax = 240, dirMinX = _dir.X - 0.65, dirMaxX = _dir.X + 0.65, dirMinY = _dir.Y - 0.5, dirMaxY = _dir.Y + 0.8,
 			scMin = 0.45, scMax = 0.85, lifeMin = 0.22, lifeMax = 0.38, fy = -160
 		});
 		::Wuxia.KineticVFX.playSeqAuto(focusTile, seq, ms(248), ms(32), 1.12, 1.24, slash2Rot, _flipX, -_dir.X * 6.0, -4.0, _dir.X * 24.0, _dir.Y * 24.0, 240, tint);
-		::Wuxia.KineticVFX.playSoundAt(ms(275), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_02.wav", "sounds/wx_combat/wx_sword_hit_01.wav"] : ["sounds/combat/slash_02.wav", "sounds/combat/slash_03.wav"], 0.84);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(275), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_02.wav", "sounds/wx_combat/wx_sword_hit_01.wav"] : ["sounds/combat/slash_02.wav", "sounds/combat/slash_03.wav"], 0.84);
 		::Wuxia.KineticVFX.playSeqAuto(focusTile, seq, ms(360), ms(36), 1.28, 1.44, tilt, _flipX, _dir.X * 14.0, 4.0, _dir.X * 42.0, _dir.Y * 42.0, 248, tint);
 	}
 	else if (arch == "dragon_surge")
 	{
 		::Wuxia.KineticVFX.playSeqAuto(focusTile, seq, ms(230), ms(38), 1.28, 1.48, dRot, _flipX, -_dir.X * 28.0, -_dir.Y * 18.0 + 8.0, _dir.X * 95.0, _dir.Y * 95.0, 250, tint);
-		::Wuxia.KineticVFX.playSoundAt(ms(260), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_palm_dragon_01.wav", "sounds/wx_combat/wx_palm_dragon_02.wav"] : ["sounds/combat/bash_01.wav", "sounds/combat/bash_02.wav"], 0.86);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(260), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_palm_dragon_01.wav", "sounds/wx_combat/wx_palm_dragon_02.wav"] : ["sounds/combat/bash_01.wav", "sounds/combat/bash_02.wav"], 0.86);
 		if (_behindTile != null && _behindTile.IsVisibleForPlayer)
 			::Wuxia.KineticVFX.spawnShockwaveRing(_behindTile, ringB, ms(440), 0.30, 2.05, 0.36 * _spd, -6.0, 210);
 	}
 	else if (arch == "flame_leap")
 	{
 		::Wuxia.KineticVFX.playSeqAuto(focusTile, seq, ms(265), ms(34), 1.24, 1.42, 0.0, _flipX, -_dir.X * 10.0, 24.0, _dir.X * 30.0, -40.0, 248, tint);
-		::Wuxia.KineticVFX.playSoundAt(ms(290), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_saber_gale_01.wav", "sounds/wx_combat/wx_saber_gale_02.wav"] : ["sounds/combat/cleave_01.wav", "sounds/combat/cleave_02.wav"], 0.86);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(290), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_saber_gale_01.wav", "sounds/wx_combat/wx_saber_gale_02.wav"] : ["sounds/combat/cleave_01.wav", "sounds/combat/cleave_02.wav"], 0.86);
 		if (seq2 != "")
 			::Wuxia.KineticVFX.playSeqAuto(focusTile, seq2, ms(375), ms(42), 1.18, 1.38, 0.0, _flipX, 0.0, 0.0, 0.0, 24.0, 248, tint);
 	}
 	else if (arch == "thunder_slam")
 	{
 		::Wuxia.KineticVFX.playSeqAuto(focusTile, seq, ms(280), ms(42), 1.24, 1.36, 0.0, _flipX, 0.0, 0.0, 0.0, 0.0, 252, tint);
-		::Wuxia.KineticVFX.playSoundAt(ms(335), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_thunder_quake_01.wav"] : ["sounds/combat/shatter_hit_01.wav"], 0.88);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(335), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_thunder_quake_01.wav"] : ["sounds/combat/shatter_hit_01.wav"], 0.88);
 	}
 	else if (arch == "celestial_beam")
 	{
 		::Wuxia.KineticVFX.playSeqAuto(focusTile, seq, ms(250), ms(40), 1.26, 1.44, dRot, _flipX, -_dir.X * 36.0, -_dir.Y * 24.0 + 12.0, _dir.X * 40.0, _dir.Y * 40.0, 252, tint);
-		::Wuxia.KineticVFX.playSoundAt(ms(310), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_02.wav", "sounds/wx_combat/wx_sword_hit_01.wav"] : ["sounds/combat/slash_03.wav"], 0.88);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(310), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_02.wav", "sounds/wx_combat/wx_sword_hit_01.wav"] : ["sounds/combat/slash_03.wav"], 0.88);
 		if (_behindTile != null && _behindTile.IsVisibleForPlayer)
 		{
 			::Wuxia.KineticVFX.spawnBurst(_behindTile, spkB, {
@@ -1304,7 +1327,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 			else if (arch == "fist_flurry") beat2Snd = ["sounds/wx_combat/wx_palm_inch_01.wav"];
 			else beat2Snd = ["sounds/wx_combat/wx_spear_phoenix_01.wav"];
 		}
-		::Wuxia.KineticVFX.playSoundAt(startD + ms(30), beat2Snd, 0.84);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(startD + ms(30), beat2Snd, 0.84);
 	}
 	else if (arch == "whirl_cyclone" || arch == "bamboo_bind")
 	{
@@ -1312,17 +1335,17 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 		::Wuxia.KineticVFX.playSeqAuto(spinTile, seq, ms(195), ms(38), 1.32, 1.56, 0.0, _flipX, 0.0, 4.0, 0.0, 0.0, 246, tint);
 		if (focusTile != spinTile)
 			::Wuxia.KineticVFX.playSeqAuto(focusTile, seq, ms(250) + rLag, ms(36), 1.05, 1.22, 0.0, _flipX, 0.0, 6.0, 0.0, 0.0, 224, tint);
-		::Wuxia.KineticVFX.playSoundAt(ms(215), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_spear_phoenix_01.wav", "sounds/wx_combat/wx_saber_gale_01.wav"] : ["sounds/combat/swing_01.wav", "sounds/combat/swing_02.wav"], 0.86);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(215), ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_spear_phoenix_01.wav", "sounds/wx_combat/wx_saber_gale_01.wav"] : ["sounds/combat/swing_01.wav", "sounds/combat/swing_02.wav"], 0.86);
 	}
 	else if (arch == "blood_cleave" || arch == "heavy_cleave" || arch == "giant_axe" || arch == "moon_crescent")
 	{
 		::Wuxia.KineticVFX.playSeqAuto(focusTile, seq, ms(235) + rLag, ms(36), 1.24, 1.42, tilt * 0.4, _flipX, -_dir.X * 8.0, 14.0, _dir.X * 28.0, -24.0, 248, tint);
-		::Wuxia.KineticVFX.playSoundAt(ms(265) + rLag, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_saber_gale_01.wav", "sounds/wx_combat/wx_saber_gale_02.wav"] : ["sounds/combat/cleave_01.wav", "sounds/combat/slash_03.wav"], 0.86);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(265) + rLag, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_saber_gale_01.wav", "sounds/wx_combat/wx_saber_gale_02.wav"] : ["sounds/combat/cleave_01.wav", "sounds/combat/slash_03.wav"], 0.86);
 	}
 	else if (arch == "claw_rend" || arch == "shadow_cross" || arch == "prism_burst")
 	{
 		::Wuxia.KineticVFX.playSeqAuto(focusTile, seq, ms(210) + rLag, ms(35), 1.18, 1.36, tilt * 0.35, _flipX, 0.0, 8.0, _dir.X * 20.0, _dir.Y * 20.0, 248, tint);
-		::Wuxia.KineticVFX.playSoundAt(ms(230) + rLag, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_01.wav", "sounds/wx_combat/wx_palm_inch_01.wav"] : ["sounds/combat/slash_01.wav", "sounds/combat/puncture_01.wav"], 0.84);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(230) + rLag, ::Wuxia.VFX.isSfxEnabled() ? ["sounds/wx_combat/wx_sword_qi_01.wav", "sounds/wx_combat/wx_palm_inch_01.wav"] : ["sounds/combat/slash_01.wav", "sounds/combat/puncture_01.wav"], 0.84);
 	}
 	else if (arch == "buddha_palm" || arch == "frost_burst" || arch == "venom_mire" || arch == "earth_shatter" || arch == "cannon_blast" || arch == "sword_rain" || arch == "smoke_cloud")
 	{
@@ -1336,7 +1359,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 			else if (arch == "smoke_cloud" || arch == "venom_mire") aoeSnd = ["sounds/wx_combat/wx_qinggong_step_02.wav"];
 			else aoeSnd = ["sounds/wx_combat/wx_thunder_quake_01.wav"];
 		}
-		::Wuxia.KineticVFX.playSoundAt(ms(270) + rLag, aoeSnd, 0.85);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(270) + rLag, aoeSnd, 0.85);
 	}
 	else
 	{
@@ -1350,7 +1373,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 			else if (seq == "wx_kin_lotus_poke" || seq == "wx_kin_gold_needles") utilSnd = ["sounds/wx_combat/wx_finger_acupoint_01.wav", "sounds/wx_combat/wx_finger_acupoint_02.wav"];
 			else utilSnd = ["sounds/wx_ritual/wx_qi_meditate.wav"];
 		}
-		::Wuxia.KineticVFX.playSoundAt(ms(190) + rLag, utilSnd, 0.80);
+		if (needsFoley) ::Wuxia.KineticVFX.playSoundAt(ms(190) + rLag, utilSnd, 0.80);
 	}
 
 	// Optional Secondary Signature Sequence (`seq2`) — creates rich hybrid dual-element skills (e.g. Ice-Fire Cross, Wanjian, Kaitian)!
@@ -1486,9 +1509,16 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 	if (!("WX_KineticActiveCtx" in _skill.m) || _skill.m.WX_KineticActiveCtx == null) return;
 	local ctx = _skill.m.WX_KineticActiveCtx;
 	if (_hit) ctx.anyHit = true;
+	else ctx.anyMiss = true;
 
-	// Avoid duplicating primary target climax (handled by `playImpactClimax`); give every SECONDARY AoE target its own burst!
-	if (ctx.targetTile != null && _hitTile.ID == ctx.targetTile.ID) return;
+	// Track the original victim independently. A hit on an adjacent unit
+	// must never turn the primary target's dodge into a successful strike.
+	if ((ctx.targetEnt != null && _targetEntity != null && ctx.targetEnt.getID() == _targetEntity.getID()) ||
+		(ctx.targetEnt == null && ctx.targetTile != null && _hitTile.ID == ctx.targetTile.ID))
+	{
+		ctx.primaryHit = ctx.primaryHit == true || _hit;
+		return;
+	}
 
 	local dir = ::Wuxia.VFX.getDirVec(ctx.originTile, _hitTile);
 	if (_targetEntity != null && _targetEntity.isAlive() && ::Wuxia.isOnMap(_targetEntity) && ::Wuxia.VFX.isMotionEnabled())
@@ -1501,9 +1531,9 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 	if (_hit && ::Wuxia.VFX.isVfxEnabled() && _hitTile.IsVisibleForPlayer)
 	{
 		local tfx = ::Wuxia.KineticVFX.getThemeFx(ctx.prof.theme);
-		::Wuxia.KineticVFX.spawnShockwaveRing(_hitTile, tfx.ring, 0, 0.26, 1.75, 0.28 * ctx.spd, -6.0, 220);
+		if (++ctx.secondaries > 3) return;
 		::Wuxia.KineticVFX.spawnBurst(_hitTile, tfx.sparks, {
-			delay = 0, qty = 14, vMin = 110, vMax = 250, dirMinX = dir.X - 0.6, dirMaxX = dir.X + 0.6, dirMinY = -0.3, dirMaxY = 0.9,
+			delay = 0, qty = 6, vMin = 110, vMax = 250, dirMinX = dir.X - 0.6, dirMaxX = dir.X + 0.6, dirMinY = -0.3, dirMaxY = 0.9,
 			scMin = 0.50, scMax = 1.05, lifeMin = 0.26, lifeMax = 0.48, fy = -140
 		});
 	}
@@ -1566,6 +1596,8 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 	local vSpeed = 1.0;
 	try { if ("Time" in getroottable() && ::Time != null && ("getVirtualSpeed" in ::Time)) vSpeed = ::Time.getVirtualSpeed(); } catch (_eS) {}
 
+	local step = _profileID.find("wx_qinggong_") == 0;
+	if (step && isVisible) ::Wuxia.BattleSound.takeoff(_user, originTile, targetTile, prof == null ? 165 : prof.impactMs);
 	// Instant synchronous fallback when VFX disabled, off-screen, or fast-simulating (>2.5x)
 	if (prof == null || !::Wuxia.VFX.isVfxEnabled() || !isVisible || vSpeed > 2.5
 		|| !("Tactical" in getroottable()) || ::Tactical == null || !::Tactical.isActive())
@@ -1587,7 +1619,7 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 	if (prof.isFootwork)
 	{
 		::Wuxia.KineticVFX.pushCombatStageCue(prof, _user, dir, spd);
-		try { ::Wuxia.KineticVFX.playWindupAndExecution(_profileID, prof, _user, originTile, targetTile, behindTile, dir, flipX, angDeg, spd); } catch (_eF) {}
+		try { ::Wuxia.KineticVFX.playWindupAndExecution(_profileID, prof, _user, originTile, targetTile, behindTile, dir, flipX, angDeg, spd, _skill); } catch (_eF) {}
 		_skill.m.WX_KineticSuppressLegacy <- true;
 		local fOk = false;
 		try { fOk = _onImpactFn(_user, _targetTile); }
@@ -1652,6 +1684,9 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 		flipX               = flipX,
 		spd                 = spd,
 		anyHit              = false,
+		anyMiss             = false,
+		primaryHit          = null,
+		secondaries         = 0,
 		launchedKineticProj = launchedKineticProj,
 		onImpact            = _onImpactFn
 	};
@@ -1674,8 +1709,8 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 
 		_tag.skill.m.WX_KineticSuppressLegacy <- true;
 		_tag.skill.m.WX_KineticActiveCtx <- _tag;
-		local origShowProj = ("IsShowingProjectile" in _tag.skill.m) ? _tag.skill.m.IsShowingProjectile : false;
-		if (_tag.launchedKineticProj && ("IsShowingProjectile" in _tag.skill.m))
+		local origShowProj = ::Wuxia.hasMember(_tag.skill.m, "IsShowingProjectile") && _tag.skill.m.IsShowingProjectile;
+		if (_tag.launchedKineticProj && origShowProj)
 			_tag.skill.m.IsShowingProjectile = false;
 		local retHit = false;
 		try
@@ -1686,10 +1721,10 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 		{
 			::Wuxia.VFX.logOnce("KineticVFX.impact:" + _tag.profileID, _err);
 		}
-		if ("IsShowingProjectile" in _tag.skill.m)
-			_tag.skill.m.IsShowingProjectile = origShowProj;
+		if (_tag.launchedKineticProj && origShowProj) _tag.skill.m.IsShowingProjectile = origShowProj;
 		_tag.skill.m.WX_KineticSuppressLegacy <- false;
 		_tag.skill.m.WX_KineticActiveCtx <- null;
+		if ("BossGuide" in ::Wuxia) ::Wuxia.BossGuide.update(_tag.user);
 
 		if (("getShaker" in ::Tactical) && ::Tactical.getShaker() != null && ("cancel" in ::Tactical.getShaker()))
 		{
@@ -1699,7 +1734,8 @@ if (!("KineticVFX" in ::Wuxia)) ::Wuxia.KineticVFX <- {};
 		local liveEnt = _tag.targetEnt;
 		if (liveEnt == null && _tag.targetTile != null && ::Wuxia.hasMember(_tag.targetTile, "IsOccupiedByActor") && _tag.targetTile.IsOccupiedByActor && _tag.prof.kind != "stance" && _tag.prof.kind != "qinggong")
 			liveEnt = _tag.targetTile.getEntity();
-		local didHit = (retHit == true || _tag.anyHit || _tag.prof.kind == "stance" || _tag.prof.kind == "qinggong" || _tag.prof.kind == "util");
+		local didHit = _tag.primaryHit != null ? _tag.primaryHit :
+			((_tag.anyHit || _tag.anyMiss) ? _tag.anyHit : retHit == true);
 
 		try
 		{
@@ -1758,7 +1794,11 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 			};
 		}
 
-		if (::Wuxia.qHas(q, "onUse", false))
+		// BB instances can retain an inherited method from before the base
+		// class was hooked. Wrap inherited actions on our own leaves too.
+		local ownLeaf = typeof q == "instance" && ("__Target" in q) && q.__Target != null
+			&& q.__Target.find("scripts/skills/actives/wx_") == 0;
+		if (::Wuxia.qHas(q, "onUse", ownLeaf))
 		{
 			q.onUse = @(__original) function( _user, _targetTile )
 			{
@@ -1772,6 +1812,8 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 					local receipt = ::Wuxia.hasMember(_self, "wxResolveTagMechanic") && _self.wxResolveTagMechanic() == "detonate_opening"
 						? ::Wuxia.CombatRules.captureOpening(preEnt) : null;
 					local rHit = __original.call(_self, _u, _tTile);
+					if (_self.m.ID.find("actives.wx_qinggong_") == 0)
+						::Wuxia.BattleSound.touchdown(_u, rHit == true);
 					if (::Wuxia.hasMember(_self, "wxTriggerTagPostMechanic"))
 					{
 						try { _self.wxTriggerTagPostMechanic(_u, preEnt, _tTile, rHit == true, receipt); }

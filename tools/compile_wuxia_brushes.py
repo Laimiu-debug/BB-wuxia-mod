@@ -150,7 +150,7 @@ def shelf_pack_sprites(entries, max_atlas_w=2048, pad=2):
     return atlas, records
 
 
-def write_brush_binary(brush_path: str, gfx_rel: str, atlas_size, records, is_effect_sheet=False):
+def write_brush_binary(brush_path: str, gfx_rel: str, atlas_size, records, is_effect_sheet=False, *, is_ui_sheet=False):
     aw, ah = atlas_size
     gfx_bytes = gfx_rel.encode("ascii")
     buf = bytearray()
@@ -161,6 +161,9 @@ def write_brush_binary(brush_path: str, gfx_rel: str, atlas_size, records, is_ef
     # 26-byte sheet metadata header (`<HH` aw, ah + 12 flag bytes + `<I` count + `<HI` 0, 1000)
     flag12 = bytes.fromhex("010001010100" + ("0100" if is_effect_sheet else "0000") + "01000000")
     buf += struct.pack("<HH", aw, ah)
+    if is_ui_sheet:
+        # HUD miniatures use the UI texture mode and no world-space mipmaps.
+        flag12 = bytes.fromhex("020001010000000001000000")
     buf += flag12
     buf += struct.pack("<IHI", len(records), 0, 1000)
 
@@ -295,6 +298,118 @@ def make_fallen_corpse_layer(im_104: Image.Image, is_body_base: bool = False, se
 
     canvas.alpha_composite(layer, (0, 0))
     return canvas
+
+
+def wx_campaign_image(group, name):
+    # The original workshop remains usable in a checkout without the newer paintings.
+    layer = os.path.join(ART_DIR, "wx_huajuan", "wx_atlas", group, name)
+    return layer if os.path.isfile(layer) else os.path.join(ART_DIR, group, name)
+
+
+def compile_wx_campaign_atlases():
+    # 7. Keep the published logical sizes and pivots. Additional sprites
+    # (rural trades and ghost towns) only extend the existing ID set.
+    for group, sheet in (("world_settlement", "wx_settlement_0"), ("wx_hinterland", "wx_hinterland_0")):
+        entries = []
+        for meta in (os.path.join(ART_DIR, group, "_meta.json"),
+                     os.path.join(ART_DIR, "wx_huajuan", "wx_atlas", group, "wx_meta.json")):
+            if not os.path.isfile(meta):
+                continue
+            with open(meta, encoding="utf-8") as fh:
+                for m in json.load(fh):
+                    fp = wx_campaign_image(group, m["file"])
+                    with Image.open(fp) as sprite:
+                        if sprite.size != (m["w"], m["h"]):
+                            raise ValueError(f"{fp}: incorrect logical size {sprite.size}")
+                        entries.append(dict(id=m["id"], img=sprite.convert("RGBA"),
+                                            ox=m["ox"], oy=m["oy"], is_effect=False,
+                                            src_rel=group + "\\" + m["file"]))
+        if not entries:
+            continue
+        if len({m["id"] for m in entries}) != len(entries):
+            raise ValueError("Duplicate campaign brush in " + group)
+        atlas, records = shelf_pack_sprites(entries, max_atlas_w=2048)
+        path = "gfx/" + sheet + ".png"
+        atlas.save(os.path.join(MOD_ROOT, path))
+        write_brush_binary(os.path.join(MOD_ROOT, "brushes", sheet + ".brush"), path, atlas.size, records)
+        print(f"Compiled {sheet}.brush: {len(records)} settlements & workshops ({atlas.width}x{atlas.height})")
+
+    # 8. World Map Marching Chess Pieces, Caravans, Vertical Party Flags & Modular Player Lead Busts (`wx_world_entity_0.brush`)
+    # The released atlas includes extra clothing and portrait layers from
+    # subsequent dress passes. When updating carts, retain their exact pixels.
+    from pathlib import Path
+    brush = Path(MOD_ROOT) / "brushes/wx_world_entity_0.brush"
+    overrides = Path(ART_DIR) / "wx_huajuan/wx_atlas/world_entity"
+    if brush.exists() and overrides.is_dir():
+        from fix_v088_visuals_and_brushes import load_brush_records
+        from build_wx_mirrored_vfx import read_brush_records
+        gfx, entries = load_brush_records(brush)
+        colors = {r["id"]: r["avg_rgba"] for r in read_brush_records(str(brush))[2]}
+        for entry in entries:
+            tile = overrides / (entry["id"] + ".png")
+            if tile.exists():
+                with Image.open(tile) as sprite:
+                    entry["img"] = sprite.convert("RGBA")
+                    del colors[entry["id"]]
+        atlas, packed = shelf_pack_sprites(entries, max_atlas_w=2048)
+        for record in packed:
+            if record["id"] in colors:
+                record["avg_rgba"] = colors[record["id"]]
+        atlas.save(os.path.join(MOD_ROOT, gfx))
+        write_brush_binary(str(brush), gfx, atlas.size, packed)
+        print(f"Compiled {brush.name}: {len(packed)} party sprites ({atlas.width}x{atlas.height})")
+        return
+    we_meta_p = os.path.join(ART_DIR, "world_entity", "_meta.json")
+    if os.path.exists(we_meta_p):
+        we_meta = json.load(open(we_meta_p, "r", encoding="utf-8"))
+        we_entries = []
+        seen_we = set()
+        for m in we_meta:
+            fp = wx_campaign_image("world_entity", m["file"])
+            if os.path.exists(fp):
+                seen_we.add(m["id"])
+                we_entries.append({
+                    "id": m["id"],
+                    "img": Image.open(fp).convert("RGBA"),
+                    "ox": m["ox"],
+                    "oy": m["oy"],
+                    "src_rel": f"world_entity\\{m['file']}",
+                    "is_effect": False,
+                })
+        # Also pack `wm_<bust>` (`68x106, ox=0, oy=20`) modular world-map layers so `player_party` mirrors the player's actual #1 operated character!
+        wm_folders = [
+            ("head", ""),
+            ("hair", ""),
+            ("hair_tones", ""),
+            ("hair_tucked", "_tucked"),
+            ("hair_tucked_tones", ""),
+            ("beard", ""),
+            ("beard_tones", ""),
+            ("hat_back", "_back"),
+            ("hat_front", "_front"),
+            ("body", ""),
+        ]
+        for sub, suffix in wm_folders:
+            for p in sorted(glob.glob(os.path.join(ART_DIR, "busts", sub, "*.png"))):
+                base = os.path.splitext(os.path.basename(p))[0]
+                wm_id = f"wm_{base}{suffix}"
+                if wm_id in seen_we:
+                    continue
+                seen_we.add(wm_id)
+                im_208 = Image.open(p).convert("RGBA")
+                we_entries.append({
+                    "id": wm_id,
+                    "img": make_world_bust_layer(im_208),
+                    "ox": 0,
+                    "oy": 20,
+                    "src_rel": f"world_entity\\{wm_id}.png",
+                    "is_effect": False,
+                })
+        if we_entries:
+            atlas, recs = shelf_pack_sprites(we_entries, max_atlas_w=2048)
+            atlas.save(os.path.join(MOD_ROOT, "gfx/wx_world_entity_0.png"))
+            write_brush_binary(os.path.join(MOD_ROOT, "brushes/wx_world_entity_0.brush"), "gfx/wx_world_entity_0.png", atlas.size, recs, is_effect_sheet=False)
+            print(f"Compiled wx_world_entity_0.brush: {len(recs)} World Marching Chess Pieces, Modular Lead Busts & Party Banners ({atlas.size[0]}x{atlas.size[1]})")
 
 
 def compile_all():
@@ -577,80 +692,7 @@ def compile_all():
         write_brush_binary(os.path.join(MOD_ROOT, "brushes/wx_projectiles_0.brush"), "gfx/wx_projectiles_0.png", atlas.size, recs, is_effect_sheet=True)
         print(f"Compiled wx_projectiles_0.brush: {len(recs)} Standalone Flying Projectile sprites ({atlas.size[0]}x{atlas.size[1]})")
 
-    # 7. World Map Chinese Settlements, Houses, Sect Gates, Camp & Ships (`wx_settlement_0.brush` -> `gfx/wx_settlement_0.png`)
-    ws_meta_p = os.path.join(ART_DIR, "world_settlement", "_meta.json")
-    if os.path.exists(ws_meta_p):
-        ws_meta = json.load(open(ws_meta_p, "r", encoding="utf-8"))
-        ws_entries = []
-        for m in ws_meta:
-            fp = os.path.join(ART_DIR, "world_settlement", m["file"])
-            if os.path.exists(fp):
-                ws_entries.append({
-                    "id": m["id"],
-                    "img": Image.open(fp).convert("RGBA"),
-                    "ox": m["ox"],
-                    "oy": m["oy"],
-                    "src_rel": f"world_settlement\\{m['file']}",
-                    "is_effect": False,
-                })
-        if ws_entries:
-            atlas, recs = shelf_pack_sprites(ws_entries, max_atlas_w=2048)
-            atlas.save(os.path.join(MOD_ROOT, "gfx/wx_settlement_0.png"))
-            write_brush_binary(os.path.join(MOD_ROOT, "brushes/wx_settlement_0.brush"), "gfx/wx_settlement_0.png", atlas.size, recs, is_effect_sheet=False)
-            print(f"Compiled wx_settlement_0.brush: {len(recs)} Chinese Settlement & Sect Gate sprites ({atlas.size[0]}x{atlas.size[1]})")
-
-    # 8. World Map Marching Chess Pieces, Caravans, Vertical Party Flags & Modular Player Lead Busts (`wx_world_entity_0.brush`)
-    we_meta_p = os.path.join(ART_DIR, "world_entity", "_meta.json")
-    if os.path.exists(we_meta_p):
-        we_meta = json.load(open(we_meta_p, "r", encoding="utf-8"))
-        we_entries = []
-        seen_we = set()
-        for m in we_meta:
-            fp = os.path.join(ART_DIR, "world_entity", m["file"])
-            if os.path.exists(fp):
-                seen_we.add(m["id"])
-                we_entries.append({
-                    "id": m["id"],
-                    "img": Image.open(fp).convert("RGBA"),
-                    "ox": m["ox"],
-                    "oy": m["oy"],
-                    "src_rel": f"world_entity\\{m['file']}",
-                    "is_effect": False,
-                })
-        # Also pack `wm_<bust>` (`68x106, ox=0, oy=20`) modular world-map layers so `player_party` mirrors the player's actual #1 operated character!
-        wm_folders = [
-            ("head", ""),
-            ("hair", ""),
-            ("hair_tones", ""),
-            ("hair_tucked", "_tucked"),
-            ("hair_tucked_tones", ""),
-            ("beard", ""),
-            ("beard_tones", ""),
-            ("hat_back", "_back"),
-            ("hat_front", "_front"),
-            ("body", ""),
-        ]
-        for sub, suffix in wm_folders:
-            for p in sorted(glob.glob(os.path.join(ART_DIR, "busts", sub, "*.png"))):
-                base = os.path.splitext(os.path.basename(p))[0]
-                wm_id = f"wm_{base}{suffix}"
-                if wm_id in seen_we:
-                    continue
-                seen_we.add(wm_id)
-                im_208 = Image.open(p).convert("RGBA")
-                we_entries.append({
-                    "id": wm_id,
-                    "img": make_world_bust_layer(im_208),
-                    "ox": 0,
-                    "oy": 20,
-                    "src_rel": f"world_entity\\{wm_id}.png",
-                    "is_effect": False,
-                })
-        if we_entries:
-            atlas, recs = shelf_pack_sprites(we_entries, max_atlas_w=2048)
-            atlas.save(os.path.join(MOD_ROOT, "gfx/wx_world_entity_0.png"))
-            write_brush_binary(os.path.join(MOD_ROOT, "brushes/wx_world_entity_0.brush"), "gfx/wx_world_entity_0.png", atlas.size, recs, is_effect_sheet=False)
-            print(f"Compiled wx_world_entity_0.brush: {len(recs)} World Marching Chess Pieces, Modular Lead Busts & Party Banners ({atlas.size[0]}x{atlas.size[1]})")
+    compile_wx_campaign_atlases()
 
     # 9. Tactical Battlefield Bannerman Vertical War Standards & Shafts (`wx_banners_0.brush` -> `gfx/wx_banners_0.png`)
     tac_b_dir = os.path.join(ART_DIR, "banners_tactical")

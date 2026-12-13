@@ -1713,7 +1713,7 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 	TraitName = "朱发蛇身·天倾西北水归低躯",
 	CanonQuote = "《淮南子/大荒西经》：共工人面蛇身朱发，怒而触不周之山，天柱折，地维绝，天倾西北，水潦尘埃归焉。",
 	TraitDesc = "双格上古水神（共工首 + 不周黑水巨蛇躯）：应验『天倾西北，水潦归低』高低差法则——对地势低于共工或踏于【玄冥冻土】者伤害暴涨 +25%，而抢占高地（地势高于共工）者受共工伤害直减 25%！碎蛇躯封黑水倾泻！",
-	CounterHint = "全队抢占高于共工的山坡高地减伤 25%，重兵集火打碎【不周黑水巨蛇躯】封印黑水寒潮！",
+	CounterHint = "高于共工可减伤25%。水纹在共工下次行动时结冰，破蛇躯或从高处合击都能阻断后续浪头。",
 	StructureMode = "segments",
 	Headless = true,
 	ImmuneStun = true,
@@ -1752,7 +1752,7 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 	TraitScript = "scripts/skills/special/wx_boss_trait_gonggong",
 	TraitID = "special.wx_boss_trait_gonggong",
 	Skills = ["scripts/skills/actives/wx_boss_gonggong_pillar_shatter", "scripts/skills/actives/wx_boss_gonggong_tilt_deluge", "scripts/skills/actives/wx_boss_gonggong_red_hair_lash"],
-	CounterHint = "全队抢占高于共工的山坡高地减伤 25%，重兵集火打碎【不周黑水巨蛇躯】封印黑水寒潮！"
+	CounterHint = "高于共工可减伤25%。水纹在共工下次行动时结冰，破蛇躯或从高处合击都能阻断后续浪头。"
 };
 
 // 57. 湘南苍黑青兕 (大荒海内经 · 单格异律法相：正面铁革减伤45% vs 绕背突袭+25%)

@@ -50,7 +50,6 @@ this.wx_boss_part_appendage <- this.inherit("scripts/entity/tactical/enemies/dir
 		this.m.BaseProperties.Armor = [bodyArm, headArm];
 		this.m.BaseProperties.ArmorMax = [bodyArm, headArm];
 		if ("MeleeDef" in _spec) this.m.BaseProperties.MeleeDefense = _spec.MeleeDef;
-		this.m.Hitpoints = hp;
 
 		local brush = ("Brush" in _spec && _spec.Brush != null) ? _spec.Brush : "wx_part_xiangliu_mire";
 		this.m.WX_BaseBrush = brush;
@@ -65,6 +64,8 @@ this.wx_boss_part_appendage <- this.inherit("scripts/entity/tactical/enemies/dir
 			}
 			this.getSkills().update();
 		}
+		// Set the current value after the native update preserves its old HP ratio.
+		this.setHitpoints(this.getHitpointsMax());
 	}
 
 	function onDamageReceived( _attacker, _skill, _hitInfo )

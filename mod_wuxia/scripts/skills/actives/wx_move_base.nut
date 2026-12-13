@@ -78,13 +78,17 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 		{
 			this.m.WX_VanillaSoundBackup <- {
 				use = (typeof this.m.SoundOnUse == "array") ? clone this.m.SoundOnUse : [],
-				hit = (typeof this.m.SoundOnHit == "array") ? clone this.m.SoundOnHit : []
+				hit = (typeof this.m.SoundOnHit == "array") ? clone this.m.SoundOnHit : [],
+				miss = clone this.m.SoundOnMiss,
+				shield = clone this.m.SoundOnHitShield
 			};
 		}
 		if (!::Wuxia.VFX.isSfxEnabled())
 		{
 			this.m.SoundOnUse = clone this.m.WX_VanillaSoundBackup.use;
 			this.m.SoundOnHit = clone this.m.WX_VanillaSoundBackup.hit;
+			this.m.SoundOnMiss = clone this.m.WX_VanillaSoundBackup.miss;
+			this.m.SoundOnHitShield = clone this.m.WX_VanillaSoundBackup.shield;
 			return;
 		}
 		local bank = ::Wuxia.VFX.resolveMoveSoundBank(this);
@@ -92,6 +96,8 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 		{
 			this.m.SoundOnUse = clone bank.use;
 			this.m.SoundOnHit = clone bank.hit;
+			this.m.SoundOnMiss = ["sounds/wx_combat/wx_evade.wav"];
+			this.m.SoundOnHitShield = ["sounds/wx_combat/wx_block.wav"];
 		}
 	}
 
@@ -265,7 +271,7 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 
 		if (tag == "detonate_opening" && _targetEntity != null && _targetEntity.isAlive() && _targetEntity.getSkills() != null)
 		{
-			if (_targetEntity.getSkills().hasSkill("effects.wx_status_opening"))
+			if (::Wuxia.CombatRules.captureOpening(_targetEntity) != null)
 			{
 				_properties.MeleeSkill += 12;
 				local roomOp = ::Math.maxf(0.0, 0.25 - _properties.DamageDirectAdd);
@@ -321,7 +327,7 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 
 	function wxTriggerTagPostMechanic( _user, _target, _targetTile, _hit, _receipt = null )
 	{
-		if (_user != null && _user.isAlive() && ("Streams" in ::Wuxia))
+		if (this.isAttack() && _user != null && _user.isAlive() && ("Streams" in ::Wuxia))
 		{
 			local stW = ::Wuxia.Streams.getState(_user);
 			if (stW != null && stW.m.WindSteps > 0) stW.consumeWindSteps();
@@ -557,6 +563,11 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 			sk.add(bleed);
 			return;
 		}
+		if (_effectID == "effects.wx_status_opening" && this.getContainer() != null)
+		{
+			::Wuxia.Teamwork.leaveOpening(this.getContainer().getActor(), _target);
+			return;
+		}
 		local eff = sk.getSkillByID(_effectID);
 		if (eff == null)
 		{
@@ -688,6 +699,16 @@ this.wx_move_base <- this.inherit("scripts/skills/skill", {
 				icon = "ui/icons/special.png",
 				text = "[color=#0b4a1e]" + mechTxt + "[/color]"
 			});
+		}
+
+		if (this.isAttack() && this.getContainer() != null && ::Wuxia.TileField.isLiveTactical())
+		{
+			local caster = this.getContainer().getActor();
+			if (caster != null && caster.isPlayerControlled())
+			{
+				local hint = ::Wuxia.Streams.meridianHint(caster);
+				if (hint != "") ret.push({ id = 20, type = "text", icon = "ui/icons/fatigue.png", text = hint });
+			}
 		}
 
 		// 6. Unique Martial Choreography Signature

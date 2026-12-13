@@ -8,19 +8,21 @@ this.wx_origin_shaolin_monks <- this.inherit("scripts/scenarios/world/starting_s
 	{
 		this.m.ID = "scenario.wx_origin_shaolin_monks";
 		this.m.Name = "少室下山 · 护法行者";
-		this.m.Description = "[p=c][img]gfx/ui/events/wx_ev_03.png[/img][/p][p]乱世妖氛四起，三名奉方丈法旨下山历练的少室武院行者，携成对精铁护手与齐眉棍踏入红尘。禅门拳掌隔甲震腑、空手夺刃，硬功护体金刚不坏。[/p][p][color=#bcad8c]• 开局阵容：3 名少室护法行者（兼修拳掌、长棍与《铁布衫》），少室禅院初始交情 +35\n• 禅武双修：全队内功与横练武学战后熟稔度获取 +20%，初始声德卓著\n• 禅门戒律：严禁对天下名门正派山门发起「生死踢馆」，唯可堂堂正正切磋破阵[/color][/p]";
+		this.m.Description = "[p=c][img]gfx/ui/events/wx_origin_monk.png[/img][/p][p]乱世妖氛四起，三名奉方丈法旨下山历练的少室武院行者，携成对精铁护手与齐眉棍踏入红尘。禅门拳掌隔甲震腑、空手夺刃，硬功护体金刚不坏。[/p][p][color=#bcad8c]• 开局阵容：3 名少室护法行者（兼修拳掌、长棍与《铁布衫》），少室禅院初始交情 +35\n• 禅武双修：全队内功与横练武学战后熟稔度获取 +20%，起始侠义风评 72\n• 禅门戒律：严禁对天下名门正派山门发起「生死踢馆」，唯可堂堂正正切磋破阵[/color][/p]";
 		this.m.Difficulty = 2;
 		this.m.Order = 3;
 	}
 
 	function onInit()
 	{
-		if ("MoralReputation" in this.World.Assets.m && this.World.Assets.m.MoralReputation < 72.0)
-			this.World.Assets.m.MoralReputation = 72.0;
+		// No permanent floor. The base game also calls onInit after loading reputation.
 	}
 
 	function onSpawnAssets()
 	{
+		// New companies only. Never clamp a later choice on refresh or load.
+		if ("MoralReputation" in this.World.Assets.m && this.World.Assets.m.MoralReputation < 72.0)
+			this.World.Assets.m.MoralReputation = 72.0;
 		local roster = this.World.getPlayerRoster();
 		local monks = [
 			{ Pool = "monk", Bg = "monk_background",    Wpn = "weapons/wx_fist_iron",  NeiQual = "sect",   WaiQual = "common", Extras = ["wx_manual_tiebushan"] },
@@ -31,6 +33,7 @@ this.wx_origin_shaolin_monks <- this.inherit("scripts/scenarios/world/starting_s
 		local usedNames = {};
 		local usedManuals = {};
 
+		local previous = ::Wuxia.Backgrounds.SuppressAutoAssign;
 		::Wuxia.Backgrounds.SuppressAutoAssign = true;
 		try
 		{
@@ -48,13 +51,7 @@ this.wx_origin_shaolin_monks <- this.inherit("scripts/scenarios/world/starting_s
 				bro.m.Hitpoints = bro.getHitpointsMax();
 				bro.m.PerkPoints = 0;
 
-				local items = bro.getItems();
-				if (items.getItemAtSlot(this.Const.ItemSlot.Mainhand) != null)
-					items.unequip(items.getItemAtSlot(this.Const.ItemSlot.Mainhand));
-				if (items.getItemAtSlot(this.Const.ItemSlot.Offhand) != null)
-					items.unequip(items.getItemAtSlot(this.Const.ItemSlot.Offhand));
-				local mainWpn = ::new("scripts/items/" + mk.Wpn);
-				items.equip(mainWpn);
+				local mainWpn = ::Wuxia.Backgrounds.fitOriginKit(bro, mk.Wpn);
 
 				local neiID = ::Wuxia.Backgrounds.pickCatalogManual("neigong", mk.NeiQual, null, usedManuals, mk.NeiQual == "sect" ? "wx_manual_guiyuan" : "wx_manual_tuna");
 				local waiID = ::Wuxia.Backgrounds.pickCatalogManual("waigong", mk.WaiQual, mainWpn, usedManuals, "wx_manual_luohan");
@@ -69,10 +66,10 @@ this.wx_origin_shaolin_monks <- this.inherit("scripts/scenarios/world/starting_s
 		}
 		catch (err)
 		{
-			::Wuxia.Backgrounds.SuppressAutoAssign = false;
+			::Wuxia.Backgrounds.SuppressAutoAssign = previous;
 			throw err;
 		}
-		::Wuxia.Backgrounds.SuppressAutoAssign = false;
+		::Wuxia.Backgrounds.SuppressAutoAssign = previous;
 
 		if ("SectRelations" in ::Wuxia && "addRelation" in ::Wuxia.SectRelations)
 			::Wuxia.SectRelations.addRelation("shaolin", 35);

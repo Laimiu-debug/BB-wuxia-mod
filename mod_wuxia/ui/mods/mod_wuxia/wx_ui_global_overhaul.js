@@ -10,6 +10,36 @@
 (function () {
 	'use strict';
 
+	// Retain the authored column widths. Measure in the host's own coordinate
+	// system so the game's root UI scaling is not applied a second time.
+	function wxFitDialog(_backdrop) {
+		var host = _backdrop && _backdrop[0];
+		if (!host || !host.clientWidth || !host.clientHeight) return;
+		var dlg = _backdrop.children('.wx-sect-dialog, .wx-sanctum-dialog, .wx-alc-dialog, .wx-gmb-dialog, .wx-ready-dialog')[0];
+		if (!dlg) return;
+		var css = dlg.style;
+		css.maxWidth = 'none';
+		css.maxHeight = 'none';
+		var width = dlg.offsetWidth, height = dlg.offsetHeight;
+		if (!width || !height) return;
+		var scale = Math.min(1, (host.clientWidth - 12) / width, (host.clientHeight - 12) / height);
+		if (scale <= 0) return;
+		css.margin = '0';
+		css.right = 'auto';
+		css.bottom = 'auto';
+		css.left = Math.floor((host.clientWidth - width * scale) / 2) + 'px';
+		css.top = Math.floor((host.clientHeight - height * scale) / 2) + 'px';
+		css.webkitTransformOrigin = css.transformOrigin = '0 0';
+		css.webkitTransform = css.transform = scale < 1 ? 'scale(' + scale + ')' : 'none';
+	}
+
+	window.WX_fitDialog = wxFitDialog;
+	$(window).off('resize.wxDialog').on('resize.wxDialog', function () {
+		$('.wx-sect-backdrop, .wx-sanctum-backdrop, .wx-alc-backdrop, .wx-gmb-backdrop').each(function () {
+			wxFitDialog($(this));
+		});
+	});
+
 	function wxEsc(_s) {
 		if (_s === null || typeof _s === 'undefined') return '';
 		return String(_s)
@@ -158,11 +188,17 @@
 	};
 
 	var WX_SLOT_MILESTONES = {
-		3:  '3 级贯通穴位：轻功身法',
-		5:  '5 级贯通穴位：横练杂学',
-		7:  '7 级贯通穴位：进阶专精（外功 / 横练）',
-		9:  '9 级贯通穴位：自由穴（可辅修第二门内功）',
-		11: '11 级贯通穴位：宗师穴'
+		3:  '3 级贯通轻功身法穴',
+		5:  '5 级贯通横练杂学穴',
+		7:  '7 级贯通进阶专精穴，可配外功或横练杂学',
+		9:  '9 级贯通自由穴，可辅修第二门内功',
+		11: '11 级贯通宗师穴'
+	};
+	var WX_BREATH_MILESTONES = {
+		2: ['雁行', 'pair', '独当', 'lone'],
+		4: ['借力', 'turn', '守望', 'guard'],
+		6: ['奔袭', 'rush', '回澜', 'tide'],
+		8: ['定心', 'heart', '封脉', 'cloth']
 	};
 
 	if (typeof CharacterScreenStatsModule !== 'undefined') {
@@ -209,6 +245,11 @@
 					var milestoneLv = (pendingUps > 1) ? (curLv - pendingUps + 1) : curLv;
 					if (milestoneLv in WX_SLOT_MILESTONES) {
 						res.append('<div class="wx-lvlup-slot-banner">' + WX_SLOT_MILESTONES[milestoneLv] + '</div>');
+					} else if (milestoneLv in WX_BREATH_MILESTONES) {
+						var pair = WX_BREATH_MILESTONES[milestoneLv];
+						res.append('<div class="wx-lvlup-slot-banner" title="在武学修为页点主修内功旁的铜章，战前可换行功法。">' +
+							'主修内功可习　<img alt="" src="coui://gfx/ui/perks/wx_breath_' + pair[1] + '.png"/>' + pair[0] +
+							'　<img alt="" src="coui://gfx/ui/perks/wx_breath_' + pair[3] + '.png"/>' + pair[2] + '</div>');
 					}
 				}
 				return res;
@@ -263,6 +304,19 @@
 		'wx_bldg_kennel':        '塞外驯犬坊'
 	};
 
+	function wxSetLocalSigns(_box, _names) {
+		if (!_names) return;
+		_box.find('.wx-town-shop-sign').each(function () {
+			var plaque = $(this), src = plaque.attr('data-wx-shop') || '';
+			for (var file in _names) {
+				if (_names.hasOwnProperty(file) && src.indexOf(file) !== -1) {
+					plaque.text(_names[file]);
+					return;
+				}
+			}
+		});
+	}
+
 	function wxResolveBuildingSign(_src) {
 		if (!_src || typeof _src !== 'string') return '';
 		for (var stem in WX_BLDG_SIGN_LABELS) {
@@ -291,7 +345,8 @@
 		var pH = _plaque[0].offsetHeight || _plaque.outerHeight() || 26;
 
 		var leftPx = Math.round(elLeft + (elW - pW) * 0.5);
-		var topPx = Math.round(elTop + elH - pH * 0.48);
+		var inset = _el.hasClass('slot0') ? 0.15 : (_el.hasClass('slot1') ? 0.1 : 0);
+		var topPx = Math.round(elTop + elH * (1 - inset) - pH * 0.48);
 		if (leftPx < 6) leftPx = 6;
 		if (leftPx + pW > boxW - 6) leftPx = Math.max(6, boxW - pW - 6);
 		if (topPx < 6) topPx = 6;
@@ -305,6 +360,261 @@
 		});
 	}
 
+	// Old campaigns can finish or hand off the letter already in transit.
+	function wxPostCounter(mod, sheet) {
+		var dlg = mod.mDialogContainer, bar = dlg.findDialogFooterContainer();
+		bar.find('.wx-post-counter').remove();
+		if (!sheet || !sheet.ok || !sheet.letter) return;
+		var at = sheet.state === 'arrive';
+		var label = at ? '交给' + sheet.letter.recipient : '送往' + sheet.letter.address;
+		var btn = $('<button type="button" class="wx-post-counter"></button>').appendTo(bar);
+		$('<img alt=""/>').attr('src','coui://gfx/ui/wx_icons/wx_seal_cinnabar.png').appendTo(btn);
+		$('<span></span>').text(label).appendTo(btn);
+		btn.toggleClass('is-arrived',at).attr('title',label + ' · ' + sheet.letter.title);
+		btn.on('click',function (e) {
+			e.stopPropagation();
+			if (dlg.find('.wx-post-cover, .wx-walk-cover').length) return;
+			btn.prop('disabled',true);
+			SQ.call(mod.mSQHandle,'WX_postHouse',['open'],function (data) {
+				btn.prop('disabled',false);
+				if (data && data.ok && btn.parent().length) wxPostHouse(mod,data);
+			});
+		});
+	}
+
+	function wxPostHouse(mod, sheet) {
+		var busy = false, reading = false;
+		var cover = $('<div class="wx-choice-cover wx-post-cover"></div>').appendTo(mod.mDialogContainer);
+		var box = $('<div class="wx-journey wx-post-box" role="dialog" aria-label="顺路捎信"></div>').appendTo(cover);
+		var head = $('<div class="wx-jy-head"></div>').appendTo(box);
+		$('<img class="wx-jy-banner" src="coui://gfx/ui/wx_icons/wx_seal_cinnabar.png" alt=""/>').appendTo(head);
+		var title = line(head,'wx-jy-title','顺路捎信');
+		var sub = line(head,'wx-jy-sub','');
+		var top = $('<div class="wx-ls-tabs"></div>').appendTo(box);
+		var job = button(top,'wx-ls-mode','随身书信',function () { show(false); });
+		var album = button(top,'wx-ls-mode','信笺簿',function () { show(true); });
+		var view = $('<div class="wx-ls-view wx-post-view"></div>').appendTo(box);
+		var landmark = line(view,'wx-ls-title','');
+		var direction = line(view,'wx-ls-verse','');
+		var desk = $('<div class="wx-post-desk"></div>').appendTo(box);
+		var rack = $('<div class="wx-jy-panel wx-post-rack"></div>').appendTo(desk);
+		var label = $('<h4></h4>').appendTo(rack);
+		var picks = $('<div class="wx-ls-list"></div>').appendTo(rack);
+		var frame = $('<div class="wx-jy-panel wx-post-frame"></div>').appendTo(desk);
+		var page = $('<div class="wx-post-paper"></div>').appendTo(frame);
+		var foot = $('<div class="wx-ls-foot"></div>').appendTo(box);
+		var note = line(foot,'wx-ls-note','');
+		var go = button(foot,'wx-ls-ok','收下这封信',close);
+		button(head,'wx-jy-close','',close).attr('title','收起信笺').attr('aria-label','关闭')
+			.append('<img src="coui://gfx/ui/skin/icon_cross.png" alt=""/>');
+		cover.on('mousedown click mousewheel DOMMouseScroll',function (e) { e.stopPropagation(); });
+		cover.on('keydown',function (e) {
+			if (e.which === 27) { e.preventDefault(); e.stopPropagation(); close(); }
+		});
+		function close() { if (!busy) cover.remove(); }
+		function line(host, style, text) {
+			return $('<div></div>').addClass(style).text(text).appendTo(host);
+		}
+		function button(host, style, name, fn) {
+			return $('<button type="button"></button>').addClass(style).text(name).on('click',fn).appendTo(host);
+		}
+		function action(text, fn) {
+			go.prop('disabled',false).text(text).off('click').on('click',fn);
+		}
+		function letter(heading, words, quote, mark) {
+			page.empty().scrollTop(0);
+			line(page,'wx-post-subject',heading);
+			line(page,'wx-post-script',words);
+			if (quote) line(page,'wx-post-quote',quote);
+			if (mark) line(page,'wx-post-mark',mark);
+		}
+		function scene(home, what, where, key) {
+			view.find('.wx-post-hand').remove();
+			view.css('background-image','').removeClass('wx-street-view with-bearer').toggleClass('is-return', home).attr('data-story',key || 'ferry');
+			page.removeClass('is-leaf');
+			landmark.text(what);
+			direction.text(where);
+		}
+		function select(name, info, value, fn, first, disabled) {
+			var b = button(picks,'wx-jy-row','',function () {
+				if (busy) return;
+				picks.children().removeClass('is-selected');
+				b.addClass('is-selected');
+				fn();
+			}).prop('disabled',!!disabled);
+			line(b,'wx-ls-cut',name).attr('title',name);
+			if (info) line(b,'wx-ls-subline',info).attr('title',info);
+			if (value) line(b,'wx-post-price',value);
+			if (first) { b.addClass('is-selected'); fn(); }
+			return b;
+		}
+		function portrait(row, guest) {
+			if (!guest) return;
+			var title = guest.name + '　' + guest.role + '　安家银 ' + guest.price + ' 两';
+			row.addClass('wx-post-contact').attr('title', title);
+			$('<img alt=""/>').attr('src','coui://gfx/' + guest.portrait).prependTo(row);
+		}
+		function act(which, item) {
+			if (busy) return;
+			busy = true;
+			go.prop('disabled',true);
+			var args = [which,sheet.here,item.key,item.dest];
+			if (which === 'refer') args.push(item.contact.key);
+			SQ.call(mod.mSQHandle,'WX_postHouse',args,function (res) {
+				busy = false;
+				if (!res || !res.ok) { note.text((res && res.reason) || '暂时无法交信。'); action('收起',close); return; }
+				if (res.assets) mod.updateAssets(res.assets);
+				sheet = res;
+				wxPostCounter(mod,sheet);
+				if (res.slip) {
+					title.text(res.slip.title);
+					sub.text(sheet.town + '　·　第 ' + sheet.day + ' 日');
+					job.hide();
+					album.text('信笺簿 (' + sheet.archive.length + ')');
+					picks.empty();
+					label.text('这一程');
+					scene(which !== 'pass',item.title,sheet.town,item.key);
+					letter(res.slip.title,res.slip.words,res.slip.gain,which === 'pass' ? '转交' : '已达');
+					note.text('此信已了。');
+					if (which === 'refer') note.text('到酒肆点「四海来客」，找画像上有「荐帖」二字的人。');
+					action('收起信笺',close);
+				} else { show(false); note.text(res.reason || '请再看一眼签条。'); }
+			});
+		}
+		function inHand(l) {
+			scene(false,l.title + (l.reply ? ' · 回信' : ''),'送往' + l.address + '　·　' + l.direction,l.key);
+			label.text(l.who || '随身书信');
+			line(picks,'wx-post-prompt',l.recipient + ' 收');
+			line(picks,'wx-post-hold','脚钱 ' + l.fare + ' 两　·　在途 ' + l.days + ' 日');
+			if (l.contact) line(picks,'wx-post-hold','可请收信人引见' + l.contact.name);
+			var pass = button(picks,'wx-jy-btn wx-post-pass','转托驿人',function () {
+				letter('把信托给驿人',l.reply ? '驿人替你带回音，两程脚钱都留给他。' : '这段路由驿人接着走。你不收这趟的脚钱。',l.reply ?
+					'家书已经送到，回程的故事就留给他们了。' : '后面的路，交给驿人。','转交');
+				note.text('不想转托，点上方「随身书信」即可回去。');
+				action('交给驿人',function () { act('pass',l); });
+				pass.hide();
+			});
+			letter(l.reply ? '回时带句话' : '随身的家书',l.words,l.reply ? '等你带回音的是' + l.recipient + '。' : l.note,l.sender);
+			note.text('到' + l.address + '后，点城镇下方交信。悬停干粮可看方位。');
+			action('继续赶路',close);
+		}
+		function receive(l) {
+			label.text('如何作答');
+			scene(!l.reply,l.title + (l.reply ? ' · 回音' : ''),sheet.town + '　·　' + l.recipient + ' 收',l.key);
+			if (l.speaker) {
+				view.addClass('with-bearer');
+				var aside = $('<div class="wx-post-hand is-aside"></div>').appendTo(view);
+				var person = $('<div class="wx-post-person"></div>').appendTo(aside);
+				$('<img alt=""/>').attr('src',wxToProceduralUrl(l.speaker.portrait)).appendTo(person);
+				line(person,'wx-ls-cut',l.speaker.name).attr('title',l.speaker.name);
+				line(person,'wx-ls-subline','「' + l.speaker.text + '」');
+			}
+			var g = l.contact;
+			var compact = !!(g && !l.reply && l.canReply);
+			picks.toggleClass('wx-post-four', compact);
+			function normal() {
+				letter(l.reply ? '回音已到' : '见字如面',l.words,'',l.recipient);
+			}
+			select('收下脚钱','银两 +' + l.fare,l.reply ? '两程结清' : (compact ? '' : '交信后告辞'),function () {
+				normal();
+				note.text(l.reply ? '两程脚钱一起付清，往来的故事会记入信笺簿。' : '收下脚钱，这趟便到此为止。');
+				action('收 ' + l.fare + ' 两',function () { act('silver',l); });
+			},true);
+			if (l.reply) return;
+			select('换点行装',l.room ? l.supply : '已经装满',compact ? '' : '抵作脚钱',function () {
+				normal();
+				note.text('收下补给' + l.supply + '，不另收银两。这趟到此为止。');
+				action('收下补给',function () { act('goods',l); });
+			},false,!l.room);
+			if (g) {
+				var row = select('引见' + g.name,g.role + '　安家银 ' + g.price + ' 两',compact ? '' : '以荐帖代脚钱',function () {
+					letter('一封荐帖　·　' + g.name,g.words,'凭帖可在任意酒肆「四海来客」邀他同行。安家银 ' + g.price + ' 两，等攒够了再去也不迟。',l.recipient);
+					note.text('取荐帖便不再收钱或领补给。眼下不扣银两。');
+					action('收下荐帖',function () { act('refer',l); });
+				});
+				portrait(row,g);
+			}
+		}
+		function archive() {
+			label.text('往来信笺');
+			title.text('信笺簿');
+			if (!sheet.archive.length) {
+				scene(false,'见字如面','行囊再小，也放得下一封家书。');
+				letter('尚无来信','你头一回替人捎信的那天，这一页才算开了头。','','');
+				line(picks,'wx-post-hold','亲手送到一封信后，此处就会留下那一程的故事。');
+			}
+			$.each(sheet.archive,function (i,r) {
+				select(r.title,r.route,r.seal,function () {
+					var caption = r.route + (r.who ? '　·　' + r.who + '携信' : '');
+					function leaf(second) {
+						scene(!second,r.title,caption,r.key);
+						page.toggleClass('is-leaf',true);
+						if (second) letter('回音　·　' + r.recipient + ' 致 ' + r.sender,r.answer,r.ending,r.seal);
+						else letter('去信　·　' + r.sender + ' 致 ' + r.recipient,r.words,r.note,r.answer ? '' : r.seal);
+						if (r.answer) {
+							var b = button(page,'wx-jy-btn wx-post-turn',second ? '翻回去信' : '翻看回音',function () { SQ.call(mod.mSQHandle,'WX_turnLetter',null); leaf(!second); });
+							if (second) b.insertBefore(page.find('.wx-post-mark'));
+						}
+					}
+					leaf(false);
+				},!i);
+			});
+			note.text(sheet.letter ? '尚有书信要送到' + sheet.letter.address + '。' : '旧信留底，收好便可出发。');
+			if (sheet.letter) action('查看手里的信',function () { show(false); });
+		}
+		function show(book) {
+			if (busy) return;
+			reading = book;
+			note.removeAttr('title');
+			picks.empty().removeClass('wx-post-four').scrollTop(0);
+			action('收起信笺',close);
+			title.text(sheet.state === 'arrive' ? '有人候信' : '随身书信');
+			sub.text(sheet.town + '　·　第 ' + sheet.day + ' 日');
+			job.toggleClass('is-active',!reading).text(sheet.state === 'arrive' ? '交信' : '随身书信');
+			album.toggleClass('is-active',reading).text('信笺簿 (' + sheet.archive.length + ')');
+			if (reading) archive();
+			else if (sheet.state === 'road') inHand(sheet.letter);
+			else if (sheet.state === 'arrive') receive(sheet.letter);
+		}
+		show(reading);
+	}
+
+	function wxSquareName(box) {
+		var path = box.children('img.background').first().attr('src') || '';
+		var match = /wx_square_([a-z]+)(_night)?[.]jpg/.exec(path);
+		return match ? match[1] + (match[2] || '') : '';
+	}
+
+	// The cutouts share the original 1024x588 artboard. Keep them in the
+	// background layer, clear of the shop signs and portrait at the stairs.
+	function wxStreetLife(box, day) {
+		var name = wxSquareName(box);
+		if (!name) return;
+		var key = name.split('_')[0], odd = day % 2;
+		var groups = {
+			hamlet: ['hamlet','donkey','peak'], river: ['river','city','donkey'],
+			fort: ['fort','donkey','hamlet'], peak: ['peak','hamlet','donkey'],
+			oasis: ['oasis','fort','donkey'], city: ['city','fort','hamlet'],
+			harbor: ['river','oasis','city'], snow: ['fort','peak','donkey']
+		};
+		var actors = groups[key], bg = box.children('img.background').first();
+		if (!actors) return;
+		box.children('.wx-lane').remove();
+		function place(id, x, base, size) {
+			$('<img class="wx-lane no-pointer-events" alt="" aria-hidden="true"/>')
+				.attr('src','coui://gfx/ui/wx_fengchen/wx_walker_' + id + '.png')
+				.css({left:x+'rem',top:(base-size)+'rem',width:size+'rem',height:size+'rem'}).insertAfter(bg);
+		}
+		if (name.indexOf('_night') !== -1) {
+			place('watch',odd ? 74 : 27,odd ? 36 : 40,6.6);
+			place('lantern',odd ? 28 : 74,odd ? 41 : 36,5.5);
+		} else {
+			place(actors[0],odd ? 73 : 27.5,odd ? 37 : 41,7.6);
+			place(actors[1],odd ? 28 : 74,odd ? 40 : 36,6.2);
+		place(actors[2],46,21.4,4.7);
+		}
+	}
+
 	function wxRefreshTownBuildingPlaques(_mod) {
 		if (!_mod || !_mod.mContainer) return;
 		wxUpgradeImagesIn(_mod.mContainer);
@@ -313,6 +623,18 @@
 		if (!settlementBox.length) return;
 		settlementBox.find('.wx-town-shop-sign').remove();
 		settlementBox.find('.wx-town-teahouse-btn').remove();
+		var dialog = _mod.mDialogContainer;
+		if (dialog && _mod.mSQHandle) {
+			dialog.find('.wx-post-cover, .wx-post-counter').remove();
+			SQ.call(_mod.mSQHandle,'WX_postHouse',null,function (sheet) {
+				if (_mod.mDialogContainer === dialog && dialog.find('.settlement-container:first')[0] === settlementBox[0])
+				{
+					wxPostCounter(_mod,sheet);
+					if (sheet) wxSetLocalSigns(settlementBox,sheet.plaques);
+					wxStreetLife(settlementBox,sheet ? sheet.marketDay : 0);
+				}
+			});
+		}
 
 		for (var sIdx = 0; sIdx <= 5; sIdx++) {
 			(function (_idx) {
@@ -324,6 +646,7 @@
 				var label = wxResolveBuildingSign(src);
 				if (!label) return;
 				var plaque = $('<div class="wx-town-shop-sign for-slot' + _idx + '">' + label + '</div>');
+				plaque.attr('data-wx-shop',src);
 				settlementBox.append(plaque);
 				wxSyncTownPlaquePosition(settlementBox, el, plaque);
 				el.off('.wxSignLoad').one('load.wxSignLoad', function () {
@@ -1044,7 +1367,72 @@
 	// ------------------------------------------------------------------------
 	// 8. Post-Battle Combat Result & Loot Screen + Obituary (忠义英魂录)
 	// ------------------------------------------------------------------------
+	// Decide once from the same list shown to the player. Getting knocked out
+	// and surviving is not a death. A victory with missing values is ordinary.
+	function wxHomecoming(data) {
+		var info = data && data.combatInformation, stats = data && data.statistics;
+		if (!info || info.arena || !stats || !stats.length) return '';
+		if (info.result === 'loose' || info.result === 'lose') return 'rain';
+		if (info.result !== 'win') return '';
+		var clean = true, i, row;
+		for (i = 0; i < stats.length; ++i) {
+			row = stats[i];
+			if (!row) { clean = false; continue; }
+			if (row.isDead) return 'light';
+			if (row.isSurvivor || (row.damageReceived !== 0 && row.damageReceived !== '0') ||
+				row.daysWounded > 0 || (row.injuries && row.injuries.length)) clean = false;
+		}
+		return clean ? 'crane' : 'home';
+	}
+
 	if (typeof TacticalCombatResultScreen !== 'undefined') {
+		var wxResultsShow = TacticalCombatResultScreen.prototype.show;
+		if (typeof wxResultsShow === 'function') {
+			TacticalCombatResultScreen.prototype.show = function (_data) {
+				var result = wxResultsShow.apply(this, arguments);
+				var key = wxHomecoming(_data), dlg = this.mDialogContainer;
+				if (!dlg || !dlg.length) return result;
+				var head = dlg.children('.header');
+				head.removeClass('wx-return-head').children('.wx-return-wing').remove();
+				if (!key || !head.length) return result;
+				head.addClass('wx-return-head');
+				var art = 'coui://gfx/ui/engage/wx_return_' + key;
+				$('<span class="wx-return-wing wx-return-left"></span>').css('background-image', 'url("' + art + '_left.png")').prependTo(head);
+				$('<span class="wx-return-wing wx-return-right"></span>').css('background-image', 'url("' + art + '_right.png")').prependTo(head);
+				if (this.mSQHandle != null) SQ.call(this.mSQHandle, 'WX_returnSong', [key]);
+				return result;
+			};
+		}
+		// Preserve the original result and round count. The individual
+		// examples also live with each participant's last practice.
+		var origResInfo = TacticalCombatResultScreen.prototype.onCombatInformation;
+		if (typeof origResInfo === 'function') {
+			TacticalCombatResultScreen.prototype.onCombatInformation = function (_source, _data) {
+				var result = origResInfo.call(this, _source, _data);
+				var dlg = this.mDialogContainer;
+				if (!dlg || typeof dlg.findDialogSubTitle !== 'function') return result;
+				var sub = dlg.findDialogSubTitle();
+				if (!sub || !sub.length) return result;
+				sub.find('.wx-coop-result').remove();
+				if (_data && _data.wxHandoff && _data.wxHandoff.first && _data.wxHandoff.total > 0) {
+					var pair = _data.wxHandoff;
+					var label = (pair.total > 1 ? '同袍配合 ' + pair.total + ' 次　' : '') + pair.first;
+					var point = $('<span class="wx-coop-result"></span>').text('　·　' + label)
+						.attr('title', label + '。去茶座或山门重演。老手若有二重入门内外功，还可在酒肆「四海来客」查看能否传艺。').css({display: 'inline-block', verticalAlign: 'top',
+							fontSize: '1.55rem', lineHeight: '2rem', color: '#ebcd94', fontStyle: 'normal',
+							whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', maxWidth: '34rem'});
+					sub.append(point);
+					// Chinese glyphs can extend below a 2rem line without wrapping.
+					if (point[0].offsetTop > sub[0].clientHeight / 2 || sub[0].scrollWidth > sub[0].clientWidth + 1) {
+						// Preserve the base subtitle on clients with a larger font
+						// or another mod using the same line.
+						point.remove();
+					}
+				}
+				return result;
+			};
+		}
+
 		var origResCreateDIV = TacticalCombatResultScreen.prototype.createDIV;
 		TacticalCombatResultScreen.prototype.createDIV = function (_parentDiv) {
 			origResCreateDIV.call(this, _parentDiv);
@@ -1202,52 +1590,349 @@
 		}
 	}
 
+	// A plain title attribute alone is not readable on all Coherent builds.
+	function wxReadHeading(dialog, fields) {
+		fields.attr('title', '点击查看全文').on('click', function () {
+			if (dialog.find('.wx-choice-cover').length) return;
+			var texts = [];
+			fields.each(function () { texts.push($(this).text()); });
+			var cover = $('<div class="wx-choice-cover"></div>').appendTo(dialog);
+			var box = $('<div class="wx-choice-box"></div>').appendTo(cover);
+			$('<div class="wx-choice-title"></div>').text('山门名帖').appendTo(box);
+			$('<div class="wx-choice-copy"></div>').text(texts.join('\\n')).appendTo(box);
+			$('<button type="button">返回</button>').on('click', function () { cover.remove(); }).appendTo(box);
+		});
+	}
+
+	function wxCancelChoice(backdrop, event) {
+		var cancel = backdrop.find('.wx-choice-cover .wx-choice-box > button:first, .wx-lesson-cover .wx-jy-close').first();
+		if (!cancel.length) return false;
+		cancel.trigger('click');
+		event.stopImmediatePropagation();
+		return true;
+	}
+
+	function wxChooseLesson(_host, _handle, _sect, _mode, _done) {
+		var owner = _host.closest('.wx-sect-dialog, .wx-sanctum-dialog');
+		if (!owner.length) owner = _host;
+		if (owner.find('.wx-choice-cover').length) return;
+		var spar = _mode === 'spar', mode = _mode, side = 0, version = 0, closed = false;
+		var guests = [], seats = [null, null], info = null, ready = false;
+		var cover = $('<div class="wx-choice-cover wx-lesson-cover"></div>').appendTo(owner);
+		var box = $('<div class="wx-lesson-box wx-journey" role="dialog" aria-label="问艺"></div>').appendTo(cover);
+		var head = $('<div class="wx-jy-head"></div>').appendTo(box);
+		var flag = $('<img class="wx-jy-banner" alt=""/>').appendTo(head);
+		var heading = $('<div class="wx-jy-title"></div>').text(spar ? '拆招印证' : '长老传功').appendTo(head);
+		var school = $('<div class="wx-jy-sub"></div>').appendTo(head);
+		var tabs = $('<div class="wx-ls-tabs"></div>').appendTo(box);
+		var top = $('<div class="wx-ls-view"></div>').appendTo(box);
+		var hint = $('<div class="wx-ls-title"></div>').appendTo(top);
+		var words = $('<div class="wx-ls-verse"></div>').text('稍候片刻，待前辈落座。').appendTo(top);
+		var columns = $('<div class="wx-ls-columns"></div>').appendTo(box);
+		var left = $('<div class="wx-ls-part wx-ls-humans"></div>').appendTo(columns);
+		var middle = $('<div class="wx-ls-part wx-ls-books"></div>').appendTo(columns);
+		var right = $('<div class="wx-ls-part wx-ls-slip"></div>').appendTo(columns);
+		var nameLabel = $('<h4></h4>').appendTo(left);
+		var bookLabel = $('<h4></h4>').appendTo(middle);
+		var names = $('<div class="wx-lesson-students wx-ls-list"></div>').appendTo(left);
+		var books = $('<div class="wx-lesson-books wx-ls-list"></div>').appendTo(middle);
+		var detail = $('<div class="wx-lesson-detail"></div>').appendTo(right);
+		var foot = $('<div class="wx-ls-foot"></div>').appendTo(box);
+		var note = $('<div class="wx-ls-note"></div>').appendTo(foot);
+		var pop = function () { closed = true; ++version; cover.remove(); };
+		var confirm = button(foot, 'wx-ls-ok', function () {
+			if (!ready || closed || !seats[0]) return;
+			var args = [_sect.id];
+			if (spar) args.push(mode);
+			args.push(seats[0].book.ticket);
+			if (mode === 'duo') args.push(seats[1].book.ticket);
+			pop();
+			SQ.call(_handle, spar ? 'onWXTeaHouseSpar' : 'onWXSanctumElderEmpower', args, _done);
+		}).text('落座').prop('disabled', true);
+		button(head, 'wx-jy-close', pop).attr('title', '改日再来').attr('aria-label', '关闭')
+			.append('<img src="coui://gfx/ui/skin/icon_cross.png" alt=""/>');
+		cover.on('mousedown click mousewheel DOMMouseScroll', function (e) { e.stopPropagation(); });
+		cover.on('keydown', function (e) {
+			if (e.which === 27) { e.preventDefault(); e.stopPropagation(); pop(); }
+		});
+		function button(host, style, click) {
+			return $('<button type="button"></button>').addClass(style).on('click', click).appendTo(host);
+		}
+		function small(host, style, label) {
+			return $('<span></span>').addClass(style).text(label).appendTo(host);
+		}
+		function title(host, label) {
+			return small(host, 'wx-ls-cut', label).attr('title', label);
+		}
+		function level(n) { return (['', '一', '二', '三'][n] || n) + '重'; }
+		function actor(row, bro) {
+			var face = $('<span class="wx-ls-face"></span>').appendTo(row);
+			if (bro.portrait) $('<img alt=""/>').attr('src', wxToProceduralUrl(bro.portrait)).appendTo(face.addClass('has-image'));
+		}
+		function tab(key, glyph, name, line, enabled) {
+			var t = button(tabs, 'wx-ls-mode', function () {
+				if (!enabled || key === mode) return;
+				mode = key;
+				side = key === 'duo' ? 1 : 0;
+				if (key === 'duo') matchMate();
+				draw();
+			}).attr('data-way', key).prop('disabled', !enabled);
+			$('<img alt=""/>').attr('src','coui://gfx/ui/wx_icons/wx_' + glyph + '.png').appendTo(t);
+			small(t, 'wx-ls-mode-name', name);
+			t.attr('title',line);
+		}
+		function selected(bro) {
+			var best = bro.books[0];
+			$.each(bro.books, function (i, book) {
+				var left = book.need - book.exp, old = best.need - best.exp;
+				if ((!book.gateHint && best.gateHint) || ((!book.gateHint === !best.gateHint) && left < old)) best = book;
+			});
+			return { bro:bro, book:best };
+		}
+		function partners(a,b) {
+			return a && b && a !== b && !!a.pair && a.pair === -b.pair;
+		}
+		function matchMate() {
+			var main = seats[0].bro, other = null;
+			$.each(guests, function (i, b) {
+				if (b === main) return;
+				if (!other || partners(main,b)) other = b;
+			});
+			if (!seats[1] || main === seats[1].bro) seats[1] = other ? selected(other) : null;
+		}
+		function setReady(text, okay) {
+			ready = okay;
+			confirm.text(text).prop('disabled', !okay);
+		}
+		function progress(row, book) {
+			var bar = $('<span class="wx-ls-track"></span>').appendTo(row);
+			$('<i></i>').css('width', Math.min(100, Math.floor(100 * book.exp / Math.max(1, book.need))) + '%').appendTo(bar);
+		}
+		function chooseName(bro) {
+			if (seats[side] && seats[side].bro === bro) return;
+			seats[side] = selected(bro);
+			if (mode !== 'duo') seats[1] = null;
+			draw();
+		}
+		function preview(gain, book) {
+			var next = book.need - book.exp;
+			if (next > gain) return '还差 ' + (next - gain) + ' 升重';
+			if (book.gateHint) return '火候已足，待突破';
+			if (gain >= book.room && !book.finalGate) return '三重大成';
+			return (book.tier === 2 ? '三重大成' : '升至' + level(book.tier+1));
+		}
+		function totalRow(key, gain, relation, book, odds) {
+			var row = $('<div class="wx-ls-outcome"></div>').appendTo(detail);
+			small(row,'wx-ls-odds', odds);
+			small(row,'wx-ls-action',key);
+			small(row,'wx-ls-value','火候 +' + gain);
+			if (spar) small(row,'wx-ls-standing','交情 +' + relation);
+			small(row,'wx-ls-predict',preview(gain,book)).toggleClass('is-step',gain >= book.need-book.exp && !book.gateHint);
+		}
+		function partnerSlip(index, number) {
+			var s = seats[index];
+			var row = button(detail, 'wx-ls-seat', function () { if (index !== side) { side = index; draw(); } });
+			row.toggleClass('is-editing',index === side);
+			small(row, 'wx-ls-which',index ? '乙' : '甲');
+			title(row,s.bro.name);
+			small(row, 'wx-ls-value','+' + number);
+			small(row, 'wx-ls-manual',s.book.name + ' · ' + preview(number, s.book)).attr('title',
+				s.book.name + (s.book.gateHint ? '　' + s.book.gateHint : ''));
+		}
+		function drawPreview() {
+			var a = seats[0], book = a.book, b = seats[1], ver = ++version;
+			var chance = a.bro.chance, duo = mode === 'duo', ask = mode === 'ask';
+			detail.empty();
+			note.text('');
+			if (duo) {
+				hint.text('一人递招，一人接招');
+				setReady('合练',false);
+				small(detail,'wx-ls-muted','两人各走一遍…');
+				SQ.call(_handle,'WX_queryLessons',[_sect.id,'duo',book.ticket,b.book.ticket],function (q) {
+					if (closed || ver !== version) return;
+					detail.empty();
+					if (!q || !q.ok) { small(detail,'wx-ls-muted',(q && q.reason) || '请重新选人。'); return; }
+					$('<h4></h4>').text(q.retell ? '故招重演' : '同袍合练').appendTo(detail);
+					partnerSlip(0,q.firstExp);
+					partnerSlip(1,q.secondExp);
+					hint.text(q.retell ? '还记得那一手么？' : '一人递招，一人接招');
+					small(detail,'wx-ls-stamp','门派交情 +' + q.relation + (q.retell ? '（含重演）' : ''));
+					small(detail,'wx-ls-fine','点甲、乙换人换书。共分 ' + q.pool + ' 点基础火候，练满的余量给同伴，再各算天赋。');
+					var lead = q.firstOpened ? a.bro.name : b.bro.name;
+					var other = q.firstOpened ? b.bro.name : a.bro.name;
+					var deed = q.scene === 'step' ? '掩护' + other + '撤了下来' : q.scene === 'cover' ? '替' + other + '接下了阵线' :
+						(q.scene === 'challenge' ? '出声替' + other + '解围' : '先递的招');
+					note.text(q.retell ? ('上回对阵' + (q.opponent || '旧敌') + '，' + lead + deed + '。这段往事只讲一回。') :
+						'实战接招、换位救险或叫阵解围，每人可记住一位搭档。');
+					setReady(q.retell ? '重演那一手' : '并肩合练', true);
+				});
+				return;
+			}
+			hint.text(!spar ? '长老独授一门' : (ask ? '一招一式，慢慢来' : '点到为止，胜负皆有所得'));
+			$('<h4></h4>').text(spar ? '此番所得' : '传功所得').appendTo(detail);
+			title(detail,a.bro.name + ' · 《' + book.name + '》');
+			if (!spar || ask) {
+				var xp = ask ? book.askExp : book.winExp;
+				totalRow(ask ? '得指点' : '得传授', xp, ask ? info.askRelation : 0, book, '确定');
+				small(detail, 'wx-ls-fine', ask ? '不争高下。专心练这一式，所得火候固定。' :
+					'束脩 450 两。长老只传这一门，接近大成时仍收全额。');
+				setReady(ask ? '向前辈请教' : '付 450 两传功', true);
+			} else {
+				if (chance > 0) totalRow('胜出',book.winExp,info.winRelation,book,chance+'%');
+				if (chance < 100) totalRow('受指点',book.studyExp,info.studyRelation,book,(100-chance)+'%');
+				if (chance === 0 || chance === 100)
+					small(detail,'wx-ls-fine',chance === 100 ? '胜券在握。若想多练火候，也可放下胜负，向前辈请教。' : '输了也有师傅指点。每一处破绽，都能练成自己的本事。');
+				setReady('出招',true);
+			}
+			note.text(book.gateHint ? ('三重尚缺　' + book.gateHint) :
+				(book.limited || (ask && book.askExp === book.room) ? '已按能练到的火候计算。' :
+					(spar ? (ask ? '请教和拆招共用本派一次机会。' : '胜负看武艺与定力。三种练法共用本派一次机会。') : '束脩只在成功授业后收取。')));
+		}
+		function draw() {
+			var a = seats[side], duo = mode === 'duo', other = duo ? seats[1-side].bro : null;
+			var scroll = names.scrollTop(), keep = names.attr('data-seat') === String(side);
+			tabs.find('button').removeClass('is-active').filter('[data-way="' + mode + '"]').addClass('is-active');
+			nameLabel.text(duo ? (side ? '乙 · 选同伴' : '甲 · 选同伴') : '哪位上场');
+			bookLabel.text('所练功法 · ' + a.bro.books.length + ' 门');
+			names.attr('data-seat',side).empty();
+			$.each(guests,function (i,bro) {
+				var row = button(names,'wx-ls-person',function () { chooseName(bro); });
+				var match = partners(bro,other);
+				row.toggleClass('is-selected',bro === a.bro).prop('disabled',bro === other);
+				actor(row,bro);
+				title(row,bro.name);
+				small(row,'wx-ls-subline',bro===other ? '已在另一席' : (match ? '曾搭手 · 可重演' :
+					(mode === 'spar' ? '胜算 ' + bro.chance + '%' : bro.level + ' 级 · 可练 ' + bro.books.length + ' 门'))).toggleClass('is-memory',match);
+			});
+			if (keep) names.scrollTop(scroll);
+			else {
+				var chosen = names.find('.is-selected')[0];
+				if (chosen) names.scrollTop(Math.max(0, chosen.offsetTop - names.height()/3));
+			}
+			books.empty().scrollTop(0);
+			$.each(a.bro.books, function (i,book) {
+				var row = button(books,'wx-ls-book',function () {
+					a.book = book;
+					books.find('button').removeClass('is-selected');
+					row.addClass('is-selected');
+					drawPreview();
+				}).toggleClass('is-selected',book === a.book);
+				if (book.icon || book.art)
+					$('<img alt=""/>').attr('src','coui://gfx/'+ (book.art || book.icon)).appendTo(row);
+				title(row,book.name);
+				small(row,'wx-ls-local',book.localStyle ? '本门' : ({neigong:'内功',waigong:'外功',qinggong:'轻功',henglian:'横练',zaxue:'杂学'}[book.category] || '功法'));
+				small(row,'wx-ls-subline',level(book.tier) + '　' + book.exp + ' / ' + book.need).attr('title',book.gateHint || '');
+				progress(row,book);
+			});
+			var chosenBook = books.find('.is-selected')[0];
+			if (chosenBook) books.scrollTop(Math.max(0,chosenBook.offsetTop - books.height()/3));
+			drawPreview();
+		}
+		SQ.call(_handle,'WX_queryLessons',[_sect.id,_mode],function (res) {
+			if (closed) return;
+			if (!res || !res.ok || !res.students || !res.students.length) {
+				words.text((res && res.reason) || '眼下无人可受教。');
+				box.addClass('is-empty');
+				columns.hide(); tabs.hide(); foot.hide();
+				return;
+			}
+			info = res;
+			guests = res.students;
+			var gate = !!res.atGate, v = res.verse || 0;
+			box.toggleClass('is-mountain',gate);
+			flag.attr('src','coui://gfx/' + (res.banner || 'ui/banners/banner_52.png'));
+			school.text((res.venue || (gate ? '山门' : '迎客酒肆')) + '　·　' + (res.school || _sect.name || ''));
+			heading.text(spar ? (gate ? '松风问招' : '雨窗拆招') : '松下传功');
+			words.text(!spar ? '「先走一遍。脚下哪儿不稳，老夫一看便知。」' : (gate ?
+				['「脚边有三片叶子。走完这趟，再数一数。」','「听得见松涛，听得见自己的呼吸么？」','「赢我半步算你本事，肯退半步，才算你有胆量。」'] :
+				['「借掌柜一双筷子，咱们就在这儿比。」','「先说好，谁碰洒了茶，谁去跟掌柜赔礼。」','「这雨一时停不了。来，把上回那一招再走一遍。」'])[v]);
+			seats[0] = selected(guests[0]);
+			if (spar) {
+				tab('spar','icon_melee_skill','独自应招','赢交情，输也能学',true);
+				tab('ask','icon_qi','静心请教','只练一门，稳得火候',true);
+				tab('duo','icon_camp','同袍合练',guests.length>1 ? '两人各选一门' : '还缺一位同伴',guests.length>1);
+				var newest = 0;
+				$.each(guests,function (i,bro) {
+					if (bro.pair > newest) $.each(guests,function (j,mate) {
+						if (partners(bro,mate)) {
+							newest = bro.pair;
+							seats[0] = selected(bro); seats[1] = selected(mate);
+							tabs.find('[data-way="duo"]').attr('title','可重演实战中配合过的那一手')
+								.find('.wx-ls-mode-name').text('同袍合练 · 有旧招');
+							return false;
+						}
+					});
+				});
+			} else {
+				tabs.addClass('is-teaching').text('传功堂　·　奉脩四百五十两');
+			}
+			draw();
+		});
+	}
+
 	function wxSubmitSectQuest(_host, _handle, _sect, _done) {
 		var q = _sect.questInfo || {};
 		var pages = q.pageChoices;
 		if (!pages) {
-			SQ.call(_handle, 'onWXSanctumHandleQuest', [_sect.id], _done);
+			if (!q.ticket || (q.active && !q.canComplete) || q.cd > 0) return;
+			SQ.call(_handle, 'onWXSanctumHandleQuest', [_sect.id, q.ticket], _done);
 			return;
 		}
-		if (!q.canComplete || _host.find('.wx-page-offer').length) return;
-		var cover = $('<div class="wx-page-offer"></div>').css({
-			position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 200,
-			background: 'rgba(10,7,4,0.88)', color: '#f4e4bd', textAlign: 'center', overflow: 'auto'
-		}).appendTo(_host);
-		var box = $('<div></div>').css({
-			margin: '4% auto', width: '86%', maxWidth: '38rem', padding: '1rem',
-			background: '#2a2119', border: '1px solid #9f794a'
-		}).appendTo(cover);
-		$('<div></div>').text('校勘残卷 · 选择两张交给长老').appendTo(box);
-		var summary = $('<div></div>').css({ margin: '0.6rem', color: '#f0c676' }).appendTo(box);
-		var list = $('<div></div>').css({ maxHeight: '16rem', overflowY: 'auto' }).appendTo(box);
-		var selected = [];
+		var owner = _host.closest('.wx-sect-dialog, .wx-sanctum-dialog');
+		if (!owner.length) owner = _host;
+		if (!q.canComplete || owner.find('.wx-choice-cover').length) return;
+		var cover = $('<div class="wx-choice-cover wx-page-offer"></div>').appendTo(owner);
+		var box = $('<div class="wx-choice-box"></div>').appendTo(cover);
+		$('<div class="wx-choice-title"></div>').text('校勘残卷 · 亲选两张').appendTo(box);
+		var summary = $('<div class="wx-choice-summary"></div>').appendTo(box);
+		var list = $('<div class="wx-choice-list"></div>').appendTo(box);
+		var selected = [], sent = false, risky = false, reviewed = false;
 		function button(parent, title, action) {
-			return $('<button type="button"></button>').text(title).css({
-				background: '#493622', color: '#ffebb9', border: '1px solid #a5814c',
-				padding: '0.45rem', margin: '0.25rem', cursor: 'pointer'
-			}).on('click', action).appendTo(parent);
+			return $('<button type="button"></button>').text(title).on('click', action).appendTo(parent);
 		}
 		function render() {
-			var names = [];
-			$.each(selected, function (i, page) { names.push('《' + page.name + '》'); });
-			summary.text(names.length ? '将交出 ' + names.join('、') : '库存充足时可选同一本两次');
+			var lines = [];
+			risky = false;
 			list.empty();
 			$.each(pages, function (i, page) {
 				var left = page.count;
 				$.each(selected, function (j, picked) { if (page.id === picked.id) left--; });
+				var title = (page.quality ? page.quality + ' · ' : '') + page.name;
+				if (left !== page.count) {
+					var losesBook = page.need > 0 && Math.floor(left / page.need) < Math.floor(page.count / page.need);
+					var nearly = page.need > 1 && page.count === page.need - 1;
+					risky = risky || !!page.rare || losesBook || nearly;
+					lines.push(title + '　交 ' + (page.count - left) + ' 张　' + page.count + ' → ' + left +
+						(page.need ? '（' + page.need + ' 张合卷）' : '') +
+						(losesBook ? '　将少合一本！' : (nearly ? '　原本只差一张！' : '')));
+				}
 				if (left > 0 && selected.length < 2) {
-					button(list, page.name + ' ×' + left, function () { selected.push(page); render(); });
+					var pick = button(list, '', function () {
+						if (sent || selected.length === 2) return;
+						selected.push(page);
+						reviewed = false;
+						render();
+					}).attr('title',title).toggleClass('is-rare',!!page.rare);
+					if (page.icon) $('<img alt=""/>').attr('src','coui://gfx/'+page.icon).appendTo(pick);
+					$('<span class="wx-ls-cut"></span>').text(page.name).appendTo(pick);
+					$('<span class="wx-ls-subline"></span>').text(page.quality + '　存 ' + left + ' 张' +
+						(page.need ? ' · ' + page.need + ' 张成册' : '')).appendTo(pick);
 				}
 			});
-			confirmBtn.toggle(selected.length === 2);
+			if (risky && selected.length === 2) lines.push('含珍贵或接近合卷的残页，交出后无法取回。');
+			summary.text(lines.length ? lines.join('\n') : '挑两张残页交给知客。同卷有余，可连选两张。').toggleClass('is-warning',risky);
+			undo.prop('disabled',!selected.length);
+			confirmBtn.text(risky ? (reviewed ? '仍要交出这两张' : '核对珍贵残页') : '确认交出两张').toggle(selected.length === 2);
 		}
-		button(box, '取消', function () { cover.remove(); });
-		button(box, '撤回一张', function () { selected.pop(); render(); });
+		button(box, '取消', function () { sent = true; cover.remove(); });
+		var undo = button(box, '撤回一张', function () { selected.pop(); reviewed = false; render(); });
 		var confirmBtn = button(box, '确认交出两张', function () {
-			if (selected.length !== 2) return;
+			if (sent || selected.length !== 2) return;
+			if (risky && !reviewed) { reviewed = true; render(); return; }
+			sent = true;
 			cover.remove();
-			SQ.call(_handle, 'onWXSanctumHandleQuest', [_sect.id, selected[0].id, selected[1].id], _done);
+			SQ.call(_handle, 'onWXSanctumHandleQuest', [_sect.id, selected[0].id, selected[1].id,
+				selected[0].count, selected[1].count, q.pageSerial || 0], _done);
 		});
 		render();
 	}
@@ -1328,7 +2013,7 @@
 			var empDis = (sealedDis || empCd > 0 || _s.relation < 30 || curMoney < 450) ? ' is-disabled' : '';
 			var empLbl = empCd > 0
 				? ('长老灌顶(隔' + empCd + '日)')
-				: (_s.relation < 30 ? '长老灌顶(需交情≥30)' : '长老灌顶(450两 · 火候+160)');
+				: (_s.relation < 30 ? '长老灌顶(需交情≥30)' : '长老灌顶(450两 · 自选功法)');
 
 			var healCd = _s.healCd || 0;
 			var healDis = (sealedDis || healCd > 0 || _s.relation < 15 || curMoney < 380) ? ' is-disabled' : '';
@@ -1358,7 +2043,7 @@
 			var sSparDis = (sealedDis || _s.sparCd > 0) ? ' is-disabled' : '';
 			var sSparLbl = (_s.sparCd > 0)
 				? ('演武拆招(隔' + _s.sparCd + '日)')
-				: '点到拆招(交情+15 · 历练)';
+				: '校场拆招 · 合练';
 
 			var trMinRel = (_s.alignment === 'outlaw') ? 0 : 10;
 			var trCd = _s.trialCd || 0;
@@ -1389,14 +2074,14 @@
 					wxTeaBtnHtml('quest', 'ui/wx_icons/wx_icon_ambition.png', qInfo.label, qDis, qInfo.detail || '接领或缴付本门知客堂法帖差事') +
 					questDetailHtml +
 					'<div class="wx-tea-hall-hdr">传功堂与药庐 · 授业疗伤炼丹</div>' +
-					wxTeaBtnHtml('empower', 'ui/wx_icons/wx_icon_qi.png', empLbl, empDis, '传功长老以真气助一名未满重功法侠客贯通关窍（+160火候）') +
+					wxTeaBtnHtml('empower', 'ui/wx_icons/wx_icon_qi.png', empLbl, empDis, '挑选一名侠客的一门功法，传授前核对实得火候。') +
 					wxTeaBtnHtml('heal', 'ui/wx_icons/wx_asset_medicine.png', healLbl, healDis, '为全队拔除【经脉内伤】【散功虚弱】并调满气血') +
 					wxTeaBtnHtml('herbs', 'ui/wx_icons/wx_glyph_herb_cabinet.png', herbLbl, herbDis, '购入 2 株本门秘植《山海本草》道地灵药并直接收入百草药柜') +
 					wxTeaBtnHtml('alchemy', 'ui/wx_icons/wx_glyph_cauldron.png', sAlcLbl, sAlcDis, '向本门丹房长老奉银求教一道尚未录入《丹经手札》的秘传丹方') +
 					'<div class="wx-tea-hall-hdr">求贤堂 · 延请真传弟子下山</div>' +
 					wxTeaBtnHtml('recruit', 'ui/icons/asset_brothers.png', recLbl, recDis, '延请 1 名兼修本门内功与外功的 2 级本门真传弟子加入义社') +
 					'<div class="wx-tea-hall-hdr">演武校场 · 真武闯阵与生死踢馆</div>' +
-					wxTeaBtnHtml('spar', 'ui/wx_icons/wx_slot_mainhand.png', sSparLbl, sSparDis, '与本门高手点到拆招，赢取武学火候与宗门交情') +
+					wxTeaBtnHtml('spar', 'ui/wx_icons/wx_slot_mainhand.png', sSparLbl, sSparDis, '独自应招、静心请教，或与同袍重演实战配合') +
 					wxTeaBtnHtml('battle-trial', 'ui/wx_icons/wx_icon_melee_def.png', trLbl, trDis, '进入真实战术战场挑战本门护山大阵！不伤和气，破阵立赢秘籍残页、道地灵草、500两彩头及+18交情') +
 					wxTeaBtnHtml('battle-raid', 'ui/wx_icons/wx_icon_melee_skill.png', rdLbl, ' is-danger' + rdDis, '拔刃强攻本门山门重阵！胜之可强夺镇派秘籍与库银，但将结下不共戴天死仇(-65交情)') +
 				'</div>';
@@ -1404,17 +2089,17 @@
 			var banqDisabled = (_s.banquetCd > 0 || curMoney < 350) ? ' is-disabled' : '';
 			var banqLbl = (_s.banquetCd > 0)
 				? ('设茗款待(隔' + _s.banquetCd + '日)')
-				: '设茗款待(350两 · 交情+15)';
+				: '设茗款待(350两 · 交情+14)';
 			var sparDisabled = (_s.sparCd > 0) ? ' is-disabled' : '';
 			var sparLbl = (_s.sparCd > 0)
 				? ('拆招印证(隔' + _s.sparCd + '日)')
-				: '拆招印证(交情+12 · 历练)';
+				: '拆招 · 同袍合练';
 
 			html +=
 				'<div class="wx-tea-actions">' +
 					'<div style="font-size:1.3rem;color:#ffe28a;margin-bottom:0.35rem;">【' + wxEsc(_payload.townName) + ' · 酒楼二楼茶座】门人雅席</div>' +
 					wxTeaBtnHtml('banquet', 'ui/wx_icons/wx_glyph_sect_token.png', banqLbl, banqDisabled, '设茗款待落座门人，增进宗门交情') +
-					wxTeaBtnHtml('spar', 'ui/wx_icons/wx_slot_mainhand.png', sparLbl, sparDisabled, '与门人拆招印证武学火候') +
+					wxTeaBtnHtml('spar', 'ui/wx_icons/wx_slot_mainhand.png', sparLbl, sparDisabled, '独自应招、静心请教，或与同袍重演实战配合') +
 					wxTeaBtnHtml('offend', 'ui/wx_icons/wx_seal_cinnabar.png', '撕毁门帖(-35)', ' is-danger', '当众撕毁该派拜帖，结下梁子') +
 				'</div>';
 		} else if (inTown && !_s.isSeatedInTown) {
@@ -1459,7 +2144,7 @@
 								'<img class="wx-sect-manual-skico" src="coui://gfx/ui/wx_icons/wx_glyph_lock_sm.png" alt="" />' +
 							'</div>' +
 							'<div class="wx-sect-manual-body">' +
-								'<div><span style="color:#a3875c;">《？？？》</span><span class="wx-sect-own-tag">秘传未显</span></div>' +
+								'<div><span style="color:#a3875c;">《？？？》</span><span class="wx-sect-own-tag">' + (m.sought ? '所求 · 秘传未显' : '秘传未显') + '</span></div>' +
 								'<div style="font-size:1.28rem;color:#8e7550;font-style:italic;">' +
 									wxEsc(m.qualityLabel) + ' · ' + wxEsc(m.categoryLabel) + '　' + wxEsc(m.maskedHint || ('需交情 ≥' + m.minRel + ' 方显真容')) +
 									'<div class="clear-both"></div>' +
@@ -1486,6 +2171,7 @@
 					ownBadge = '<span class="wx-sect-own-tag">' + parts.join(' · ') + '</span>';
 				}
 
+				if (m.sought) ownBadge = '<span class="wx-sect-own-tag is-new">所求</span>' + ownBadge;
 				var buyHtml = '';
 				if (canInteractHere) {
 					var canBuy = m.unlocked && !m.requiresSanctum && curMoney >= m.price;
@@ -1528,7 +2214,7 @@
 				});
 			});
 			_pane.find('[data-tea-op="spar"]').on('click', function () {
-				SQ.call(wxSectModalState.sqHandle, 'onWXTeaHouseSpar', [_s.id, 'spar'], function (_res) {
+				wxChooseLesson(_pane, wxSectModalState.sqHandle, _s, 'spar', function (_res) {
 					if (_onActionDone) _onActionDone(_res);
 				});
 			});
@@ -1543,7 +2229,7 @@
 				});
 			});
 			_pane.find('[data-tea-op="empower"]').on('click', function () {
-				SQ.call(wxSectModalState.sqHandle, 'onWXSanctumElderEmpower', [_s.id], function (_res) {
+				wxChooseLesson(_pane, wxSectModalState.sqHandle, _s, 'empower', function (_res) {
 					if (_onActionDone) _onActionDone(_res);
 				});
 			});
@@ -1604,8 +2290,10 @@
 		wxSectModalState.popupHostDS = _optionalDS || null;
 		if (_payload && _payload.sanctumSectID) {
 			wxSectModalState.selectedId = _payload.sanctumSectID;
+		} else if (_initialFilter && _initialFilter !== 'teahouse' && _initialFilter !== 'sanctum') {
+			wxSectModalState.selectedId = _initialFilter;
 		} else {
-			wxSectModalState.selectedId = prevSelected;
+			wxSectModalState.selectedId = _payload.studySect || prevSelected;
 		}
 		if (wxSectModalState.popupHostDS && wxSectModalState.popupHostDS.notifyBackendPopupDialogIsVisible) {
 			wxSectModalState.popupHostDS.notifyBackendPopupDialogIsVisible(true);
@@ -1678,6 +2366,7 @@
 						'<div class="wx-sect-detail-pane" data-sect="detail"></div>' +
 					'</div>' +
 					'<div class="wx-sect-foot">' +
+						'<button type="button" class="wx-sect-foot-btn wx-study-ask" data-sect-act="ask"></button>' +
 						'<span class="wx-sect-foot-btn" data-sect-act="close">' + closeBtnText + '</span>' +
 					'</div>' +
 				'</div>' +
@@ -1687,8 +2376,40 @@
 		host.append(backdrop);
 
 		var dialogBox = backdrop.find('.wx-sect-dialog:first');
+		wxReadHeading(dialogBox, dialogBox.find('.wx-sect-hdr-title'));
+		wxFitDialog(backdrop);
 		var listPane = backdrop.find('[data-sect="list"]');
 		var detailPane = backdrop.find('[data-sect="detail"]');
+		var ask = backdrop.find('[data-sect-act="ask"]'), asking = false;
+		function showEnquiry() {
+			var offer = _payload.studyAsk;
+			if (!offer || !_payload.inTown) { ask.hide(); return; }
+			var cd = _payload.rumorCd || 0;
+			ask.text(cd > 0 ? '寻艺 · 再等 ' + cd + ' 日' : offer.label).attr('title', offer.detail)
+				.prop('disabled', asking || cd > 0 || _payload.money < 160).show();
+		}
+		ask.on('click', function () {
+			if (asking || !_payload.studyAsk || !wxSectModalState.sqHandle) return;
+			asking = true;
+			showEnquiry();
+			var wanted = _payload.studyAsk;
+			SQ.call(wxSectModalState.sqHandle, 'onWXTavernInquireRumor', [wanted.mark], function (res) {
+				asking = false;
+				if (res && res.ok) {
+					wxSectModalState.region = wanted.invite ? 'teahouse' : 'all';
+					wxSectModalState.selectedId = wanted.sid;
+					wxSectModalState.query = '';
+					wxSectModalState.vendettaOnly = false;
+					backdrop.find('[data-sect-act="vendetta"]').removeClass('is-active');
+					backdrop.find('[data-sect-act="search"]').val('');
+					backdrop.find('[data-sreg]').removeClass('is-active');
+					backdrop.find('[data-sreg="' + wxSectModalState.region + '"]').addClass('is-active');
+				}
+				handleActionResponse(res);
+				showEnquiry();
+			});
+		});
+		showEnquiry();
 
 		function handleActionResponse(_res) {
 			if (!_res) return;
@@ -1698,6 +2419,8 @@
 			}
 			_payload = _res;
 			wxSectModalState.data = _res;
+			showEnquiry();
+			if (_res.activeSectQuests) wxRenderSectQuestTracker(_res.activeSectQuests);
 			wxSyncWorldAndTownMoney(_res.money);
 			var kCnt = (typeof _res.knownSectCount === 'number') ? _res.knownSectCount : (_res.sects ? _res.sects.length : 0);
 			var tCnt = (typeof _res.totalSectCount === 'number') ? _res.totalSectCount : kCnt;
@@ -1835,6 +2558,8 @@
 		var sInput = backdrop.find('[data-sect-act="search"]');
 		sInput.on('keydown keyup keypress', function (_e) {
 			if (_e.keyCode === 27) {
+				if (_e.type !== 'keydown') return false;
+				if (wxCancelChoice(backdrop, _e)) return false;
 				wxCloseSectDirectory();
 				return false;
 			}
@@ -1849,6 +2574,7 @@
 		$(document).on('keydown.wxSectModal', function (_e) {
 			if ($('.wx-fx-backdrop').length > 0) return;
 			if (_e.keyCode === 27) {
+				if (wxCancelChoice(backdrop, _e)) return false;
 				wxCloseSectDirectory();
 				_e.stopPropagation();
 				return false;
@@ -1961,6 +2687,8 @@
 		host.append(backdrop);
 
 		var dlg = backdrop.find('.wx-sanctum-dialog:first');
+		wxReadHeading(dlg, dlg.find('.wx-sanctum-title, .wx-sanctum-subtitle'));
+		wxFitDialog(backdrop);
 		var stageEl = backdrop.find('[data-sanc="stage"]');
 		var overlayEl = backdrop.find('[data-sanc="overlay"]');
 
@@ -2045,7 +2773,7 @@
 				{ id: 'zhike',     stem: 'wx_hall_zhike',     slot: 'is-front-fl',    name: '知客堂',   hint: '递帖奉茗 · 宗门法帖', badge: zhikeBadge },
 				{ id: 'yaolu',     stem: 'wx_hall_yaolu',     slot: 'is-front-il',    name: '药庐丹房', hint: '道地灵草 · 丹房古方', badge: '' },
 				{ id: 'qiuxian',   stem: 'wx_hall_qiuxian',   slot: 'is-front-ir',    name: '求贤堂',   hint: '延请真传弟子下山',   badge: qiuxianBadge },
-				{ id: 'yanwu',     stem: 'wx_hall_yanwu',     slot: 'is-front-fr',    name: '演武校场', hint: '拆招 · 闯阵 · 踢馆', badge: '' }
+				{ id: 'yanwu',     stem: 'wx_hall_yanwu',     slot: 'is-front-fr',    name: '演武校场', hint: '合练 · 闯阵 · 踢馆', badge: '' }
 			];
 
 			var hallsHtml = '';
@@ -2135,7 +2863,7 @@
 				chuangong: { title: '传功堂 · 长老灌顶与运功疗伤', sub: '坐堂宿老深谙内劲调息之道，可助门下侠客贯通功法火候或推宫过穴拔除内伤。', wide: false },
 				yaolu:     { title: '药庐丹房 · 道地灵草与丹房古方', sub: '山门药圃秘植九州道地灵草，丹房亦藏有不传外人的上古丹诀。', wide: false },
 				qiuxian:   { title: '求贤堂 · 延请真传弟子下山',   sub: '交情深厚之同道可奉礼银延请本门入室弟子下山历练，随义社并肩闯荡江湖。', wide: false },
-				yanwu:     { title: '演武校场 · 拆招闯阵与生死踢馆', sub: '青石演武高台之上刀枪林立：既可点到拆招、登坛闯护山大阵，亦可拔刃强攻踢馆。', wide: false }
+				yanwu:     { title: '演武校场 · 拆招闯阵与生死踢馆', sub: '银杏落在青石台上。可以邀人练上几手，合力试一试护山阵，也可以拔刃踢馆。', wide: false }
 			};
 			var hm = hallMeta[hid] || hallMeta.zhike;
 			var bodyHtml = sealWarn;
@@ -2181,7 +2909,7 @@
 				bodyHtml += wxSanctumCardHtml({
 					icon: 'ui/wx_icons/wx_icon_qi.png',
 					title: '长老灌顶 · 贯通武学火候',
-					desc: '传功长老以浑厚真气助队中一名已装未满重功法之侠客打通关窍，当场注入 <strong style="color:#ffe28a;">+160 功法火候</strong>。',
+					desc: '亲选一位侠客和一门已装功法，受长老指点，基础火候 160，实得数额随资质和剩余火候变化。',
 					meta: '需交情 ≥30 · 束脩 450 两' + (empCd > 0 ? (' · 冷却余 ' + empCd + ' 日') : ''),
 					op: 'empower',
 					btnText: empLbl,
@@ -2285,7 +3013,7 @@
 				});
 			} else if (hid === 'yanwu') {
 				var sSparDis = sealedDis || (s.sparCd > 0);
-				var sSparLbl = (s.sparCd > 0) ? ('隔 ' + s.sparCd + ' 日拆招') : '登台拆招';
+				var sSparLbl = (s.sparCd > 0) ? ('隔 ' + s.sparCd + ' 日拆招') : '拆招 · 合练';
 
 				var trMinRel = (s.alignment === 'outlaw') ? 0 : 10;
 				var trCd = s.trialCd || 0;
@@ -2298,8 +3026,8 @@
 
 				bodyHtml += wxSanctumCardHtml({
 					icon: 'ui/wx_icons/wx_slot_mainhand.png',
-					title: '点到拆招 · 校场印证武艺',
-					desc: '与本门同辈高手登台拆招切磋，点到为止不伤性命，赢取麾下功法火候与本门交情 <strong style="color:#ffe28a;">+15</strong>。',
+					title: '松风问招 · 校场合练',
+					desc: '独自应招赢交情，静心请教练火候。也可两人登台，把并肩迎敌的那一手再走一遍。',
 					meta: '无需纹银' + (s.sparCd > 0 ? (' · 冷却余 ' + s.sparCd + ' 日') : ''),
 					op: 'spar',
 					btnText: sSparLbl,
@@ -2344,7 +3072,7 @@
 										'<img class="wx-sect-manual-skico" src="coui://gfx/ui/wx_icons/wx_glyph_lock_sm.png" alt="" />' +
 									'</div>' +
 									'<div class="wx-sanc-mcard-body">' +
-										'<div class="wx-sanc-mcard-top"><span style="color:#a3875c;">《？？？》</span><span class="wx-sect-own-tag">秘传未显</span></div>' +
+										'<div class="wx-sanc-mcard-top"><span style="color:#a3875c;">《？？？》</span><span class="wx-sect-own-tag">' + (m.sought ? '所求 · 秘传未显' : '秘传未显') + '</span></div>' +
 										'<div class="wx-sanc-mcard-meta">' + wxEsc(m.qualityLabel) + ' · ' + wxEsc(m.categoryLabel) + '</div>' +
 										'<div class="wx-sanc-mcard-foot" style="color:#8e7550;font-style:italic;">' + wxEsc(m.maskedHint || ('需交情 ≥' + m.minRel + ' 方显真容')) + '</div>' +
 									'</div>' +
@@ -2363,6 +3091,7 @@
 							if (m.learnedCount > 0) oParts.push('已习 ' + m.learnedCount + ' 人');
 							ownHtml = '<span class="wx-sect-own-tag">' + oParts.join(' · ') + '</span>';
 						}
+						if (m.sought) ownHtml = '<span class="wx-sect-own-tag is-new">所求</span>' + ownHtml;
 						var canBuy = !sealedDis && m.unlocked && !m.requiresSanctum && curMoney >= m.price;
 						var buyTxt = sealedDis ? '封山禁授' : (!m.unlocked ? '交情未达' : (curMoney < m.price ? '纹银不足' : '奉脩请教'));
 						var skHtml = '';
@@ -2422,7 +3151,7 @@
 				} else if (op === 'quest') {
 					wxSubmitSectQuest(overlayEl, h, s, handleSanctumAction);
 				} else if (op === 'empower') {
-					SQ.call(h, 'onWXSanctumElderEmpower', [s.id], handleSanctumAction);
+					wxChooseLesson(overlayEl, h, s, 'empower', handleSanctumAction);
 				} else if (op === 'heal') {
 					SQ.call(h, 'onWXSanctumHealInternal', [s.id], handleSanctumAction);
 				} else if (op === 'herbs') {
@@ -2434,7 +3163,7 @@
 				} else if (op === 'recruit') {
 					SQ.call(h, 'onWXSanctumRecruitDisciple', [s.id], handleSanctumAction);
 				} else if (op === 'spar') {
-					SQ.call(h, 'onWXTeaHouseSpar', [s.id, 'spar'], handleSanctumAction);
+					wxChooseLesson(overlayEl, h, s, 'spar', handleSanctumAction);
 				} else if (op === 'battle-trial') {
 					SQ.call(h, 'onWXSanctumStartBattle', [s.id, 'trial'], handleSanctumAction);
 				} else if (op === 'battle-raid') {
@@ -2465,6 +3194,7 @@
 			if (_e.keyCode !== 27) return;
 			if ($('.wx-fx-backdrop').length > 0) return;
 			if ($('.wx-sect-backdrop').length > 0) return;
+			if (wxCancelChoice(backdrop, _e)) return false;
 			if (wxSanctumViewState.activeHall) {
 				wxSanctumViewState.activeHall = null;
 				overlayEl.hide().empty();
@@ -2491,8 +3221,8 @@
 		});
 	};
 
-	var wxSectTrackerFolded = false;
-
+	// Use the native contract rail. A second scroll is rolled up by default
+	// while a contract is visible, until the player explicitly unfolds it.
 	function wxEnsureSectQuestTrackerDOM() {
 		var $ws = $('.world-screen:first');
 		if (!$ws.length) return null;
@@ -2500,22 +3230,67 @@
 		if (!$box.length) {
 			$box = $(
 				'<div class="wx-sect-quest-tracker" style="display:none;">' +
-					'<div class="wx-sqt-header">' +
+					'<button type="button" class="wx-sqt-header" title="展开或收起行记">' +
 						'<span class="wx-sqt-title">宗门法帖</span>' +
-						'<span class="wx-sqt-toggle" title="折叠 / 展开宗门法帖追踪">▾</span>' +
-					'</div>' +
-					'<div class="wx-sqt-list"></div>' +
+						'<span class="wx-sqt-brief"></span>' +
+					'</button>' +
+					'<div class="wx-sqt-paper"><div class="wx-sqt-list"></div></div>' +
 				'</div>'
 			);
-			$ws.append($box);
+			var rail = $ws.children('.active-contract-panel-container:first');
+			(rail.length ? rail : $ws).append($box);
 			$box.find('.wx-sqt-header').on('click', function (_e) {
-				wxSectTrackerFolded = !wxSectTrackerFolded;
-				$box.find('.wx-sqt-list').toggle(!wxSectTrackerFolded);
-				$box.find('.wx-sqt-toggle').text(wxSectTrackerFolded ? '▸' : '▾');
+				var open = $box.find('.wx-sqt-paper').css('display') === 'none';
+				var alongside = $box.siblings('.active-contract-panel-module.display-block').length > 0;
+				$box.toggleClass(alongside ? 'is-unrolled' : 'is-folded',alongside ? open : !open);
 				_e.stopPropagation();
 			});
 		}
 		return $box;
+	}
+
+	function wxStudyMapRow(list, q) {
+		var row = $('<div class="wx-sqt-row"></div>').attr('title', q.detail).appendTo(list);
+		var head = $('<div class="wx-sqt-row-top"></div>').appendTo(row);
+		$('<span class="wx-sqt-sect"></span>').text(q.subject + '寻艺').appendTo(head);
+		$('<span class="wx-sqt-badge"></span>').text(q.stocked ? '可研习' : (q.found ? '可拜访' : '待打听')).appendTo(head);
+		$('<div class="wx-sqt-row-label"></div>').text(q.title).appendTo(row);
+		var note = $('<div class="wx-sqt-row-loc"></div>').text(q.destination).appendTo(row);
+		if (q.stocked) return;
+		if (!q.found) {
+			$('<div class="wx-sqt-row-loc"></div>').text(q.route).appendTo(row);
+			return;
+		}
+		function view(where, label) {
+			$('<button type="button" class="wx-sqt-look"></button>').text(label)
+				.attr('title','只移动视野，不改变行军路线。').appendTo(row).on('click', function (e) {
+					e.stopPropagation();
+					var h = window.WX_SectRPCHandle;
+					if (h) SQ.call(h, 'WX_lookAtSchool', [q.mark, where], function (res) {
+						if (res && !res.ok) { note.text(res.note); window.WX_RefreshSectQuestTracker(h); }
+					});
+				});
+		}
+		view('gate', '看山门');
+		view('company', '回队伍');
+	}
+
+	function wxLetterMapRow(list, q) {
+		var row = $('<div class="wx-sqt-row wx-post-track"></div>').attr('title',q.detail).appendTo(list);
+		$('<div class="wx-sqt-sect"></div>').text(q.subject + ' · ' + q.label).appendTo(row);
+		var desc = $('<div class="wx-sqt-row-label"></div>').text(q.destination + '　' + q.recipient + ' 收').appendTo(row);
+		function locate(where, name, tip) {
+			$('<button type="button" class="wx-sqt-look"></button>').text(name).attr('title',tip).appendTo(row)
+				.on('click',function (e) {
+					e.stopPropagation();
+					var h = window.WX_SectRPCHandle;
+					if (h) SQ.call(h,'WX_lookAtLetter',[where],function (res) {
+						if (res && !res.ok) desc.text(res.note);
+					});
+				});
+		}
+		locate('town','看去处','移到收信地查看，不改变行军路线。悬停干粮可看方位。');
+		locate('company','回队伍','将视野移回队伍');
 	}
 
 	function wxRenderSectQuestTracker(_quests) {
@@ -2525,33 +3300,46 @@
 			$box.hide();
 			return;
 		}
-		var readyCnt = 0;
+		var readyCnt = 0, journey = false;
 		var i;
 		for (i = 0; i < _quests.length; i++) {
+			if (_quests[i] && (_quests[i].wxLetter || _quests[i].wxStudy)) journey = true;
 			if (_quests[i] && _quests[i].canComplete) readyCnt++;
 		}
-		var hdrText = '宗门法帖 (' + _quests.length + ')';
+		var hdrText = (journey ? '江湖行记' : '宗门法帖') + ' (' + _quests.length + ')';
 		if (readyCnt > 0) {
 			hdrText += ' · 可缴令 ' + readyCnt;
 		}
 		$box.find('.wx-sqt-title').text(hdrText);
+		var lead = _quests[0];
+		var shortTitle = lead && lead.wxStudy ? (lead.subject + '寻' + lead.title) : lead && lead.wxLetter ? lead.subject + ' · ' + lead.destination : (journey ? '江湖行记 ' : '宗门法帖 ') + _quests.length;
+		$box.find('.wx-sqt-brief').text(shortTitle + (readyCnt ? ' · 可缴令' : ''));
 		$box.toggleClass('has-ready', readyCnt > 0);
+		if (!$box.siblings('.active-contract-panel-module.display-block').length) $box.removeClass('is-unrolled');
 
 		var $list = $box.find('.wx-sqt-list');
 		$list.empty();
 		for (i = 0; i < _quests.length; i++) {
 			var q = _quests[i];
 			if (!q) continue;
+			if (q.wxStudy) {
+				wxStudyMapRow($list, q);
+				continue;
+			}
+			if (q.wxLetter) {
+				wxLetterMapRow($list, q);
+				continue;
+			}
 			var badgeCls = q.canComplete ? 'wx-sqt-badge is-ready' : 'wx-sqt-badge';
-			var badgeTxt = q.canComplete ? '已完成·回山缴令' : '进行中';
+			var badgeTxt = q.canComplete ? '回山缴令' : '在办';
 			var $row = $(
 				'<div class="wx-sqt-row' + (q.canComplete ? ' is-ready' : '') + '" data-sect="' + wxEsc(q.sectID) + '" title="' + wxEsc(q.detail + '（点击查阅《江湖名刺录》山门方位）') + '">' +
 					'<div class="wx-sqt-row-top">' +
-						'<span class="wx-sqt-sect">【' + wxEsc(q.sectName) + '】</span>' +
+						'<span class="wx-sqt-sect">' + wxEsc(q.sectName) + '</span>' +
 						'<span class="' + badgeCls + '">' + badgeTxt + '</span>' +
 					'</div>' +
 					'<div class="wx-sqt-row-label">' + wxEsc(q.label) + '</div>' +
-					'<div class="wx-sqt-row-loc">缴令处：' + wxEsc(q.locHint || '本派山门知客堂') + '</div>' +
+					'<div class="wx-sqt-row-loc">缴令处　' + wxEsc(q.locHint || '本派山门知客堂') + '</div>' +
 				'</div>'
 			);
 			(function (_sid) {
@@ -2564,8 +3352,6 @@
 			})(q.sectID);
 			$list.append($row);
 		}
-		$list.toggle(!wxSectTrackerFolded);
-		$box.find('.wx-sqt-toggle').text(wxSectTrackerFolded ? '▸' : '▾');
 		$box.show();
 	}
 
@@ -2581,7 +3367,12 @@
 
 	if (typeof WorldScreen !== 'undefined') {
 		WorldScreen.prototype.wxUpdateSectQuestTracker = function (_quests) {
+			if (this.mSQHandle) window.WX_SectRPCHandle = this.mSQHandle;
 			wxRenderSectQuestTracker(_quests || []);
+		};
+		WorldScreen.prototype.wxOpenWayside = function (payload) {
+			if (this.mSQHandle) window.WX_SectRPCHandle = this.mSQHandle;
+			window.WX_Gazetteer.show(null, window.WX_SectRPCHandle, payload);
 		};
 		WorldScreen.prototype.wxOpenSanctumModal = function (_payload) {
 			if (!_payload || !_payload.ok) return;
@@ -2599,10 +3390,12 @@
 			var origWsShowForSqt = WorldScreen.prototype.show;
 			WorldScreen.prototype.show = function (_animate) {
 				origWsShowForSqt.call(this, _animate);
+				if (this.mSQHandle) window.WX_SectRPCHandle = this.mSQHandle;
 				window.WX_RefreshSectQuestTracker(this.mSQHandle || window.WX_SectRPCHandle);
 			};
 		}
 		if (typeof Screens !== 'undefined' && Screens['WorldScreen']) {
+			Screens['WorldScreen'].wxOpenWayside = WorldScreen.prototype.wxOpenWayside;
 			Screens['WorldScreen'].wxOpenSanctumModal = WorldScreen.prototype.wxOpenSanctumModal;
 			Screens['WorldScreen'].wxUpdateSectQuestTracker = WorldScreen.prototype.wxUpdateSectQuestTracker;
 		}

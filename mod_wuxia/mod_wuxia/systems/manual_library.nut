@@ -210,7 +210,7 @@ if (!("Library" in ::Wuxia))
 	local totalManuals    = 0;
 	local distinctPages   = 0;
 	local totalPages      = 0;
-	local craftableCount  = 0;
+	local craftableCount  = 0, ready = [];
 
 	foreach (mid, b in maps.Books)
 	{
@@ -228,11 +228,18 @@ if (!("Library" in ::Wuxia))
 			distinctPages += 1;
 			totalPages += p;
 			if (def.FragmentsNeeded > 0 && p >= def.FragmentsNeeded)
+			{
 				craftableCount += ::Math.floor(p / def.FragmentsNeeded);
+				ready.push(pmid + "/" + p);
+			}
 		}
 	}
 
+	ready.sort();
+	local craftTicket = "";
+	foreach (key in ready) craftTicket += key + "|";
 	local res = {
+		craftTicket     = craftTicket,
 		distinctManuals = distinctManuals,
 		totalManuals    = totalManuals,
 		distinctPages   = distinctPages,
@@ -412,7 +419,7 @@ if (!("Library" in ::Wuxia))
 	};
 };
 
-// Collect candidate spare pages in Library of the same Quality (orphan incomplete stacks prioritized first!)
+// Supply candidates only. A stack never authorizes spending its pages.
 ::Wuxia.Library.collectSparePages <- function( _targetManualID, _quality )
 {
 	local list = [];
@@ -421,15 +428,20 @@ if (!("Library" in ::Wuxia))
 		if (mid == _targetManualID || odef.Quality != _quality) continue;
 		local cnt = ::Wuxia.Library.getPageCount(mid);
 		if (cnt <= 0) continue;
-		local isCraftable = (odef.FragmentsNeeded > 0 && cnt >= odef.FragmentsNeeded);
+		local need = odef.FragmentsNeeded;
+		local isCraftable = need > 0 && cnt >= need;
+		local spare = isCraftable ? (cnt % need) : 0;
 		list.push({
 			manualID    = mid,
 			count       = cnt,
 			name        = odef.Name,
+			need        = need,
+			extra       = spare,
 			isCraftable = isCraftable
 		});
 	}
 	list.sort(function( a, b ) {
+		if (a.extra != b.extra) return a.extra > b.extra ? -1 : 1;
 		if (a.isCraftable != b.isCraftable) return a.isCraftable ? 1 : -1;
 		if (a.count != b.count) return a.count < b.count ? -1 : 1;
 		return a.name <=> b.name;
@@ -463,16 +475,6 @@ if (!("Library" in ::Wuxia))
 		};
 	}
 
-	local rem = spareNeeded;
-	local sacrificedList = [];
-	foreach (sp in spares)
-	{
-		if (rem <= 0) break;
-		local take = ::Math.min(rem, sp.count);
-		sacrificedList.push("《" + sp.name + "》残页 ×" + take);
-		rem -= take;
-	}
-
 	return {
 		ok              = true,
 		needsWildcard   = true,
@@ -483,18 +485,20 @@ if (!("Library" in ::Wuxia))
 		fragmentsNeeded = def.FragmentsNeeded,
 		missingPages    = missingOwn,
 		spareNeeded     = spareNeeded,
-		sacrificedList  = sacrificedList
+		candidates      = spares
 	};
 };
 
 // Craft 1 manual inside Library from exact pages or 2:1 wildcard pages (0 Stash slots needed!)
-::Wuxia.Library.craftManual <- function( _manualID, _allowWildcard = false )
+::Wuxia.Library.craftManual <- function( _manualID, _allowWildcard = false, _expectedOwn = null, _selected = null )
 {
 	local def = ::Wuxia.Slots.getManualDef(_manualID);
 	if (def == null || def.FragmentsNeeded <= 0)
 		return { Ok = false, Reason = "此功法不可由残页拼合。" };
 
 	local totalOwn = ::Wuxia.Library.getPageCount(_manualID);
+	if ((_expectedOwn != null && _expectedOwn != totalOwn) || (_allowWildcard && totalOwn >= def.FragmentsNeeded))
+		return { Ok = false, Reason = "本篇残页数量有变，请重新查看。没有扣页。" };
 	if (totalOwn >= def.FragmentsNeeded)
 	{
 		::Wuxia.Library.addPages(_manualID, -def.FragmentsNeeded);
@@ -514,23 +518,27 @@ if (!("Library" in ::Wuxia))
 	if (totalOwn <= 0)
 		return { Ok = false, Reason = "至少需持有 1 张本篇残页方可进行补缺拼合。" };
 
-	local missingOwn = def.FragmentsNeeded - totalOwn;
-	local spareNeeded = missingOwn * 2;
-	local spares = ::Wuxia.Library.collectSparePages(_manualID, def.Quality);
-	local availSpare = 0;
-	foreach (sp in spares) availSpare += sp.count;
-	if (availSpare < spareNeeded)
-		return { Ok = false, Reason = "同品阶闲置残页不足（差 " + missingOwn + " 张本篇残页，需 " + spareNeeded + " 张同品阶残页补缺）。" };
-
-	::Wuxia.Library.setPageCount(_manualID, 0);
-	local rem = spareNeeded;
-	foreach (sp in spares)
+	// Each row is [manualID, displayed count, amount]. Confirm all counts and
+	// categories before committing. A second click cannot select a replacement.
+	local spareNeeded = (def.FragmentsNeeded - totalOwn) * 2;
+	local stale = { Ok = false, Reason = "补缺清单有变，请重新选择同阶残页。没有扣页。" };
+	if (typeof _expectedOwn != "integer" || typeof _selected != "array" || _selected.len() > spareNeeded)
+		return stale;
+	local seen = {}, used = 0;
+	foreach (row in _selected)
 	{
-		if (rem <= 0) break;
-		local take = ::Math.min(rem, sp.count);
-		::Wuxia.Library.addPages(sp.manualID, -take);
-		rem -= take;
+		if (typeof row != "array" || row.len() != 3 || typeof row[0] != "string" ||
+			typeof row[1] != "integer" || typeof row[2] != "integer") return stale;
+		local key = row[0], before = row[1], take = row[2];
+		local other = ::Wuxia.Slots.getManualDef(key);
+		if (key == _manualID || key in seen || other == null || other.Quality != def.Quality ||
+			take < 1 || take > before || take > spareNeeded - used || this.getPageCount(key) != before) return stale;
+		seen[key] <- true;
+		used += take;
 	}
+	if (used != spareNeeded) return stale;
+	::Wuxia.Library.setPageCount(_manualID, 0);
+	foreach (row in _selected) this.setPageCount(row[0], row[1] - row[2]);
 	::Wuxia.Library.addManual(_manualID, 1);
 	if (::Wuxia.Library.hasWorldFlags())
 		::World.Flags.set("wx_crafted_page_manual", true);
@@ -544,8 +552,10 @@ if (!("Library" in ::Wuxia))
 };
 
 // One-click craft ALL exact-complete page stacks in Library into whole manuals
-::Wuxia.Library.craftAllExact <- function()
+::Wuxia.Library.craftAllExact <- function( _ticket = null )
 {
+	if (_ticket != null && _ticket != this.getSummaryCounts().craftTicket)
+		return { booksCrafted = 0, stale = true };
 	local booksCrafted = 0;
 	local pagesSpent   = 0;
 	local names        = [];

@@ -10,8 +10,8 @@ this.wx_status_acupoint <- this.inherit("scripts/skills/skill", {
 		this.m.ID = "effects.wx_status_acupoint";
 		this.m.Name = "点穴封气";
 		this.m.Description = "经脉要穴受制，每回合自然回气 -8，运招内息消耗 +35%。";
-		this.m.Icon = "skills/wx_status_acupoint.png";
-		this.m.IconMini = "status_effect_05_mini";
+		this.m.Icon = "skills/wx_seal_acupoint.png";
+		this.m.IconMini = "wx_seal_acupoint_mini";
 		this.m.Type = this.Const.SkillType.StatusEffect;
 		this.m.IsActive = false;
 		this.m.IsStacking = false;

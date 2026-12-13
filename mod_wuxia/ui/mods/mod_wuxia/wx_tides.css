@@ -1,0 +1,142 @@
+/* The street and news desk reuse the town's stone buttons, wood frame
+   and paper, scale in rem and never cover a shop hit area. */
+.world-town-screen .settlement-container .wx-street-caller.wx-tide-door {
+	left: auto; right: 4.9rem; top: 26.7rem; width: 13.8rem;
+}
+.world-town-screen .wx-tide-door img { left: 2.25rem; }
+.wx-choice-cover.wx-tide-cover { outline: none; }
+.wx-tide-board .wx-jy-banner { left: 1rem; top: .4rem; height: 5.65rem; }
+.wx-tide-nav {
+	height: 5.1rem; line-height: 5rem; text-align: center; white-space: nowrap;
+	background: url("coui://gfx/ui/skin/dialog_panel_01.png") center / 100% 100% no-repeat;
+	margin: .05rem .8rem .2rem;
+}
+.wx-tide-position {
+	display: inline-block; width: 60%; vertical-align: middle; color: #e7c994;
+	font: 600 1.72rem/3.7rem 'SimSun','Microsoft YaHei',serif; overflow: hidden; text-overflow: ellipsis;
+}
+.wx-tide-board .wx-tide-nav .wx-jy-btn { width: 16%; height: 3.75rem; line-height: 3.75rem; }
+.wx-tide-body { position: relative; height: 39.2rem; margin: 0 .8rem; }
+.wx-tide-picture, .wx-tide-sheet { position: absolute; top: 0; bottom: 0; }
+.wx-tide-picture { left: 0; width: 43.6%; padding: 1.3rem; text-align: center; }
+.wx-tide-sheet { right: 0; width: 56.3%; }
+.wx-tide-paint { display: block; width: 100%; height: auto; border: .18rem solid #785631; box-shadow: 0 .1rem .65rem #100901; }
+.wx-tide-portrait .wx-tide-paint, .wx-tide-unfilled .wx-tide-paint { margin: .15rem auto; width: 29.3rem; max-width: 100%; }
+.wx-tide-unfilled .wx-tide-paint { margin: 4.1rem auto 3.4rem; width: 20rem; border: 0; box-shadow: none; }
+.wx-tide-under { margin-top: 1rem; }
+.wx-tide-owner {
+	font: 600 1.89rem/3.7rem 'BBMOD Map','STSong','SimSun',serif;
+	color: #e7c994; text-shadow: .1rem .1rem .2rem #120802; margin-bottom: .4rem;
+}
+.wx-tide-rate { margin: 0 1rem; font-size: 1.56rem; color: #edbd55; padding: .82rem .2rem 0; border-top: 1px solid #694421; }
+.wx-tide-page { font: 1.72rem/2.55rem 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif; padding: 1.3rem 2.4rem 1rem; }
+.wx-tide-heading {
+	color: #692d15; line-height: 3.8rem; font-size: 2.23rem; font-weight: bold; border-bottom: 1px solid #b29568;
+	text-align: center; margin-bottom: .85rem; letter-spacing: .15rem;
+}
+.wx-tide-deed { margin: .55rem 0; font-weight: bold; color: #60301c; font-size: 1.55rem; }
+.wx-tide-story { margin-bottom: .8rem; }
+.wx-tide-explain { font-size: 1.56rem; line-height: 2.1rem; color: #7a4121; margin: .55rem 0; }
+.wx-tide-actions { margin-top: .65rem; }
+.wx-tide-action { display: block; border-top: 1px solid #c4a574; padding: .4rem 0; }
+.wx-tide-page .wx-tide-action .wx-jy-btn { width: 31.8%; height: 4rem; line-height: 4rem; font-size: 1.6rem; }
+.wx-tide-page .wx-tide-action .wx-jy-btn:disabled { opacity: .78; color: #c3ac89; }
+.wx-tide-cost { display: inline-block; font-size: 1.5rem; line-height: 1.98rem; vertical-align: middle; width: 67%; padding-left: 1rem; color: #553019; }
+.wx-tide-foot { height: 6.28rem; margin: 0 1.8rem; text-align: right; white-space: nowrap; position: relative; }
+.wx-tide-foot .wx-jy-btn { margin: .9rem .5rem 0; }
+.wx-tide-news {
+	position: absolute; left: .5rem; top: 1.02rem; width: 57%; white-space: normal; text-align: left;
+	line-height: 2.16rem; font-size: 1.48rem; max-height: 4.4rem; overflow: auto; color: #e9c083;
+}
+.wx-sect-quest-tracker .wx-tide-track .wx-sqt-look { width: 6.65rem; margin-right: .18rem; font-size: 1.32rem; }
+.wx-sect-quest-tracker .wx-tide-track .wx-sqt-row-loc {
+	display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.world-event-content .row img[src*="/wx_job_"] { width: 21rem; height: 21rem; margin: 0 1.5rem 1rem 0; }
+.wx-tide-contract { clear: both; text-align: center; padding: .38rem 0 .52rem; }
+.wx-tide-question {
+	position: relative; display: block; padding: .32rem 2.6rem;
+	color: #ebc275; font: 600 1.93rem/3.4rem 'SimSun','Microsoft YaHei',serif; text-shadow: .1rem .1rem .15rem #1a0d02;
+}
+.wx-tide-question img { position: relative; display: inline-block; margin-right: .6rem; vertical-align: middle; width: 3.4rem; height: 3.4rem; }
+.wx-tide-contract .wx-tide-option {
+	position: relative; width: 47.8%; display: inline-block; padding: 1.35rem .4rem; margin: .2rem .44rem; height: 7.5rem; box-sizing: border-box;
+	background: url("coui://gfx/ui/skin/button_04_default.png") 0 0 / 100% 100% no-repeat;
+	border: 0; color: #e4b456; cursor: pointer; vertical-align: middle; font: 1.65rem/2.38rem 'Microsoft YaHei','SimSun',serif;
+	text-shadow: 1px 1px 1px #100501; text-align: center;
+}
+.wx-tide-contract .wx-tide-option:hover, .wx-tide-contract .wx-tide-option.is-signed {
+	background-image: url("coui://gfx/ui/skin/button_04_hovered.png"); color: #ffe592;
+}
+.wx-tide-option .wx-tide-rule { color: #eddabc; font-size: 1.42rem; line-height: 2.22rem; }
+.wx-tide-side { color: #dfbf8c; font: 1.44rem/2.38rem 'Microsoft YaHei','SimSun',serif; text-shadow: .1rem .1rem .2rem #100501; }
+
+/* Festival procession. Keep clicks with the native market and the resident. */
+.world-town-screen .settlement-container .wx-tide-crowd {
+	position: absolute; pointer-events: none; z-index: 1; width: 18rem; height: 8.67rem;
+	left: 50%; margin-left: -9rem; top: 14.6rem;
+	background: -webkit-radial-gradient(center bottom, ellipse 48% 12%, rgba(49,26,7,.67), rgba(49,26,7,0));
+}
+.world-town-screen .settlement-container .wx-tide-festive {
+	position: absolute; pointer-events: none; z-index: 5; top: 0; right: 6.8rem;
+	border-left: .25rem solid #5d2513; width: .25rem; height: 2.9rem;
+}
+.wx-tide-festive img { position: absolute; top: 2.46rem; width: 8.7rem; height: 8.7rem; left: -4.38rem; }
+.wx-tide-board .wx-ls-tabs .wx-ls-mode { width: 18.7%; }
+.wx-tide-lamplight .wx-tide-paint { width: 100%; border: .15rem solid #785631; }
+.wx-lamp-string { height: 5.3rem; margin: .51rem auto .15rem; font-size: 0; text-align: center; }
+.wx-journey button.wx-lamp-charm { width: 5.6rem; height: 5.2rem; vertical-align: top; }
+.wx-lamp-charm img { width: 4.13rem; height: 4.13rem; display: block; margin: 0 auto; }
+.wx-journey button.wx-lamp-charm.is-lit,.wx-journey button.wx-lamp-charm:hover {
+	background-image: url("coui://gfx/ui/skin/button_03_hovered.png");
+}
+.wx-lamp-stage { width: 100%; position: relative; height: 12.2rem; }
+.wx-lamp-stage .wx-lamp-large { position: absolute; height: 11.5rem; width: 11.5rem; left: 16%; top: .25rem; }
+.wx-lamp-stage .wx-lamp-reader { position: absolute; left: 70%; top: 44%; }
+.wx-lamp-stage .wx-silk-bust { -webkit-transform: scale(.85); transform: scale(.85); }
+.wx-lamp-stage.is-alone .wx-lamp-large { left: 50%; margin-left: -5.75rem; }
+.wx-lamp-rule { border-top: 1px solid #b89b69; border-bottom: 1px solid #b89b69; font-size: 1.55rem; line-height: 2.2rem; padding: .63rem 0; color: #7c371a; margin-bottom: .7rem; }
+.wx-lamp-picker { text-align: center; height: 4.25rem; }
+.wx-tide-board .wx-lamp-picker .wx-jy-btn { height: 3.68rem; line-height: 3.68rem; width: 6.2rem; }
+.wx-lamp-label { display: inline-block; width: 62%; font-size: 1.64rem; line-height: 3.5rem; text-align: center; white-space: nowrap; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; }
+.wx-lamp-receipt { text-align: center; font-size: 1.48rem; line-height: 2.62rem; color: #78301a; }
+.wx-lamp-receipt img { width: 5.9rem; height: 3rem; vertical-align: middle; margin-right: 1rem; }
+.wx-tide-page .wx-lamp-agree.wx-jy-btn { width: 20rem; height: 4.15rem; line-height: 4.15rem; display: block; margin: .63rem auto .1rem; }
+
+.wx-journey .wx-tide-picture button.wx-tide-sing {
+	position: absolute; left: 8.3rem; top: 13.35rem; width: 24rem; height: 3.85rem; line-height: 3.8rem; font-size: 1.47rem;
+}
+.wx-tide-lamplight .wx-tide-under { margin-top: .88rem; }
+.wx-tide-lamplight .wx-tide-owner { line-height: 2.7rem; font-size: 1.62rem; margin: 0; }
+.wx-tide-night-scene { margin: 0 1.55rem; box-shadow: 0 .2rem .45rem #080401; border: .2rem solid #956335; }
+.wx-tide-night-scene img { display: block; width: 100%; }
+.wx-journey .wx-tide-night-tale {
+	margin: .3rem 1.5rem 1.55rem; height: 15.1rem; text-align: left; padding: .66rem 2.2rem;
+}
+.wx-tide-night-places { float: right; margin: 0 0 .12rem 1rem; white-space: nowrap; }
+.wx-journey .wx-tide-night-places .wx-lamp-charm { width: 4.8rem; height: 4.45rem; }
+.wx-tide-night-places .wx-lamp-charm img { width: 3.63rem; height: 3.63rem; }
+.wx-tide-night-name { color: #e7ad50; font: bold 2rem/4.5rem 'BBMOD Map','STSong','SimSun',serif; }
+.wx-tide-night-line { color: #f2dfb6; font: 1.66rem/2.59rem 'BBMOD Map','STSong','SimSun',serif; }
+.wx-tide-night-hand { color: #ccaa7c; font: 1.42rem/3.2rem 'Microsoft YaHei','SimSun',serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Local teacher and the selected recruit face each other on the same road. */
+.wx-tide-board .wx-yard-picture .wx-tide-paint { height: 24.45rem; }
+.wx-yard-stage {
+	position: absolute; left: 1.47rem; right: 1.47rem; top: 1.47rem; height: 24.1rem;
+	overflow: hidden; pointer-events: none;
+}
+.wx-yard-house { position: absolute; height: 11.75rem; width: 14.92rem; left: 11.8rem; bottom: 6.3rem; }
+.wx-yard-teacher { position: absolute; width: 16.55rem; height: 16.55rem; left: -.45rem; bottom: -.65rem; }
+.wx-yard-student { position: absolute; left: 78%; top: 69%; }
+.wx-yard-student .wx-silk-bust { -webkit-transform: scale(-1.19,1.19); transform: scale(-1.19,1.19); }
+.wx-yard-picture .wx-tide-under { margin-top: .48rem; }
+.wx-yard-picture .wx-tide-owner { line-height: 3.1rem; font-size: 1.75rem; }
+.wx-yard-list { text-align: center; white-space: nowrap; font-size: 0; }
+.wx-yard-list .wx-lamp-charm { width: 5.63rem; height: 7.2rem; padding: .12rem; }
+.wx-yard-list .wx-lamp-charm img { width: 4.72rem; height: 4.72rem; margin: 0 auto; }
+.wx-yard-list span { display: block; line-height: 2rem; font-size: 1.35rem; color: #c8a475; }
+.wx-yard-list .in-town span { color: #ffda74; font-weight: 700; }
+.wx-yard-list .is-lit span { color: #fff3af; }
+.wx-tide-page .wx-yard-picker { margin-top: .36rem; height: 3.9rem; }
+.wx-tide-page .wx-yard-signature { display: block; height: 13.4rem; margin: 1.2rem auto 0; opacity: .9; }

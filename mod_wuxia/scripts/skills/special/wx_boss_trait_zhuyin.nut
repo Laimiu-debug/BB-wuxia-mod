@@ -17,7 +17,7 @@ this.wx_boss_trait_zhuyin <- this.inherit("scripts/skills/skill", {
 	{
 		this.m.ID = "special.wx_boss_trait_zhuyin";
 		this.m.Name = "视为昼瞑为夜·千里真龙躯";
-		this.m.Description = "《海外北经》钟山古神烛龙真相：三格蜿蜒真龙躯（神首·赤鳞龙躯·盘山龙尾）。单数轮【视为昼】全场视野大明、正面神瞳灼目（正面攻其首者命中-8）；双数轮【瞑为夜】夜幕低垂敛息蓄风（露出七寸破绽，以点穴/纯阳内劲/破气剑重击 3 点破招值可震断太古朔风！）。击碎龙躯鳞甲可破盘山绞，击碎龙尾鳞甲削其近防！";
+		this.m.Description = "《海外北经》钟山古神烛龙真相：三格蜿蜒真龙躯（神首·赤鳞龙躯·盘山龙尾）。奇数轮睁眼为昼，正面近击龙首实伤减15%，任意一段破鳞可解。偶数轮闭目为夜，吞风时攻击攒满3点可打断，每击1点，点穴、纯阳或破气剑每击2点。击碎龙躯鳞甲可破盘山绞，击碎龙尾鳞甲削其近防！";
 		this.m.Icon = "skills/wx_neigong_hanbing.png";
 		this.m.IconMini = "status_effect_74_mini";
 		this.m.Type = this.Const.SkillType.Special | this.Const.SkillType.StatusEffect;
@@ -37,13 +37,14 @@ this.wx_boss_trait_zhuyin <- this.inherit("scripts/skills/skill", {
 
 	function onCombatStarted()
 	{
+		local actor = this.getContainer() != null ? this.getContainer().getActor() : null;
+		if (!::Wuxia.ShanHai.claimDeployment(actor)) return;
 		this.m.IsDayPhase = true;
 		this.m.IsInhalingWind = false;
 		this.m.WindCharged = false;
 		this.m.WindBreakProgress = 0;
 		this.m.BodyBroken = false;
 		this.m.TailBroken = false;
-		local actor = this.getContainer() != null ? this.getContainer().getActor() : null;
 		if (actor != null)
 		{
 			::Wuxia.ShanHaiMultiBody.spawnCoiledSegments(actor, this.getSegmentSpecs());
@@ -78,6 +79,11 @@ this.wx_boss_trait_zhuyin <- this.inherit("scripts/skills/skill", {
 		local round = (("Tactical" in getroottable()) && ::Tactical != null && ::Tactical.isActive() && ::Tactical.TurnSequenceBar != null)
 			? ::Tactical.TurnSequenceBar.getCurrentRound() : (this.m.IsDayPhase ? 2 : 1);
 
+		this.wxSetPhase(actor, round);
+	}
+
+	function wxSetPhase( actor, round )
+	{
 		if (this.m.IsInhalingWind && this.m.WindBreakProgress < 3)
 			this.m.WindCharged = true;
 
@@ -87,6 +93,7 @@ this.wx_boss_trait_zhuyin <- this.inherit("scripts/skills/skill", {
 			this.m.IsInhalingWind = false;
 			this.m.WindBreakProgress = 0;
 			::Wuxia.TileField.setWeather("zhuyin_day", actor.getID(), 2);
+			::Wuxia.BossDuels.cue(actor, "wx_sunrise", "wx_vfx_29");
 			if (::Wuxia.TileField.isLiveTactical() && ::Tactical.EventLog != null)
 				::Tactical.EventLog.log("[color=#d9822b]【烛阴开目·视为昼】钟山赤芒映照四野，直视龙首者双目生眩！[/color]");
 		}
@@ -95,6 +102,7 @@ this.wx_boss_trait_zhuyin <- this.inherit("scripts/skills/skill", {
 			this.m.IsInhalingWind = true;
 			this.m.WindBreakProgress = 0;
 			::Wuxia.TileField.setWeather("zhuyin_night", actor.getID(), 2);
+			::Wuxia.BossDuels.cue(actor, "wx_nightfall", "wx_vfx_07");
 			if (::Wuxia.TileField.isLiveTactical() && ::Tactical.EventLog != null)
 				::Tactical.EventLog.log("[color=#5c7cfa]【烛阴阖目·瞑为夜】天地骤陷永夜，烛龙敛息吞纳朔风（七寸破绽已露，速以点穴/纯阳/破气断招）！[/color]");
 		}
@@ -121,10 +129,11 @@ this.wx_boss_trait_zhuyin <- this.inherit("scripts/skills/skill", {
 	function onBeforeDamageReceived( _attacker, _skill, _hitInfo, _properties )
 	{
 		local actor = this.getContainer() != null ? this.getContainer().getActor() : null;
-		if (actor == null || _attacker == null || _skill == null) return;
+		if (actor == null || _attacker == null || _skill == null || actor.isAlliedWith(_attacker)
+			|| !::Wuxia.hasMember(_skill, "isAttack") || !_skill.isAttack()) return;
 
 		// Day Phase: Blinding Dragon Gaze penalizes frontal melee strikes unless Body/Tail was broken
-		if (this.m.IsDayPhase && !_skill.isRanged() && ::Wuxia.isOnMap(actor) && ::Wuxia.isOnMap(_attacker))
+		if (this.m.IsDayPhase && !this.m.BodyBroken && !this.m.TailBroken && !_skill.isRanged() && ::Wuxia.isOnMap(actor) && ::Wuxia.isOnMap(_attacker))
 		{
 			local dir = actor.getTile().getDirectionTo(_attacker.getTile());
 			if (dir == 0 || dir == 1 || dir == 5)
@@ -151,7 +160,7 @@ this.wx_boss_trait_zhuyin <- this.inherit("scripts/skills/skill", {
 				if (sk != null && !sk.hasSkill("effects.wx_status_offbalance"))
 					sk.add(::new("scripts/skills/effects/wx_status_offbalance"));
 				if (::Wuxia.TileField.isLiveTactical() && ::Tactical.EventLog != null)
-					::Tactical.EventLog.log("[color=#166b2f]【七寸截息】烛九阴吞风气机被一击震断，太古朔风反噬龙腑！[/color]");
+					::Tactical.EventLog.log("[color=#166b2f]【七寸截息】烛九阴吞风气机被一击震断，太古朔风反噬龙腑，损失至多45点气血！[/color]");
 			}
 		}
 	}

@@ -1,5 +1,32 @@
 // Hook vanilla enemy archetypes to equip matching Wuxia loadouts, mount bespoke/1000-Faces busts & drop manuals/pages on death
 
+// The bounty follows the world troop, not the loot table. The most specific
+// death wrapper claims the report before calling its parent. Nested wrappers
+// and another death of the same tactical instance may not claim it twice.
+local claimDefeat = function( _actor, _killer )
+{
+	if (_killer == null || ("WX_SectDefeatReported" in _actor.m) ||
+		("WX_Trial" in _actor.m && _actor.m.WX_Trial) ||
+		("WX_IsBossSubEntity" in _actor.m && _actor.m.WX_IsBossSubEntity) ||
+		_actor.isPlayerControlled() || !_killer.isPlayerControlled() || _actor.isAlliedWith(_killer)) return null;
+	local troop = _actor.getWorldTroop();
+	if (troop == null || !("Party" in troop) || troop.Party == null) return null;
+	_actor.m.WX_SectDefeatReported <- true;
+	return troop.Party;
+};
+
+// Includes unprofiled humans such as nomad archers and slingers. Do not
+// change their equipment, loot or the existing archetype-specific rewards.
+::Wuxia.HooksMod.hook("scripts/entity/tactical/human", function( q )
+{
+	q.onDeath = @(__original) function( _killer, _skill, _tile, _fatalityType )
+	{
+		local party = claimDefeat(this, _killer);
+		__original(_killer, _skill, _tile, _fatalityType);
+		if (party != null) ::Wuxia.SectRelations.onCombatActorSlain(party, false);
+	};
+});
+
 local registerEnemyHook = function( _scriptPath, _archetypeKey )
 {
 	::Wuxia.HooksMod.hook(_scriptPath, function( q )
@@ -53,6 +80,7 @@ local registerEnemyHook = function( _scriptPath, _archetypeKey )
 			{
 				::Wuxia.Appearance.applyCustomEnemyBust(this, profile.CustomBust);
 			}
+			if (!(key in ::Wuxia.Config.Fighters)) ::Wuxia.LineLore.dress(this, key);
 			::Wuxia.Armory.syncActorHandheldAndArmor(this);
 			if (profile != null) ::Wuxia.Loot.applyLoadoutToEnemy(this, key);
 		};
@@ -67,12 +95,11 @@ local registerEnemyHook = function( _scriptPath, _archetypeKey )
 			local eligible = profile != null && _tile != null && killedByPlayer
 				&& ("WX_LoadoutKey" in this.m) && this.m.WX_LoadoutKey == key;
 			local pool = eligible ? ::Wuxia.Loot.getEquippedDropPool(this, profile) : null;
-			local troop = killedByPlayer ? this.getWorldTroop() : null;
-			local party = troop != null && "Party" in troop ? troop.Party : null;
+			local party = killedByPlayer ? claimDefeat(this, _killer) : null;
 			__original(_killer, _skill, _tile, _fatalityType);
 			if (eligible) ::Wuxia.Loot.onEnemyKilledDrop(_tile, profile, pool);
-			if (killedByPlayer && ("SectRelations" in ::Wuxia) && ("onCombatActorSlain" in ::Wuxia.SectRelations))
-				::Wuxia.SectRelations.onCombatActorSlain(party, profile != null && profile.IsBoss);
+			if (party != null)
+				::Wuxia.SectRelations.onCombatActorSlain(party, profile != null && "IsBoss" in profile && profile.IsBoss);
 		};
 	});
 };

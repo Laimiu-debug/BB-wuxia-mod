@@ -37,8 +37,6 @@
 	min-height: 44.0rem;
 	max-height: 70.0rem;
 	padding: 2.2rem 2.8rem 2.0rem 2.8rem;
-	overflow-y: auto;
-	overflow-x: hidden;
 	background:
 		radial-gradient(ellipse at 50% 24%, rgba(160, 104, 34, 0.20) 0%, rgba(28, 19, 12, 0.94) 64%),
 		linear-gradient(180deg, rgba(36, 25, 16, 0.97) 0%, rgba(19, 13, 8, 0.98) 100%);
@@ -455,6 +453,19 @@
 	animation: wx-fx-spin-slow 18s linear infinite;
 }
 
+.wx-fx-reveal-scroll
+{
+	position: relative;
+	z-index: 3;
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+.wx-fx-reveal-scroll .wx-fx-reveal-title,
+.wx-fx-reveal-scroll .wx-fx-reveal-sub
+{
+	white-space: normal;
+	word-wrap: break-word;
+}
 .wx-fx-reveal-hdr
 {
 	position: relative;
@@ -1505,3 +1516,55 @@
 	40%  { opacity: 0.95; }
 	100% { left: 112%; opacity: 0; }
 }
+
+/* 收招时沿用酒肆与山门的皮面、金线与原版按钮。 */
+.wx-fx-backdrop .wx-fx-stage.is-lesson {
+	background: url("coui://gfx/ui/skin/dialog_panel_01.png") center no-repeat;
+	background-size: 100% 100%; padding: 1.9rem 2.1rem 1.65rem; border: 0; border-radius: 0;
+	box-shadow: 0 .8rem 4rem #000; color: #d7b174; text-shadow: 1px 1px 1px #000;
+}
+.wx-fx-stage.is-lesson .wx-fx-corner, .wx-fx-stage.is-lesson .wx-fx-flash,
+.wx-fx-stage.is-lesson .wx-fx-reveal-halo, .wx-fx-stage.is-lesson .wx-fx-fast-toggle { display: none; }
+.wx-fx-stage.is-lesson .wx-fx-reveal-title {
+	font: 600 2.4rem/3.2rem 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif;
+	text-shadow: 1px 1px 1px #000, -1px -1px #000; color: #dda21f;
+}
+.wx-fx-stage.is-lesson .wx-fx-reveal-sub { color: #bd9d71; font-style: italic; font-size: 1.5rem; }
+.wx-fx-stage.is-lesson .wx-fx-divider, .wx-fx-stage.is-lesson .wx-fx-ties {
+	background: url("coui://gfx/ui/skin/line_gold.png") center top no-repeat; background-size: 100% .28rem;
+}
+.wx-fx-stage.is-lesson .wx-fx-divider { width: 100%; height: .28rem; padding: 0; margin: 0; }
+.wx-fx-stage.is-lesson .wx-fx-foot { margin-top: .1rem; padding: 0; }
+.wx-fx-stage.is-lesson .wx-fx-confirm-btn {
+	width: 17.5rem; height: 4.3rem; padding: 0; border: 0; border-radius: 0;
+	font-size: 1.72rem; line-height: 4.3rem; color: #dda21f; text-shadow: 1px 1px 1px #000,-1px -1px #000;
+	background: url("coui://gfx/ui/skin/button_01_default.png") center no-repeat; background-size: 100% 100%; box-shadow: none;
+}
+.wx-fx-stage.is-lesson .wx-fx-confirm-btn:hover { color: #ffe28a; background-image: url("coui://gfx/ui/skin/button_01_hovered.png"); }
+.wx-fx-stage.is-lesson .wx-fx-confirm-btn:active { background-image: url("coui://gfx/ui/skin/button_01_pressed.png"); }
+.wx-fx-lesson { text-align: left; }
+.wx-fx-dusk {
+	position: relative; height: 13.5rem; background: #17120d url('coui://gfx/ui/wx_skin/wx_lesson_tea.png') center 48% no-repeat;
+	background-size: cover; box-shadow: inset 0 0 1rem #0b0805;
+}
+.wx-fx-lesson.is-mountain .wx-fx-dusk { background-image: url('coui://gfx/ui/wx_skin/wx_lesson_peak.png'); background-position: center 40%; }
+.wx-fx-lesson.is-rescue .wx-fx-dusk { background-image: url('coui://gfx/ui/wx_skin/wx_lesson_rescue.png'); background-position: center 23%; }
+.wx-fx-lesson .wx-fx-learned { margin: .55rem .8rem 0; font-size: 1.5rem; line-height: 2.15rem; color: #e7c68f; }
+.wx-fx-dusk span {
+	position: absolute; top: 5rem; left: 2.35rem; color: #dda21f; text-shadow: 1px 1px 1px #000,-1px -1px 1px #000;
+	font: 600 2.36rem/3.5rem 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif;
+}
+.wx-fx-tale { font: 1.8rem/2.74rem 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif; padding: 1.4rem 1rem; color: #e4c282; }
+.wx-fx-pupils { text-align: center; font-size: 0; }
+.wx-fx-pupil {
+	position: relative; display: inline-block; width: 99%; min-height: 7.6rem; text-align: left; vertical-align: top;
+	box-sizing: border-box; background: url("coui://gfx/ui/skin/list_item_01.png") center no-repeat; background-size: 100% 100%;
+	padding: 1.26rem .85rem 1.22rem 7rem; line-height: 2.4rem; margin: 0 .5%;
+}
+.wx-fx-pupils.is-together .wx-fx-pupil { width: 49%; }
+.wx-fx-pupil-head { position: absolute; left: .95rem; top: 1.05rem; height: 5.3rem; width: 5.3rem; }
+.wx-fx-pupil-head:empty { background: url('coui://gfx/ui/wx_icons/wx_seal_origin.png') center no-repeat; background-size: 85%; }
+.wx-fx-pupil-head img { width: 100%; height: 100%; }
+.wx-fx-pupil-who { color: #d7b174; font-size: 1.63rem; white-space: normal; word-break: break-all; }
+.wx-fx-pupil-xp { color: #a1c485; font-size: 1.57rem; }
+.wx-fx-ties { margin-top: 1rem; text-align: center; color: #dda21f; font-size: 1.58rem; line-height: 4.35rem; }

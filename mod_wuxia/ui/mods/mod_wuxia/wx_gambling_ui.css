@@ -60,10 +60,11 @@
 {
 	float: left;
 	position: relative;
-	width: 32.5%;
+	width: 24.25%;
+	box-sizing: border-box;
 	height: 100%;
 	margin: 0;
-	padding: 0.8rem 0.8rem 0.8rem 7rem;
+	padding: 0.8rem 0.65rem 0.8rem 5.9rem;
 	border: 0;
 	background: url("coui://gfx/ui/skin/list_item_01.png") no-repeat;
 	background-size: 100% 100%;
@@ -73,12 +74,12 @@
 	text-shadow: 1px 1px 2px #140e07;
 	cursor: pointer;
 }
-.wx-tavern-entry + .wx-tavern-entry { margin-left: 1.25%; }
+.wx-tavern-entry + .wx-tavern-entry { margin-left: .96%; }
 .wx-tavern-entry:hover, .wx-tavern-entry:focus { background-image: url("coui://gfx/ui/skin/list_item_01_hovered.png"); color: #ffdd92; }
-.wx-tavern-entry img { position: absolute; top: 50%; left: 1.8rem; width: 4rem; height: 4rem; margin-top: -2rem; }
+.wx-tavern-entry img { position: absolute; top: 50%; left: 1.05rem; width: 4rem; height: 4rem; margin-top: -2rem; }
 .wx-tavern-entry strong, .wx-tavern-entry small { display: block; }
 .wx-tavern-entry strong { font-size: 2.15rem; line-height: 3rem; }
-.wx-tavern-entry small { color: #d7bf97; font-size: 1.45rem; line-height: 2rem; }
+.wx-tavern-entry small { color: #d7bf97; font-size: 1.4rem; line-height: 1.85rem; }
 .wx-tavern-entry .wx-pending-dot { position: absolute; top: 1.2rem; right: 1.4rem; }
 
 .wx-pending-dot
@@ -1637,3 +1638,127 @@
 	color: #dda21f;
 	margin-bottom: 1.2rem;
 }
+
+/* A leaf from the traveller's book. The same host and scale as the tavern. */
+.wx-gmb-dialog.wx-inn-dialog {
+	width: 95rem; height: 65rem; padding: 0;
+	background-image: url("coui://gfx/ui/skin/dialog_panel_01.png");
+	font-family: 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif;
+}
+.wx-inn-heading {
+	position: absolute; top: 2.45rem; left: 4rem; right: 4rem; height: 4.6rem;
+	text-align: center; line-height: 3.6rem; color: #dda21f; font-size: 2.45rem; font-weight: bold;
+	background: url("coui://gfx/ui/skin/line_gold.png") center bottom no-repeat; background-size: 100% .3rem;
+}
+.wx-inn-leaf { position: absolute; top: 8.6rem; left: 4.3rem; width: 34rem; text-align: center; }
+.wx-inn-plate {
+	display: block; width: 34rem; height: 34rem; border: .24rem solid #24170d; box-sizing: border-box;
+	box-shadow: 0 0 0 .1rem #927042, 0 .22rem .64rem #0c0805;
+}
+.wx-inn-portraits { margin: 1.05rem -.55rem .45rem; white-space: nowrap; }
+.wx-inn-portraits button {
+	display: inline-block; vertical-align: top; background: #20110b;
+	padding: .15rem; height: 5.3rem; width: 5.3rem; margin: 0 .22rem; border: 1px solid #664427;
+	box-sizing: border-box; opacity: .77; cursor: pointer;
+}
+.wx-inn-portraits img { width: 100%; height: 100%; }
+.wx-inn-portraits .is-chosen, .wx-inn-portraits button:hover {
+	border-color: #e5b65d; box-shadow: 0 0 .42rem #b3782e; opacity: 1;
+}
+.wx-inn-order { color: #bea16f; font-size: 1.41rem; line-height: 2.6rem; }
+.wx-inn-story {
+	position: absolute; left: 41.3rem; right: 4.2rem; top: 8.65rem; height: 44rem;
+	overflow-y: auto; color: #ddbf91; line-height: 2.65rem; font-size: 1.65rem;
+}
+.wx-inn-group { font-size: 1.5rem; color: #ccab75; }
+.wx-inn-name { font-size: 2.5rem; line-height: 4.3rem; font-weight: bold; color: #ffcf73; }
+.wx-inn-quote { color: #f0dab0; margin: .55rem .65rem 1.1rem 0; font-size: 1.87rem; line-height: 3rem; }
+.wx-inn-title {
+	font-size: 1.8rem; color: #eab454; font-weight: bold; padding-top: .9rem; margin-top: 1rem; line-height: 3rem;
+	background: url("coui://gfx/ui/skin/line_gold.png") center top no-repeat; background-size: 100% .19rem;
+}
+.wx-inn-trust { color: #b7cf90; }
+.wx-inn-prompt {
+	position: absolute; left: 3.7rem; right: 3.7rem; bottom: 8rem; text-align: center;
+	font-size: 1.55rem; line-height: 2.1rem; color: #dcb783;
+}
+.wx-inn-prompt.is-error { color: #ef9a78; }
+.wx-inn-actions { position: absolute; bottom: 2.75rem; left: 0; right: 0; text-align: center; }
+.wx-inn-actions .wx-gmb-btn { font-family: inherit; margin: 0 .66rem; background-color: transparent; }
+.wx-inn-portraits button { position: relative; }
+.wx-inn-portraits button span {
+	position: absolute; bottom: -.2rem; left: -.1rem; right: -.1rem; padding: .06rem 0;
+	text-align: center; color: #ffdf8e; background: #651d0c; font: bold 1.3rem/1.65rem 'STSong','SimSun',serif;
+	border-top: .1rem solid #ac7438;
+}
+.wx-inn-portraits button span.is-route { background-color: #2b3824; }
+.wx-inn-pick {
+	position: relative; color: #f1cd8b; line-height: 3.75rem; text-align: center;
+	background-color: rgba(24,14,8,.6); margin: .25rem 0 .45rem; box-shadow: inset 0 .16rem .45rem #100b07;
+}
+.wx-inn-pick span { display: block; margin: 0 4rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wx-inn-pick button {
+	position: absolute; top: 0; width: 4.4rem; height: 100%; padding: 0; border: 0;
+	cursor: pointer; background: transparent no-repeat center center; opacity: .82;
+}
+.wx-inn-pick .wx-inn-left { left: 0; background-image: url("coui://gfx/ui/skin/arrow_left.png"); }
+.wx-inn-pick .wx-inn-right { right: 0; background-image: url("coui://gfx/ui/skin/arrow_right.png"); }
+.wx-inn-pick button:hover { opacity: 1; }
+.wx-inn-pick button:disabled { opacity: .2; cursor: default; }
+.wx-inn-heading .wx-inn-school {
+	position: absolute; top: -.15rem; right: 0; width: 14rem; height: 3.7rem;
+	background-color: transparent; font: bold 1.63rem/3.65rem 'STSong','SimSun',serif;
+}
+.wx-inn-verse { margin-top: 1.8rem; font-size: 1.94rem; line-height: 3.8rem; color: #e1b770; }
+.wx-inn-roll { max-height: 15.1rem; overflow-y: auto; margin: .85rem 0 1.4rem; }
+.wx-inn-roll button {
+	position: relative; padding: .45rem .65rem .45rem 7.2rem; margin: 0 0 .38rem; display: block;
+	width: 98%; height: 7rem; border: .1rem solid #6c4a28; color: #d4b477; text-align: left;
+	background: rgba(16,10,7,.37); font-family: inherit; cursor: pointer;
+}
+.wx-inn-roll button.is-chosen, .wx-inn-roll button:hover {
+	background: rgba(160,99,30,.19); border-color: #d8a444; box-shadow: inset 0 0 .78rem #160f09;
+}
+.wx-inn-roll button img { position: absolute; top: .65rem; left: .7rem; width: 5.5rem; height: 5.5rem; }
+.wx-inn-roll b, .wx-inn-roll span {
+	display: block; font-size: 1.58rem; line-height: 2.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wx-inn-roll b { font-size: 1.8rem; color: #ecc478; }
+
+.wx-inn-heading .wx-inn-school.wx-pal-door { left: 0; right: auto; }
+.wx-inn-roll.wx-pal-roll { max-height: 12.85rem; margin: .45rem 0 .5rem; }
+.wx-inn-roll.wx-pal-roll button { height: 6.03rem; padding-left: 11.2rem; }
+.wx-inn-roll.wx-pal-roll button img { top: .16rem; left: .35rem; width: 5.3rem; height: 5.4rem; }
+.wx-inn-roll.wx-pal-roll button img + img { left: 5rem; }
+.wx-pal-now { position: relative; min-height: 3.5rem; padding-top: .26rem; }
+.wx-pal-now .wx-gmb-btn { position: absolute; top: .1rem; right: .9rem; min-width: 10.5rem; padding: 0 .7rem; font-size: 1.46rem; }
+.wx-inn-dialog .wx-gmb-btn { background-color: transparent; font-family: inherit; }
+.wx-pal-page { font-size: 1.57rem; line-height: 2.29rem; padding-right: .55rem; }
+.wx-pal-page .wx-inn-trust { font-size: 1.44rem; line-height: 3.1rem; }
+.wx-pal-page .wx-inn-quote { font-size: 1.69rem; line-height: 2.42rem; margin: .5rem 0 .65rem; color: #f5cf8b; }
+.wx-pal-plan {
+	position: relative; padding: .52rem .3rem .52rem 17.4rem; min-height: 5.8rem;
+	background: url("coui://gfx/ui/skin/line_gold.png") center top no-repeat; background-size: 100% .18rem;
+	font-size: 1.46rem; line-height: 2.04rem; box-sizing: border-box;
+}
+.wx-pal-plan img { width: 4.52rem; height: 4.52rem; left: 0; top: .68rem; position: absolute; }
+.wx-pal-plan .wx-gmb-btn { position: absolute; left: 4.7rem; top: 1.1rem; padding: 0; width: 11.7rem; min-width: 0; font-size: 1.51rem; }
+.wx-pal-plan.wx-pal-pinned, .wx-pal-plan.wx-pal-pinned .wx-gmb-btn:disabled { color: #b9d993; opacity: 1; }
+
+/* The three paired keepsakes sit on the same tavern page as the two pacts. */
+.wx-inn-heading .wx-wish-open { color: #f4ca78; }
+.wx-wish-strip { margin-top: .85rem; white-space: nowrap; }
+.wx-wish-strip button {
+	width: 31.3%; margin: 0 1.22% 0 0; padding: .74rem 0 .5rem; cursor: pointer;
+	text-align: center; font: inherit; color: #deb576; vertical-align: top;
+	background: rgba(16,9,4,.48); border: .1rem solid #725232;
+}
+.wx-wish-strip button:hover, .wx-wish-strip button.is-chosen {
+	border-color: #c89949; color: #ffe49c; box-shadow: inset 0 0 1.4rem #75451f;
+}
+.wx-wish-strip img { width: 4.9rem; height: 4.9rem; margin: 0 .25rem; }
+.wx-wish-strip b, .wx-wish-strip span { display: block; line-height: 2.3rem; }
+.wx-wish-strip span { font-size: 1.35rem; color: #bdc899; }
+.wx-wish-paper { padding: .76rem .77rem 0 0; }
+.wx-wish-paper .wx-inn-title { padding-top: .48rem; margin-top: .5rem; }
+.wx-wish-paper .wx-inn-quote { font-size: 1.74rem; line-height: 2.75rem; margin-bottom: .64rem; }

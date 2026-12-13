@@ -4,6 +4,7 @@
 
 ::Wuxia.TileField <- {
 	Fields = {},
+	NextSequence = 0,
 	Weather = {
 		Kind      = null,
 		OwnerID   = -1,
@@ -18,14 +19,21 @@
 			DecalKind   = "scorch",
 			Tint        = [255, 148, 72],
 			DefaultTurn = 3,
-			Desc        = "大旱炙烤之地：踏入或驻留每回合蒸干 8 点内息，护甲受热脆化（所受破甲伤 +20%）；遇玄冥寒潮引发寒暑蒸汽崩裂，遇玄阴招式化为护体寒雾。"
+			Desc        = "所受甲伤增加 20%。敌方活人踏入耗 5 内息，回合开始再耗 8。寒气可使焦土生变。"
 		},
 		bitter_mire = {
 			Name        = "苦毒腐泽",
 			DecalKind   = "venom",
 			Tint        = [136, 238, 112],
 			DefaultTurn = 4,
-			Desc        = "共工相柳腥血所化苦泽：驻留移动耗点 +1 AP，回合末蚀损 10 点身甲并染奇毒；水上轻功免阻滞，阳刚烈火或火器可焚干毒泽。"
+			Desc        = "敌方回合开始损失 10 身甲，可能中毒。涉水不便者移动多耗 1 行动，活人再耗 6 内息。火可焚干毒泽。"
+		},
+		wx_tide_mark = {
+			Name        = "黑水将至",
+			DecalKind   = "frost",
+			Tint        = [95, 215, 246],
+			DefaultTurn = 2,
+			Desc        = "此刻通行无碍。共工下次行动时水纹将结冰，可先登高，或击破蛇躯、完成高地合击来消退水纹。"
 		},
 		abyss_frost = {
 			Name        = "玄冥冻土",
@@ -53,7 +61,7 @@
 			DecalKind   = "scorch",
 			Tint        = [232, 206, 148],
 			DefaultTurn = 3,
-			Desc        = "八风走石罡域：顺风抢攻迅捷，逆风步履维艰且飞矢受阻（远射 -12，远防 +12）。"
+			Desc        = "风沙遮蔽，射艺降低 12，远防提高 12。"
 		},
 		blood_pool = {
 			Name        = "凶煞血池",
@@ -67,14 +75,14 @@
 			DecalKind   = "frost",
 			Tint        = [182, 248, 232],
 			DefaultTurn = 3,
-			Desc        = "阴阳圆转阵纹：阵内友军近防 +6、借力反击内息减耗，敌军武艺 -6。"
+			Desc        = "阵内友军近防提高 6，敌军武艺降低 6。"
 		},
 		sword_node = {
 			Name        = "驻场气剑残影",
 			DecalKind   = "frost",
 			Tint        = [130, 242, 255],
 			DefaultTurn = 3,
-			Desc        = "剑宗凝气插地之无形剑影：施展《万剑归宗诀》或连剑终结式时，全场气剑沿六角格直线飞掠汇聚穿刺敌阵并回补内息！"
+			Desc        = "可用《万剑归宗》召回，沿直线穿过敌阵。每人最多留五柄，再凝一柄会撤去最早放下的气剑。"
 		},
 		tangmen_trap = {
 			Name        = "唐门暗器机簧",
@@ -88,7 +96,7 @@
 			DecalKind   = "frost",
 			Tint        = [255, 224, 138],
 			DefaultTurn = 3,
-			Desc        = "奇门生克阵位：友军驻生门回气 +5、近防 +6；敌军陷死门近防 -8 并挂破绽。"
+			Desc        = "友方驻生门近防提高 6，回合开始回气 5。敌方陷死门近防降低 8，回合开始露出破绽。"
 		}
 	}
 };
@@ -96,6 +104,7 @@
 ::Wuxia.TileField.clearAll <- function()
 {
 	::Wuxia.TileField.Fields = {};
+	::Wuxia.TileField.NextSequence = 0;
 	::Wuxia.TileField.Weather = {
 		Kind      = null,
 		OwnerID   = -1,
@@ -155,7 +164,11 @@
 {
 	local k = ::Wuxia.TileField.getTileKey(_tile);
 	if (k != null && (k in ::Wuxia.TileField.Fields))
+	{
+		local f = ::Wuxia.TileField.Fields[k];
+		if ("WX_Water" in f && f.WX_Water != null) f.WX_Water.Alpha = 0;
 		delete ::Wuxia.TileField.Fields[k];
+	}
 };
 
 ::Wuxia.TileField.setWeather <- function( _kind, _ownerID = -1, _turns = 2, _windDir = 0, _intensity = 1 )
@@ -183,6 +196,9 @@
 {
 	if (_tile == null || !::Wuxia.TileField.isLiveTactical()) return;
 	if (!(_kind in ::Wuxia.TileField.Catalog)) return;
+	// Water has a distinct, persistent hand-painted marker. Reserve
+	// the frost effect for actual ice, so the two bands read separately.
+	if (_kind == "wx_tide_mark") return;
 	local cat = ::Wuxia.TileField.Catalog[_kind];
 	if ("KineticVFX" in ::Wuxia && "spawnGroundDecal" in ::Wuxia.KineticVFX)
 	{
@@ -258,6 +274,7 @@
 	local existing = (k in ::Wuxia.TileField.Fields) ? ::Wuxia.TileField.Fields[k] : null;
 	if (existing != null)
 	{
+		if (existing.Kind == "wx_tide_mark") ::Wuxia.TileField.removeField(k);
 		// Reaction 1: Scorch + Frost -> Steam Explosion (or Frost Mist if player Yin quenches scorch)
 		if ((existing.Kind == "abyss_frost" && _kind == "drought_scorch") || (existing.Kind == "drought_scorch" && _kind == "abyss_frost"))
 		{
@@ -287,23 +304,22 @@
 	// Enforce max 5 active `sword_node` per owner (FIFO eviction)
 	if (_kind == "sword_node" && ownerID != -1)
 	{
-		local ownedKeys = [];
+		local count = 0, oldest = null;
 		foreach (fk, fv in ::Wuxia.TileField.Fields)
 		{
-			if (fv.Kind == "sword_node" && fv.OwnerID == ownerID)
-				ownedKeys.push(fk);
+			// Refreshing one of five existing nodes is not a sixth placement.
+			if (fk == k || fv.Kind != "sword_node" || fv.OwnerID != ownerID) continue;
+			++count;
+			if (oldest == null || fv.Sequence < oldest.Sequence) oldest = fv;
 		}
-		if (ownedKeys.len() >= 5)
-		{
-			ownedKeys.sort();
-			delete ::Wuxia.TileField.Fields[ownedKeys[0]];
-		}
+		if (count >= 5) ::Wuxia.TileField.removeField(oldest.TileKey);
 	}
 
 	local cat = ::Wuxia.TileField.Catalog[_kind];
 	local dur = (_turns > 0) ? _turns : cat.DefaultTurn;
 	::Wuxia.TileField.Fields[k] <- {
 		TileKey   = k,
+		Sequence  = ++::Wuxia.TileField.NextSequence,
 		TileRef   = _tile,
 		Kind      = _kind,
 		OwnerID   = ownerID,
@@ -314,6 +330,14 @@
 		StayCount = 0
 	};
 
+	// The warning is gameplay information. Keep the water visible through a
+	// long player turn even with combat animations turned off.
+	if (_kind == "wx_tide_mark" && ::Wuxia.TileField.isLiveTactical() && ::Wuxia.hasMember(_tile, "spawnDetail")
+		&& "Appearance" in ::Wuxia && ::Wuxia.Appearance.brushExists("wx_trace_gonggong"))
+	{
+		local detail = _tile.spawnDetail("wx_trace_gonggong", 0, false, false);
+		if (detail != null) ::Wuxia.TileField.Fields[k].WX_Water <- detail;
+	}
 	::Wuxia.TileField.renderFieldVisual(_tile, _kind, 0);
 	res.outcome = "placed";
 	return res;
@@ -323,7 +347,7 @@
 {
 	if (_actor == null || !::Wuxia.hasMember(_actor, "getSkills") || _actor.getSkills() == null) return "";
 	local c = _actor.getSkills().getSkillByID("special.wx_martial_container");
-	if (c == null || !("Slots" in c.m) || c.m.Slots.len() == 0) return "";
+	if (c == null || !::Wuxia.hasMember(c.m, "Slots") || c.m.Slots.len() == 0) return "";
 	local s0 = c.m.Slots[0];
 	if (s0.ManualID == null || s0.Tier <= 0) return "";
 	local def = ::Wuxia.Slots.getManualDef(s0.ManualID);
@@ -568,7 +592,7 @@
 	}
 	foreach (dk in toDelete)
 	{
-		delete ::Wuxia.TileField.Fields[dk];
+		::Wuxia.TileField.removeField(dk);
 		removed += 1;
 	}
 	return removed;
@@ -601,7 +625,7 @@
 			::Wuxia.TileField.renderFieldVisual(f.TileRef, f.Kind, 0);
 	}
 	foreach (ek in expired)
-		delete ::Wuxia.TileField.Fields[ek];
+		::Wuxia.TileField.removeField(ek);
 
 	if (::Wuxia.TileField.Weather.Kind != null && ::Wuxia.TileField.Weather.TurnsLeft > 0)
 	{
@@ -609,6 +633,28 @@
 		if (::Wuxia.TileField.Weather.TurnsLeft <= 0)
 			::Wuxia.TileField.Weather.Kind = null;
 	}
+};
+
+// Called only from the real tile tooltip. Never query an actor hidden in fog.
+::Wuxia.TileField.emptyTileHint <- function( _tile, _level = null )
+{
+	if (_tile == null || !_tile.IsDiscovered || !_tile.IsVisibleForPlayer || !_tile.IsEmpty) return null;
+	local hint = "";
+	if (_level != null)
+	{
+		local delta = _tile.Level - _level;
+		if (delta > 0) hint = "高出 " + delta + " 层";
+		else if (delta < 0) hint = "低 " + (-delta) + " 层";
+		if (delta > 1 || delta < -1) hint += "，一步走不过这段高差，可沿缓坡绕行";
+	}
+	local f = this.getField(_tile);
+	if (f != null && (f.Kind in this.Catalog))
+	{
+		local cat = this.Catalog[f.Kind];
+		if (hint != "") hint += "。";
+		hint += "【" + cat.Name + " · 余 " + f.TurnsLeft + " 轮】" + cat.Desc;
+	}
+	return hint == "" ? null : hint;
 };
 
 ::Wuxia.TileField.getActorStandingTooltip <- function( _actor )
@@ -625,11 +671,20 @@
 	q.turnsequencebar_onNextRound = @(__original) function( _round )
 	{
 		if (_round > 1) ::Wuxia.TileField.tickRound();
+		if (::Wuxia.TileField.isLiveTactical()) ::Wuxia.ShanHai.deployBosses();
 		return __original(_round);
+	};
+
+	q.turnsequencebar_onEntityEnteredFirstSlot = @(__original) function( _entity )
+	{
+		local ret = __original(_entity);
+		::Wuxia.BossGuide.update(_entity);
+		return ret;
 	};
 
 	q.onFinish = @(__original) function()
 	{
+		::Wuxia.BossGuide.close(this);
 		::Wuxia.TileField.clearAll();
 		::Wuxia.ShanHaiMultiBody.clearAll();
 		return __original();

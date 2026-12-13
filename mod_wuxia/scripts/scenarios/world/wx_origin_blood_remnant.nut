@@ -9,7 +9,7 @@ this.wx_origin_blood_remnant <- this.inherit("scripts/scenarios/world/starting_s
 	{
 		this.m.ID = "scenario.wx_origin_blood_remnant";
 		this.m.Name = "血煞残徒 · 魔宗遗脉";
-		this.m.Description = "[p=c][img]gfx/ui/events/wx_ev_10.png[/img][/p][p]黑风血煞宗分坛遭正道围剿那夜，三名悍不畏死的魔宗残徒浴血杀出重围。既然名门正派容不得你们，那便以战养战、夺谱掠经，在九州黑道重新杀出一片血色江山！[/p][p][color=#bcad8c]• 开局阵容：3 名魔宗悍徒（弯刀、铁爪拳套、透骨匕首齐备），起始 1,900 两纹银\n• 魔道渊源：黑风血煞宗/幽冥隐杀楼/五毒奇门交情 +35；少室禅院/太和玄门初始交情 -25\n• 血战掠法：斩杀人类江湖武人时秘籍与残页掉落率 +25%，千面易容阁免受 30 日血仇加价与缓和上限限制\n• 正道忌惮：州府坊市对魔门余孽处处设防，全城池买价上浮 12%[/color][/p]";
+		this.m.Description = "[p=c][img]gfx/ui/events/wx_origin_ember.png[/img][/p][p]黑风血煞宗分坛遭正道围剿那夜，三名悍不畏死的魔宗残徒浴血杀出重围。既然名门正派容不得你们，那便以战养战、夺谱掠经，在九州黑道重新杀出一片血色江山！[/p][p][color=#bcad8c]• 开局阵容：3 名魔宗悍徒（弯刀、铁爪拳套、透骨匕首齐备），起始 1,900 两，侠义风评 20\n• 魔道渊源：黑风血煞宗/幽冥隐杀楼/五毒奇门交情 +35，少室禅院/太和玄门初始交情 -25\n• 血战掠法：斩杀人类江湖武人时秘籍与残页掉落率 +25%，千面易容阁免受 30 日血仇加价与缓和上限限制\n• 正道忌惮：州府坊市对魔门余孽处处设防，全城池买价上浮 12%[/color][/p]";
 		this.m.Difficulty = 3;
 		this.m.Order = 6;
 	}
@@ -18,12 +18,13 @@ this.wx_origin_blood_remnant <- this.inherit("scripts/scenarios/world/starting_s
 	{
 		if ("BuyPriceMult" in this.World.Assets.m)
 			this.World.Assets.m.BuyPriceMult *= 1.12;
-		if ("MoralReputation" in this.World.Assets.m && this.World.Assets.m.MoralReputation > 20.0)
-			this.World.Assets.m.MoralReputation = 20.0;
 	}
 
 	function onSpawnAssets()
 	{
+		// New companies only. Never clamp a later choice on refresh or load.
+		if ("MoralReputation" in this.World.Assets.m && this.World.Assets.m.MoralReputation > 20.0)
+			this.World.Assets.m.MoralReputation = 20.0;
 		local roster = this.World.getPlayerRoster();
 		local outlaws = [
 			{ Pool = "outlaw", Bg = "raider_background",   Wpn = "weapons/scimitar",       Place = 3, NeiFallback = "wx_manual_xuesha",  WaiFallback = "wx_manual_xuedao" },
@@ -34,6 +35,7 @@ this.wx_origin_blood_remnant <- this.inherit("scripts/scenarios/world/starting_s
 		local usedNames = {};
 		local usedManuals = {};
 
+		local previous = ::Wuxia.Backgrounds.SuppressAutoAssign;
 		::Wuxia.Backgrounds.SuppressAutoAssign = true;
 		try
 		{
@@ -49,13 +51,7 @@ this.wx_origin_blood_remnant <- this.inherit("scripts/scenarios/world/starting_s
 				bro.m.BaseProperties.Initiative += 5;
 				bro.m.PerkPoints = 0;
 
-				local items = bro.getItems();
-				if (items.getItemAtSlot(this.Const.ItemSlot.Mainhand) != null)
-					items.unequip(items.getItemAtSlot(this.Const.ItemSlot.Mainhand));
-				if (items.getItemAtSlot(this.Const.ItemSlot.Offhand) != null)
-					items.unequip(items.getItemAtSlot(this.Const.ItemSlot.Offhand));
-				local mainWpn = ::new("scripts/items/" + st.Wpn);
-				items.equip(mainWpn);
+				local mainWpn = ::Wuxia.Backgrounds.fitOriginKit(bro, st.Wpn);
 
 				local neiID = (st.NeiFallback in ::Wuxia.Config.Manuals)
 					? st.NeiFallback
@@ -72,10 +68,10 @@ this.wx_origin_blood_remnant <- this.inherit("scripts/scenarios/world/starting_s
 		}
 		catch (err)
 		{
-			::Wuxia.Backgrounds.SuppressAutoAssign = false;
+			::Wuxia.Backgrounds.SuppressAutoAssign = previous;
 			throw err;
 		}
-		::Wuxia.Backgrounds.SuppressAutoAssign = false;
+		::Wuxia.Backgrounds.SuppressAutoAssign = previous;
 
 		if ("SectRelations" in ::Wuxia && "addRelation" in ::Wuxia.SectRelations)
 		{

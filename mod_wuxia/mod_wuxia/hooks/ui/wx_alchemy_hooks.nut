@@ -1010,8 +1010,7 @@ if (!("UI" in ::Wuxia))
 				|| (container != null && container.hasSkill("effects.wx_status_counter_stance"))))
 		{
 			this.m.BaizeUsedTurn = true;
-			if (!tsk.hasSkill("effects.wx_status_opening"))
-				tsk.add(::new("scripts/skills/effects/wx_status_opening"));
+			::Wuxia.Teamwork.leaveOpening(actor, _targetEntity);
 		}
 
 		if (this.m.HasTaotie && !_skill.isRanged() && this.m.TaotieQiTurn < 2 && _damageInflictedHitpoints >= 12
@@ -1034,9 +1033,7 @@ if (!("UI" in ::Wuxia))
 		{
 			if (::Math.rand(1, 100) <= ::Math.min(55, ::Math.round(35 * sc)))
 			{
-				local op = tsk.getSkillByID("effects.wx_status_opening");
-				if (op == null) tsk.add(::new("scripts/skills/effects/wx_status_opening"));
-				else if (::Wuxia.hasMember(op, "resetDuration")) op.resetDuration();
+				::Wuxia.Teamwork.leaveOpening(actor, _targetEntity);
 			}
 			if (!poisonImmune && (_bodyPart == ::Const.BodyPart.Head || tsk.hasSkill("effects.wx_status_opening"))
 				&& ::Math.rand(1, 100) <= ::Math.min(45, ::Math.round(30 * sc)))
@@ -1930,7 +1927,6 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 	local mastery = ::Wuxia.Alchemy.getAlchemistMastery();
 	local preViews = ::Wuxia.Alchemy.buildAutoPickSortedViews(ingList);
 	local uiFormulas = [];
-	local uiFreeRules = [];
 	local totalFormulaCount = ::Wuxia.Config.Alchemy.Formulas.len();
 
 	for (local fi = 0; fi < totalFormulaCount; fi = ++fi)
@@ -1938,20 +1934,6 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 		local f = ::Wuxia.Config.Alchemy.Formulas[fi];
 		if (!(f.PillID in ::Wuxia.Config.Pills)) continue;
 		local isDisc = ::Wuxia.Alchemy.isFormulaDiscovered(f.ID);
-		local ruleCost = ::Math.max(50, ::Math.floor(f.SilverCost * mastery.CostMult));
-		uiFreeRules.push({
-			id                  = f.ID,
-			discovered          = isDisc,
-			junNatures          = f.JunNatures,
-			minJunPotency       = f.MinJunPotency,
-			requireRareJun      = f.RequireRareJun,
-			requiredCoreKey     = ("RequiredCoreKey" in f) ? f.RequiredCoreKey : "",
-			isHiddenMutation    = ("IsHiddenMutation" in f) && f.IsHiddenMutation,
-			minAuxCount         = f.MinAuxCount,
-			targetPotency       = f.TargetPotency,
-			preferredAuxNatures = ("PreferredAuxNatures" in f) ? f.PreferredAuxNatures : [],
-			silverCost          = ruleCost
-		});
 		// Hide undiscovered formulas completely in the handbook list so players discover & record recipes organically!
 		if (!isDisc) continue;
 
@@ -1967,7 +1949,14 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 		}
 
 		local autoPick = ::Wuxia.Alchemy.autoPickIngredients(f.ID, ingList, preViews);
-		local autoPv = ::Wuxia.Alchemy.previewBrew(f.ID, autoPick, ingMap, mastery, money);
+		local options = {};
+		foreach (fire, spec in ::Wuxia.Config.Alchemy.FireModes)
+		{
+			local probe = ::Wuxia.Alchemy.previewBrew(f.ID, autoPick, ingMap, mastery, money, fire);
+			options[fire] <- { cost = probe.SilverCost, ready = probe.Ok,
+				ingredients = ("IngredientsReady" in probe && probe.IngredientsReady) };
+		}
+		local basePv = options.balanced;
 
 		uiFormulas.push({
 			id               = f.ID,
@@ -1990,13 +1979,12 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 			isHiddenMutation = ("IsHiddenMutation" in f) && f.IsHiddenMutation,
 			minAuxCount      = f.MinAuxCount,
 			targetPotency    = f.TargetPotency,
-			baseSilverCost   = f.SilverCost,
-			silverCost       = ::Math.max(45, ::Math.floor(f.SilverCost * mastery.CostMult)),
+			byFire           = options,
+			silverCost       = basePv.cost,
 			ownedCount       = (f.PillID in ownedPills) ? ownedPills[f.PillID] : 0,
-			hasAutoIngredients = ("IngredientsReady" in autoPv) && autoPv.IngredientsReady,
-			canAutoBrew      = autoPv.Ok,
-			autoPick         = autoPick,
-			autoPreview      = autoPv
+			hasAutoIngredients = basePv.ingredients || options.fierce.ingredients,
+			canAutoBrew      = basePv.ready,
+			autoPick         = autoPick
 		});
 	}
 
@@ -2031,7 +2019,7 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 	if ("Forge" in ::Wuxia)
 	{
 		local sm = ::Wuxia.Forge.getSmithMastery();
-		local cat = ::Wuxia.Forge.findReforgeCatalyst(stash);
+		local cat = ::Wuxia.Forge.planReforge(stash, "none", 1);
 		local uiQuenches = [];
 		if ("QuenchCatalysts" in ::Wuxia.Forge)
 		{
@@ -2039,8 +2027,8 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 			{
 				if (!(qk in ::Wuxia.Forge.QuenchCatalysts)) continue;
 				local qc = ::Wuxia.Forge.QuenchCatalysts[qk];
-				local qf = ::Wuxia.Forge.findQuenchIngredient(qk, stash, 1);
-				local qLock = ::Wuxia.Forge.findQuenchIngredient(qk, stash, 2);
+				local qf = ::Wuxia.Forge.planReforge(stash, qk, 1);
+				local qLock = ::Wuxia.Forge.planReforge(stash, qk, 2);
 				uiQuenches.push({
 					id         = qc.ID,
 					name       = qc.Name,
@@ -2048,10 +2036,16 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 					color      = qc.Color,
 					affixTitle = qc.AffixTitle,
 					affixDesc  = qc.AffixDesc,
-					available  = qf.Found,
-					lockAvailable = qLock.Found,
-					lockMatName = qLock.Name,
-					matName    = qf.Name
+					available  = qf.Ok,
+					lockAvailable = qLock.Ok,
+					lockMatName = qLock.Quench,
+					matName    = qf.Quench,
+					mats       = qf.Text,
+					lockMats   = qLock.Text,
+					rare       = qf.Rare,
+					lockRare   = qLock.Rare,
+					signature  = qf.Signature,
+					lockSignature = qLock.Signature
 				});
 			}
 		}
@@ -2061,8 +2055,8 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 			hasDiscount     = (sm.CostMult < 0.99),
 			chances         = sm.Chances,
 			pity            = ::Wuxia.Forge.getPity(),
-			catalystFound   = cat.Found,
-			catalystName    = cat.Name,
+			catalystFound   = cat.Ok,
+			catalystName    = cat.Text,
 			catalystTotal   = ::Wuxia.Forge.countTotalBeastMats(stash),
 			quenchCatalysts = uiQuenches,
 			items           = ::Wuxia.Forge.collectReforgeableList(stash, sm)
@@ -2138,22 +2132,9 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 		});
 	}
 
-	local uiCoreImprints = {};
-	if ("CoreImprints" in ::Wuxia.Config.Alchemy && "CoreImprintModes" in ::Wuxia.Config.Alchemy)
-	{
-		foreach (cidI, cimpI in ::Wuxia.Config.Alchemy.CoreImprints)
-		{
-			local msI = (cimpI.Mode in ::Wuxia.Config.Alchemy.CoreImprintModes)
-				? ::Wuxia.Config.Alchemy.CoreImprintModes[cimpI.Mode]
-				: { Color = "#f0bc42", PrepDesc = "" };
-			uiCoreImprints[cidI] <- {
-				title    = cimpI.Title,
-				mode     = cimpI.Mode,
-				color    = msI.Color,
-				prepDesc = msI.PrepDesc
-			};
-		}
-	}
+	local gradeRanges = [];
+	for (local grade = 1; grade <= 3; ++grade)
+		gradeRanges.push(::Wuxia.Alchemy.pillPotencyRange(grade, "balanced"));
 
 	return {
 		ok             = true,
@@ -2172,16 +2153,12 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 		fireModes      = uiFireModes,
 		natures        = uiNatures,
 		auxInfusions   = uiAuxInfusions,
-		coreImprints   = uiCoreImprints,
+		gradeRanges    = gradeRanges,
 		ingredients            = uiIngredients,
 		herbCodex              = uiHerbCodex,
 		formulas               = uiFormulas,
-		freeRules              = uiFreeRules,
-		meridianGenerates      = ::Wuxia.Config.Alchemy.MeridianRelations.Generates,
-		meridianOvercomes      = ::Wuxia.Config.Alchemy.MeridianRelations.Overcomes,
 		discoveredFormulaCount = uiFormulas.len(),
 		totalFormulaCount      = totalFormulaCount,
-		costMult               = mastery.CostMult,
 		forge                  = forgePayload
 	};
 };
@@ -2353,40 +2330,19 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 
 	_q.onWXAlchemyPreview <- function( _data )
 	{
-		local formulaID = _data[0];
-		local slots = [
-			_data.len() >= 2 ? _data[1] : "",
-			_data.len() >= 3 ? _data[2] : "",
-			_data.len() >= 4 ? _data[3] : ""
-		];
-		local fireMode = (_data.len() >= 5 && _data[4] != null && _data[4] != "") ? _data[4] : "balanced";
-		return ::Wuxia.Alchemy.previewBrew(formulaID, slots, null, null, -1, fireMode);
+		if (!_isWorkshop || typeof _data != "array" || _data.len() != 5 || typeof _data[0] != "string")
+			return { ok = false, reason = "请在百工丹坊重新选药。" };
+		return ::Wuxia.Alchemy.quoteBrew(_data[0], [_data[1], _data[2], _data[3]], _data[4]);
 	};
 
 	_q.onWXAlchemyBrew <- function( _data )
 	{
 		if (!_isWorkshop)
-			return { ok = false, reason = "行军途中无地火丹鼎——此处仅可查阅信息，欲开炉炼丹请亲赴州县城池【百工丹坊】操作！" };
-		local formulaID = _data[0];
-		local slots = [
-			_data.len() >= 2 ? _data[1] : "",
-			_data.len() >= 3 ? _data[2] : "",
-			_data.len() >= 4 ? _data[3] : ""
-		];
-		local entityId = (_data.len() >= 5) ? _data[4] : null;
-		local fireMode = (_data.len() >= 6 && _data[5] != null && _data[5] != "") ? _data[5] : "balanced";
-
-		local res = null;
-		if (formulaID == null || formulaID == "" || formulaID == "free")
-		{
-			res = ::Wuxia.Alchemy.executeFreeBrew(slots, fireMode);
-		}
-		else
-		{
-			if (!::Wuxia.Alchemy.isFormulaDiscovered(formulaID))
-				return { ok = false, reason = "尚未参悟收录该道古丹方，请先通过「自由试丹」开炉参悟。" };
-			res = ::Wuxia.Alchemy.executeBrew(formulaID, slots, fireMode);
-		}
+			return { ok = false, reason = "请到州县城池的百工丹坊开炉。" };
+		if (typeof _data != "array" || _data.len() != 7 || typeof _data[0] != "string")
+			return { ok = false, reason = "请先核对本炉报价。" };
+		local entityId = _data[4];
+		local res = ::Wuxia.Alchemy.redeemBrew(_data[0], [_data[1], _data[2], _data[3]], _data[5], _data[6]);
 		if (!res.Ok)
 			return { ok = false, reason = res.Reason };
 
@@ -2416,6 +2372,11 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 			? ("配伍尚未契合未录古方，炉中余药仍化作常备药散入囊（耗银 " + (("SilverCost" in res) ? res.SilverCost : 0) + " 两）")
 			: ("耗纹银 " + (("SilverCost" in res) ? res.SilverCost : 0) + " 两，新成灵丹已收入战团行囊");
 
+		if ("IsTribulation" in res && res.IsTribulation)
+		{
+			title = "武火丹劫 · 凝成奇毒散";
+			subtitle = "本炉未成丹，已收入「" + res.PillName + "」一匣，耗银 " + res.SilverCost + " 两";
+		}
 		payload.wxShowcase <- {
 			kind                  = "alchemy",
 			outcome               = outc,
@@ -2436,6 +2397,8 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 	{
 		if (!_isWorkshop)
 			return { ok = false, reason = "行军途中无百炼铁砧与地火炉膛——此处仅可查阅词条，欲重锻神兵请亲赴城镇【百工丹坊】操作！" };
+		if (typeof _data != "array" || _data.len() != 6)
+			return { ok = false, reason = "请重新打开百工丹坊查看重锻报价。" };
 		local uid      = _data[0];
 		local entityId = (_data.len() >= 2) ? _data[1] : null;
 		local quenchID = (_data.len() >= 3 && _data[2] != null) ? _data[2] : "none";
@@ -2443,7 +2406,7 @@ if ("buildStashPillsData" in ::Wuxia.UI)
 		if (!("Forge" in ::Wuxia))
 			return { ok = false, reason = "百工重锻系统尚未就绪。" };
 
-		local res = ::Wuxia.Forge.executeReforge(uid, quenchID, lockSlot);
+		local res = ::Wuxia.Forge.executeReforge(uid, quenchID, lockSlot, _data[4], _data[5]);
 		if (!res.Ok)
 			return { ok = false, reason = res.Reason };
 

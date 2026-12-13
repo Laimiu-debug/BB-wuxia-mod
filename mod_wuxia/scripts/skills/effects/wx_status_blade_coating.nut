@@ -13,8 +13,8 @@ this.wx_status_blade_coating <- this.inherit("scripts/skills/skill", {
 		this.m.ID = "effects.wx_status_blade_coating";
 		this.m.Name = "兵刃淬膏";
 		this.m.Description = "主手兵刃已涂抹奇门秘膏，命中敌手时激发独门破局药力。";
-		this.m.Icon = "skills/wx_status_poison_dart.png";
-		this.m.IconMini = "status_effect_54_mini";
+		this.m.Icon = "skills/wx_seal_blade_coating.png";
+		this.m.IconMini = "wx_seal_blade_coating_mini";
 		this.m.Type = this.Const.SkillType.StatusEffect;
 		this.m.IsActive = false;
 		this.m.IsStacking = false;

@@ -173,7 +173,15 @@
 	for (local i = 0; i < _slotsData.len(); i = ++i)
 	{
 		local sl = _slotsData[i];
-		if (sl.manualID == null || sl.tier <= 0 || sl.isSealed) continue;
+		if (!sl.unlocked || sl.manualID == null || sl.tier <= 0 || sl.isSealed) continue;
+		if (sl.category == "waigong" && !sl.matchesWeapon)
+		{
+			diags.push({
+				level = "warn",
+				short = "兵器不合",
+				detail = "《" + sl.rawName + "》暂未生效。换上" + sl.weaponLabel + "，或改配与手中兵器相合的外功。"
+			});
+		}
 		if (sl.category == "waigong" && sl.matchesWeapon)
 			activeWaigongMatched += 1;
 		else if (sl.category == "qinggong")
@@ -193,7 +201,7 @@
 		diags.push({
 			level = "info",
 			short = "双外功取高",
-			detail = "当前兵器同时激活 " + activeWaigongMatched + " 门外功：主动招式池合并，但常驻攻防/穿甲/破甲等被动按最高单项生效（Math.max，不叠加）。"
+			detail = "当前兵器能用 " + activeWaigongMatched + " 门外功的招式。攻防、穿甲和破甲等常驻加成，各取最高一项。"
 		});
 	}
 
@@ -202,7 +210,7 @@
 		diags.push({
 			level = "info",
 			short = "双轻功取高",
-			detail = "已装配 " + activeQinggong + " 门轻功：身法转防比例与常驻攻防取最高单项生效（禁止叠加）。"
+			detail = "身上有 " + activeQinggong + " 门轻功。身法转防和常驻攻防各取最高一项。"
 		});
 	}
 
@@ -236,13 +244,14 @@
 
 	if (_agg.LightArmorMitigation > 0.001 && _agg.QiShieldPct > 0.001)
 	{
-		local combinedKeep = (1.0 - _agg.LightArmorMitigation) * (1.0 - _agg.QiShieldPct);
-		if (combinedKeep < 0.405)
+		local light = ::Wuxia.CombatRules.getLightArmorDamageMult(_actor, _agg.LightArmorMitigation);
+		local combinedKeep = light * (1.0 - ::Math.minf(0.5, _agg.QiShieldPct));
+		if (light < 1.0 && combinedKeep < 0.39999)
 		{
 			diags.push({
 				level = "warn",
 				short = "卸力护体60%封顶",
-				detail = "轻装卸力与真气护体叠加后的总气血减伤受 60% 全局硬封顶约束，可考虑腾出槽位转修输出或控场。"
+				detail = "按当前负重，卸力可减 " + ::Math.round((1.0 - light) * 100) + "% 气血伤害。内息充足时，护体与卸力合计最多减去 60%。"
 			});
 		}
 	}
@@ -250,12 +259,12 @@
 	if (blockedNames.len() > 0)
 	{
 		local bStr = "";
-		for (local bi = 0; bi < blockedNames.len() && bi < 2; bi = ++bi)
-			bStr += (bi > 0 ? "；" : "") + blockedNames[bi];
+		for (local bi = 0; bi < blockedNames.len(); bi = ++bi)
+			bStr += (bi > 0 ? "、" : "") + blockedNames[bi];
 		diags.push({
 			level = "warn",
 			short = "三重欠属性",
-			detail = "以下二重功法冲击三重大成尚缺门坎属性（可升级加点或服洗髓丹突破）：" + bStr
+			detail = "还需补足以下属性才能冲击三重。" + bStr
 		});
 	}
 
@@ -306,6 +315,7 @@
 			expNeeded         = expNeeded,
 			isFragment        = entry.IsFragment,
 			equippedSlotIndex = eqIdx,
+			practice          = ::Wuxia.Mastery.lastPractice(_actor, def.ID),
 			meetsTier3Req     = reqCheck.Met,
 			blockedByReq      = blockedByReq,
 			missingReqs       = reqCheck.Missing,
@@ -410,6 +420,7 @@
 				item.missingReqs    = reqCheck.Missing;
 				item.weaponLabel    = ::Wuxia.UI.formatWeaponLabel(def);
 				item.matchesWeapon  = ::Wuxia.CombatRules.matchesWeapon(heldWpn, def.WeaponTypes);
+				item.practice       <- ::Wuxia.Mastery.lastPractice(_actor, def.ID);
 				item.description    = def.Description;
 				item.levelSummaries = ::Wuxia.UI.buildLevelSummaries(def);
 			}
@@ -467,6 +478,14 @@
 		}
 	}
 
+	local ready = ::Wuxia.ReadyMoves.forActor(_actor);
+	local bar = [];
+	foreach (s in ready.Visible)
+	{
+		local icon = s.m.Icon;
+		bar.push({ id = s.getID(), name = s.getName(),
+			icon = (icon == null || icon == "") ? "" : (icon.find("ui/") == 0 ? icon : "ui/" + icon) });
+	}
 	local activeMoves      = [];
 	local tempInjuryNames  = [];
 	local hasScatter       = false;
@@ -486,12 +505,14 @@
 			local sid = sk.getID();
 			if (sid.find("actives.wx_") == 0)
 			{
-				local wOk = ("wxHasRequiredWeapon" in sk) ? sk.wxHasRequiredWeapon() : true;
-				local wReq = ("wxFormatWeaponList" in sk) ? sk.wxFormatWeaponList() : "";
+				local wOk = ::Wuxia.hasMember(sk, "wxHasRequiredWeapon") ? sk.wxHasRequiredWeapon() : true;
+				local wReq = ::Wuxia.hasMember(sk, "wxFormatWeaponList") ? sk.wxFormatWeaponList() : "";
 				local animLbl = ("VFX" in ::Wuxia && "getSkillChoreoLabel" in ::Wuxia.VFX)
 					? ::Wuxia.VFX.getSkillChoreoLabel(sk)
 					: "";
 				activeMoves.push({
+					prepared  = sid in ready.Selected,
+					optional  = ready.Moves.find(sid) != null,
 					id        = sid,
 					name      = sk.getName(),
 					icon      = "ui/" + sk.m.Icon,
@@ -576,8 +597,18 @@
 		permScars              = permScars,
 		battlePillLabels       = battlePillLabels,
 		activeMoves            = activeMoves,
+		breath                 = ::Wuxia.Breathing.sheet(_actor, c),
+		regalia                = ::Wuxia.Regalia.page(_actor,c),
+		battlePlan             = { bar = bar, fixed = ready.Fixed, slots = ready.Slots, total = ready.Count,
+			token = ready.Token, limit = ready.Cap, locked = ::Wuxia.ReadyMoves.inBattle() },
 		aggSummaryTags         = aggTags,
 		buildDiagnostics       = buildDiags,
+		practiceTeam           = "WX_PracticeTeam" in _actor.m ? _actor.m.WX_PracticeTeam : 0,
+		lastPracticeBase       = ("WX_LastPracticeBase" in _actor.m) ? _actor.m.WX_LastPracticeBase : null,
+		lessonMemory           = ::Wuxia.Mastery.pendingLesson(_actor),
+		oldFriends            = ::Wuxia.OldFriends.note(_actor),
+		wayfarerMemory         = ::Wuxia.Wayfarers.journal(_actor),
+		lastHandoffs           = ("WX_LastHandoffs" in _actor.m) ? _actor.m.WX_LastHandoffs : [],
 		appearance             = appInfo,
 		talents                = talents,
 		baseStats              = baseStats,
@@ -731,6 +762,7 @@
 		}
 	}
 
+	foreach (p in pills) p.stashKey <- ::Wuxia.Infusion.stashKey(items[p.stashIndex]);
 	return {
 		pills            = pills,
 		washPillCount    = washPillCount,
@@ -739,6 +771,49 @@
 };
 
 // Build Company 藏经阁 (Manual & Page Vault) UI state for the selected brother
+// Prefer the first empty dedicated slot to a later free slot. Keep the
+// roster index local to this visit, so a new hire can use a book at once.
+::Wuxia.UI.indexEmptySlots <- function( _bro, _c, _slots )
+{
+	local seen = {}, level = ::Wuxia.Slots.getActorLevel(_bro);
+	foreach (i, slot in _c.m.Slots)
+	{
+		local layout = ::Wuxia.Config.SlotLayout[i];
+		if (slot.ManualID != null || layout.UnlockLevel > level) continue;
+		foreach (kind in layout.AllowedCategories)
+		{
+			if (kind in seen) continue;
+			seen[kind] <- true;
+			if (!(kind in _slots)) _slots[kind] <- [];
+			_slots[kind].push({ bro = _bro, books = _c.m.LearnedManuals, slot = i,
+				main = _bro.getItems().getItemAtSlot(::Const.ItemSlot.Mainhand) });
+		}
+	}
+};
+
+::Wuxia.UI.libraryLearners <- function( _slots, _def, _actor )
+{
+	local plan = { slot = -1, label = "", others = [], count = 0 };
+	if (!(_def.Category in _slots)) return plan;
+	foreach (row in _slots[_def.Category])
+	{
+		if (_def.ID in row.books || !::Wuxia.CombatRules.matchesWeapon(row.main, _def.WeaponTypes)) continue;
+		if (!::Wuxia.Slots.canEquipManual(row.bro, row.slot, _def.ID).Ok) continue;
+		if (_def.Category == "neigong" && ::Wuxia.Slots.hasNeigongConflict(row.bro, _def)) continue;
+		if (_actor != null && row.bro.getID() == _actor.getID())
+		{
+			plan.slot = row.slot;
+			plan.label = ::Wuxia.Config.SlotLayout[row.slot].Label;
+		}
+		else
+		{
+			++plan.count;
+			if (plan.others.len() < 3) plan.others.push(row.bro.getName());
+		}
+	}
+	return plan;
+};
+
 ::Wuxia.UI.buildLibraryUIData <- function( _actor = null )
 {
 	local items = [];
@@ -752,7 +827,7 @@
 	if (broContainer != null) broContainer.ensureSlotsRegisteredInLearned();
 
 	// Count how many roster brothers have learned each manual + total pages per quality for 2:1 wildcard check
-	local rosterLearnedCounts = {};
+	local rosterLearnedCounts = {}, available = {};
 	if ("World" in getroottable() && ::World != null && ("Assets" in ::World) && ::World.Assets != null && ::World.getPlayerRoster() != null)
 	{
 		foreach (rb in ::World.getPlayerRoster().getAll())
@@ -761,6 +836,7 @@
 			local rc = ::Wuxia.Slots.getContainer(rb);
 			if (rc == null) continue;
 			rc.ensureSlotsRegisteredInLearned();
+			::Wuxia.UI.indexEmptySlots(rb, rc, available);
 			foreach (lmid, lentry in rc.m.LearnedManuals)
 			{
 				if (!lentry.IsFragment)
@@ -811,8 +887,10 @@
 
 		if (bCnt > 0)
 		{
+			local plan = ::Wuxia.UI.libraryLearners(available, def, _actor);
 			items.push({
 				itemKind          = "manual",
+				learnNow          = plan,
 				manualID          = def.ID,
 				name              = def.Name,
 				count             = bCnt,
@@ -834,7 +912,7 @@
 				basePrice         = def.BasePrice,
 				description       = def.Description,
 				levelSummaries    = summaries,
-				sortPriority      = alreadyFullLearned ? 10 : 30
+				sortPriority      = alreadyFullLearned ? 10 : (plan.slot >= 0 ? 36 : 30)
 			});
 		}
 
@@ -988,6 +1066,7 @@
 		outlaw    = "绿林奇门"
 	};
 
+	local study = ::Wuxia.StudyRoad.current();
 	local rosterLearnedCounts = {};
 	if ("World" in getroottable() && ::World != null && ("State" in ::World) && ::World.State != null && ("getPlayerRoster" in ::World) && ::World.getPlayerRoster() != null)
 	{
@@ -1089,7 +1168,8 @@
 				local vPages = ::Wuxia.Library.getPageCount(mdef.ID);
 				local lCnt = (mdef.ID in rosterLearnedCounts) ? rosterLearnedCounts[mdef.ID] : 0;
 				local hasOwned = (vBooks > 0 || vPages > 0 || lCnt > 0);
-				local isRevealed = hasOwned || (rel >= sm.MinRel) || (isAtThisSanctum && sm.MinRel <= 25);
+				local threshold = ::Wuxia.SectRelations.askingRelation(s, sm);
+				local isRevealed = hasOwned || (rel >= threshold) || (isAtThisSanctum && sm.MinRel <= 25);
 				if (isRevealed) revealedManualCount += 1;
 
 				local needSanctum = (!isAtThisSanctum && ("hasSanctum" in anchor && anchor.hasSanctum) && sm.MinRel >= 45 && rel < 65);
@@ -1100,24 +1180,37 @@
 
 				mList.push({
 					id              = isRevealed ? mdef.ID : "",
+					sought          = study != null && sid == study.sid && study.def.ID == mdef.ID,
 					name            = isRevealed ? mdef.Name : "？？？",
 					isRevealed      = isRevealed,
 					requiresSanctum = needSanctum,
-					maskedHint      = needSanctum ? "镇派真传 · 须亲赴本门山门" : ("秘传未显 · 需交情 ≥" + sm.MinRel),
+					maskedHint      = needSanctum ? "镇派真传 · 须亲赴本门山门" : ("秘传未显 · 需交情 ≥" + threshold),
 					quality         = mdef.Quality,
 					qualityLabel    = isRevealed ? qLbl : (sm.MinRel >= 45 ? "镇派秘传" : "本门秘传"),
 					category        = mdef.Category,
 					categoryLabel   = catLbl,
 					bookIcon        = bookIco,
 					skillIcon       = isRevealed ? mdef.Icon : "",
-					minRel          = sm.MinRel,
+					minRel          = threshold,
 					price           = sm.Price,
-					unlocked        = (rel >= sm.MinRel) && !needSanctum,
+					unlocked        = (rel >= threshold) && !needSanctum,
 					vaultBooks      = vBooks,
 					vaultPages      = vPages,
 					fragmentsNeeded = mdef.FragmentsNeeded,
 					learnedCount    = lCnt
 				});
+			}
+		}
+
+		if (study != null && sid == study.sid)
+		{
+			for (local j = 1; j < mList.len(); ++j)
+			{
+				if (!mList[j].sought) continue;
+				local focus = mList[j];
+				mList.remove(j);
+				mList.insert(0, focus);
+				break;
 			}
 		}
 
@@ -1153,6 +1246,10 @@
 		local questInfo = (isAtThisSanctum && ("getSanctumQuestInfo" in ::Wuxia.SectRelations))
 			? ::Wuxia.SectRelations.getSanctumQuestInfo(sid, true)
 			: null;
+
+		if (questInfo != null && study != null && study.sid == sid && ::Wuxia.StudyRoad.have(study.def) == "")
+			questInfo.detail += " 缴令后交情满 " + ::Wuxia.SectRelations.askingRelation(s, study.offer)
+				+ "，若赏同品残页，长老会替" + study.student.getName() + "挑出所求的一页。";
 
 		local regKey = ("Region" in s) ? s.Region : "plains";
 		local alignKey = ("Alignment" in s) ? s.Alignment : "neutral";
@@ -1244,6 +1341,8 @@
 		townName         = (curTown != null ? curTown.getName() : ""),
 		townSeatedCount  = seatedCnt,
 		rumorCd          = rumorCd,
+		studyAsk         = ::Wuxia.StudyRoad.tavern(study, curTown, townSeats),
+		studySect        = study != null ? study.sid : "",
 		knownSectCount   = sectList.len(),
 		totalSectCount   = ids.len(),
 		money            = curMoney,
@@ -1355,6 +1454,36 @@
 		pick = arr[::Math.rand(0, arr.len() - 1)];
 		vol = 0.75;
 	}
+	else if (_cue == "leaf_turn" || _cue == "letter_seal" || _cue == "bamboo_taps" || _cue == "teacup" || _cue == "study")
+	{
+		if (!useWxSfx) return false;
+		pick = "sounds/wx_ritual/wx_" + _cue + ".wav";
+		vol = (_cue == "leaf_turn" || _cue == "study") ? 0.55 : 0.72;
+	}
+	else if (_cue == "wx_choose_breath" || _cue == "wx_cross_cups" || _cue == "wx_way_barter")
+	{
+		if (!useWxSfx) return false;
+		pick = "sounds/wx_ritual/" + _cue + ".wav";
+		vol = 0.68;
+	}
+	else if (_cue == "wx_silk_knot" || _cue == "wx_silk_master"
+		|| _cue == "wx_pact_wing" || _cue == "wx_pact_jade" || _cue == "wx_open_pack")
+	{
+		if (!useWxSfx) return false;
+		pick = "sounds/wx_ritual/" + _cue + ".wav";
+		vol = _cue == "wx_open_pack" ? 0.46 : 0.56;
+	}
+	else if (_cue.find("wx_place_") == 0 && _cue.slice(9) in ::Wuxia.Gazetteer.ByKey)
+	{
+		if (!useWxSfx) return false;
+		pick = "sounds/wx_ritual/" + _cue + ".wav";
+		vol = 0.53;
+	}
+	else if (_cue == "letter_coins")
+	{
+		pick = "sounds/coins_01.wav";
+		vol = 0.61;
+	}
 	else if (_cue == "sweep_whoosh")
 	{
 		pick = "sounds/cloth_01.wav";
@@ -1418,10 +1547,39 @@
 		return ::Wuxia.UI.buildSectRelationsDirectory(_allowTeaHouse, _allowSanctum);
 	};
 
+	q.WX_lookAtSchool <- function( _args )
+	{
+		return ::Wuxia.StudyRoad.look(_args[0], _args[1] == "company");
+	};
+
+	q.WX_wayLook <- function( _args )
+	{
+		return ::Wuxia.Gazetteer.look(_args[0], _args[1] == "company");
+	};
+
+	q.WX_wayBook <- function( _args )
+	{
+		::World.State.setPause(true);
+		local data = ::Wuxia.Gazetteer.handle(null, _args);
+		::Wuxia.UI.playShowcaseSound(_args[0] == "work" ? "letter_coins" :
+			(_args[0] == "study" ? "letter_seal" : "leaf_turn"));
+		if (_args[0] != "open")
+		{
+			local screen = ::World.State.getWorldScreen();
+			if (screen != null) screen.WX_PushSectQuestTracker();
+		}
+		return data;
+	};
+
+	q.WX_lookAtLetter <- function( _where )
+	{
+		return ::Wuxia.Courier.lookAt(_where[0]);
+	};
+
 	q.onWXGetActiveSectQuests <- function( _data = null )
 	{
 		local list = ("SectRelations" in ::Wuxia && "getAllActiveSanctumQuests" in ::Wuxia.SectRelations)
-			? ::Wuxia.SectRelations.getAllActiveSanctumQuests()
+			? ::Wuxia.StudyRoad.tracker()
 			: [];
 		return { ok = true, quests = list };
 	};
@@ -1435,6 +1593,7 @@
 		local op = ::Wuxia.SectRelations.teaHouseBuyManual(_data[0], _data[1]);
 		if (!op.ok) return op;
 		local payload = ::Wuxia.UI.buildSectRelationsDirectory(_allowTeaHouse, _allowSanctum);
+		payload.activeSectQuests <- ::Wuxia.StudyRoad.tracker();
 		payload.actionMessage <- op.message;
 		if ("showcase" in op && op.showcase != null) payload.wxShowcase <- op.showcase;
 		return payload;
@@ -1453,13 +1612,29 @@
 		return payload;
 	};
 
+	q.WX_queryLessons <- function( _data )
+	{
+		if (typeof _data != "array" || _data.len() < 2 || typeof _data[0] != "string" ||
+			!(_data[0] in ::Wuxia.Config.Sects) || (_data[1] == "duo" ? _data.len() != 4 :
+				(_data.len() != 2 || (_data[1] != "spar" && _data[1] != "empower"))))
+			return { ok = false, reason = "请重新选择宗门与传授方式。" };
+		if ((!_allowTeaHouse && !_allowSanctum) || (_data[1] == "empower" && !_allowSanctum))
+			return { ok = false, reason = "请先前往茶肆或山门。" };
+		local meet = ::Wuxia.SectRelations.resolveActiveMeeting(_data[0]);
+		if (!meet.Ok) return { ok = false, reason = meet.Reason };
+		if (_data[1] == "empower" && !meet.AtSanctum) return { ok = false, reason = "传功须前往山门。" };
+		if (_data[1] == "duo") return ::Wuxia.SectRelations.pairPreview(_data[0], meet, _data[2], _data[3]);
+		return ::Wuxia.SectRelations.lessonChoices(_data[0], _data[1], meet);
+	};
+
 	q.onWXTeaHouseSpar <- function( _data )
 	{
 		if (!_allowTeaHouse && !_allowSanctum)
 			return { ok = false, reason = "此卷仅为随身【江湖名刺录】情报册——如需拆招切磋，请亲赴城镇【迎客酒肆 · 二楼茶座】或各派【独立山门】！" };
 		if (_data == null || typeof _data != "array" || _data.len() < 2)
 			return { ok = false, reason = "参数缺失。" };
-		local op = ::Wuxia.SectRelations.teaHouseSpar(_data[0], _data[1]);
+		local op = ::Wuxia.SectRelations.teaHouseSpar(_data[0], _data[1],
+			_data.len() >= 3 ? _data[2] : null, _data.len() == 4 ? _data[3] : null);
 		if (!op.ok) return op;
 		local payload = ::Wuxia.UI.buildSectRelationsDirectory(_allowTeaHouse, _allowSanctum);
 		payload.actionMessage <- op.message;
@@ -1471,10 +1646,12 @@
 	{
 		if (!_allowTeaHouse)
 			return { ok = false, reason = "须置身城镇【迎客酒肆】内，方可向掌柜酒保打探山门秘闻与丹方线索！" };
-		local op = ::Wuxia.SectRelations.tavernInquireRumor();
+		local wanted = typeof _data == "array" && _data.len() == 1 ? _data[0] : null;
+		local op = ::Wuxia.SectRelations.tavernInquireRumor(wanted);
 		if (!op.ok) return op;
 		local payload = ::Wuxia.UI.buildSectRelationsDirectory(_allowTeaHouse, _allowSanctum);
 		payload.actionMessage <- op.message;
+		if (wanted != null) payload.activeSectQuests <- ::Wuxia.StudyRoad.tracker();
 		if ("showcase" in op && op.showcase != null) payload.wxShowcase <- op.showcase;
 		return payload;
 	};
@@ -1519,7 +1696,7 @@
 		if (!_allowSanctum)
 			return { ok = false, reason = "须亲赴该派【独立山门】传功殿，方可请求宿老传功灌顶！" };
 		local sid = (typeof _data == "array" && _data.len() > 0) ? _data[0] : ("" + _data);
-		local op = ::Wuxia.SectRelations.sanctumElderEmpower(sid);
+		local op = ::Wuxia.SectRelations.sanctumElderEmpower(sid, typeof _data == "array" && _data.len() == 2 ? _data[1] : null);
 		if (!op.ok) return op;
 		local payload = ::Wuxia.UI.buildSectRelationsDirectory(_allowTeaHouse, _allowSanctum);
 		payload.actionMessage <- op.message;
@@ -1544,13 +1721,16 @@
 	{
 		if (!_allowSanctum)
 			return { ok = false, reason = "须亲赴该派【独立山门】知客堂，方可揭领或复命宗门法帖！" };
-		local sid = (typeof _data == "array" && _data.len() > 0) ? _data[0] : ("" + _data);
-		local selected = (typeof _data == "array" && _data.len() == 3) ? [_data[1], _data[2]] : null;
-		local op = ::Wuxia.SectRelations.sanctumHandleQuest(sid, selected);
+		if (typeof _data != "array" || (_data.len() != 2 && _data.len() != 6) || typeof _data[0] != "string"
+			|| (_data.len() == 2 && typeof _data[1] != "string"))
+			return { ok = false, reason = "请重新查看当前法帖。未扣除物资。" };
+		local pages = _data.len() == 6;
+		local op = ::Wuxia.SectRelations.sanctumHandleQuest(_data[0], pages ? [_data[1], _data[2]] : null,
+			pages ? [_data[3], _data[4]] : null, pages ? _data[5] : _data[1]);
 		if (!op.ok) return op;
 		local payload = ::Wuxia.UI.buildSectRelationsDirectory(_allowTeaHouse, _allowSanctum);
 		payload.actionMessage <- op.message;
-		payload.activeSectQuests <- ::Wuxia.SectRelations.getAllActiveSanctumQuests();
+		payload.activeSectQuests <- ::Wuxia.StudyRoad.tracker();
 		if ("showcase" in op && op.showcase != null) payload.wxShowcase <- op.showcase;
 		return payload;
 	};
@@ -1591,6 +1771,31 @@
 
 ::Wuxia.HooksMod.hook("scripts/ui/screens/tactical/modules/turn_sequence_bar/turn_sequence_bar", function( q )
 {
+	// Vanilla assigns a fresh procedural ContentID even for AP or fatigue changes.
+	// Only compare visible Wuxia layers inside an already discovered turn slot.
+	// Never reuse a path across actors, scenes or the fog of war.
+	local turnLayers = [
+		"body", "surcoat", "tattoo_body", "armor_upgrade_back", "armor_upgrade_front",
+		"head", "tattoo_head", "hair", "beard", "helmet", "helmet_damage", "arms_icon", "shield_icon",
+		"injury", "injury_body", "body_blood", "blood_1", "blood_2", "dirt", "arrows", "shaft",
+		"accessory", "accessory_special", "bandage_1", "bandage_2", "bandage_3", "status_rooted"
+	];
+	local turnFrame = function( _actor )
+	{
+		if (!_actor.hasSprite("body")) return null;
+		local body = _actor.getSprite("body");
+		if (body == null || !body.HasBrush || !body.Visible || body.getBrush().Name.find("wx_") != 0) return null;
+		local key = _actor.isAlliedWithPlayer() ? "a" : "e";
+		foreach (i, name in turnLayers)
+		{
+			if (!_actor.hasSprite(name)) continue;
+			local sprite = _actor.getSprite(name);
+			if (sprite == null || !sprite.Visible || !sprite.HasBrush) continue;
+			key += "|" + i + (sprite.isFlippedHorizontally() ? "-" : "+") + sprite.getBrush().Name;
+		}
+		return key;
+	};
+
 	q.convertEntityToUIData = @(__original) function( _entity, _isLastEntity = false )
 	{
 		if (_entity != null && ("Armory" in ::Wuxia))
@@ -1602,6 +1807,11 @@
 		{
 			local c = _entity.getSkills().getSkillByID("special.wx_martial_container");
 			data.wxPermanentAP <- data.actionPointsMax - (c == null ? 0 : c.m.TemporaryAPOverflow);
+			if (("imagePath" in data) && data.imagePath != null && !data.isHiddenToPlayer)
+			{
+				local frame = turnFrame(_entity);
+				if (frame != null) data.wxPortraitFrame <- frame;
+			}
 		}
 		return data;
 	};

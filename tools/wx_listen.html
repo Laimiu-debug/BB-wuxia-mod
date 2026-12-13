@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data:; base-uri 'none'">
+<title>山海武侠 · 行旅声卷</title>
+<style>
+:root{color-scheme:dark;--ink:#100f0e;--text:#faf0d7;--sand:#cabc9f;--gold:#f1c17f;--edge:#b09b744d;--serif:'STKaiti','KaiTi','Noto Serif CJK SC','Songti SC','SimSun',serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse 80% 50% at 55% 0,#2a231c,var(--ink));color:var(--text);font:15px/1.65 'Microsoft YaHei',sans-serif;min-height:100vh}
+button,input{font:inherit;color:inherit;cursor:pointer}button{background:none;border:0;padding:0}button:not(:disabled):hover{color:var(--gold)}button:disabled{opacity:.48;cursor:default}button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+[hidden]{display:none!important}main{max-width:1150px;width:calc(100% - 60px);margin:0 auto;padding:26px 0}
+header,.tools,.transport,.switch,.question,.head,.foot,.track{display:flex;align-items:center}header,.head,.foot,.question{justify-content:space-between}
+header{padding-bottom:22px}.mark{display:flex;align-items:center;gap:14px}.seal{background:#9c3325;box-shadow:0 0 0 1px #973d2e,inset 0 0 0 1px #edae8880;color:#f7d5b1;letter-spacing:0;font:700 18px/1.05 var(--serif);padding:4px 5px;border-radius:3px;transform:rotate(-3deg)}
+h1,h2,h3,p{margin:0}h1,h2,h3,.big,.track b{font-family:var(--serif);font-weight:500}h1{letter-spacing:.12em;font-size:27px}.switch{gap:24px}.switch button{color:var(--sand);padding:9px 2px;border-bottom:2px solid transparent}.switch button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+.cover{isolation:isolate;position:relative;overflow:hidden;min-height:clamp(420px,58vh,568px);display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--edge);background:#181818}
+#image,.cover:after{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:50% 36%}.cover:after{content:"";z-index:-1;background:linear-gradient(0deg,#090c0ef5,#090c0e88 27%,transparent 55%),linear-gradient(90deg,#100d080b 22%,#10111226 42%,#090b0ce6 98%)}
+.narrative{padding:clamp(32px,7vh,89px) 4.8% 20px 55%;text-shadow:0 1px 5px #100a09}.kicker,.tag{color:var(--gold);font-size:13px;letter-spacing:.16em}.kicker:before{display:inline-block;content:"";vertical-align:middle;height:1px;width:34px;background:#c13826;margin-right:11px}
+h2{font-size:clamp(45px,6.1vw,72px);line-height:1.32;letter-spacing:.1em;margin:9px 0 8px}.narrative p{font-size:15px;line-height:1.95;color:#f1e2c8;max-width:24em}
+.chapters{display:flex;align-items:center;gap:11px 22px;flex-wrap:wrap;margin-top:20px}.chapters button{color:#f6d7a3;border-bottom:1px dotted #d09d62b8;font-size:13px;line-height:2;white-space:nowrap}
+.player{padding:12px 4.5% 29px}.head{color:#eadac0;font-size:13px;letter-spacing:.04em}.time,.no,.n{font-variant-numeric:tabular-nums;font-family:Consolas,monospace}.wave{position:relative;height:55px;display:flex;align-items:center;gap:0;margin:4px 0 13px;overflow:hidden}.wave i{flex:1;min-width:0;margin:0 min(.09vw,1.2px);background:#aaab9fa6}.wave i.past{background:var(--gold)}.wave i.here{background:#fff;height:93%!important}#seek{margin:0;position:absolute;width:100%;inset:0;height:100%;opacity:0}.wave:focus-within{outline:1px solid #e7be8688}
+.tools{justify-content:space-between;gap:20px}.transport{gap:22px}.icon{display:grid;place-items:center;width:32px;height:36px}.icon svg{width:21px;height:21px;fill:currentColor}.play{background:#eed7ad;border-radius:50%;color:#241e16;width:48px;height:48px;transition:transform .18s}.play:hover:not(:disabled){color:#561c11;background:#ffe1a7;transform:scale(1.05)}.volume{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--sand)}input[type=range]{accent-color:var(--gold);max-width:100%}.volume input{width:95px}.sub{font-size:13px;color:var(--sand)}
+.tracks{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px}.track{text-align:left;gap:15px;padding:15px 9px 13px;border-top:1px solid var(--edge);background:#baa26f03}.track[aria-pressed=true]{border-color:var(--gold);background:linear-gradient(180deg,#cbb58312,transparent)}.track[aria-pressed=true] b,.track[aria-pressed=true] .no{color:var(--gold)}
+.track b{display:block;font-size:24px;letter-spacing:.06em;line-height:1.45}.track small{color:#b9aa92;display:block;font-size:13px}.no{font-size:14px;color:#a78e6a}.track .time{margin-left:auto;color:var(--sand);font-size:14px}.foot{margin-top:23px;padding:18px 0 0;border-top:1px solid var(--edge);font-size:12px;color:#bcab92;gap:12px}.foot button{color:var(--gold)}
+.lab{border:1px solid var(--edge);background:#1a1917;padding:clamp(18px,4.5vw,60px)}.lab h2{font-size:clamp(34px,5vw,53px)}.lab p{color:#d9c8ae}.lab .sub{padding-top:12px}.lab .begin,.primary{display:inline-flex;background:var(--gold);color:var(--ink);align-items:center;justify-content:center;padding:10px 26px;font-weight:600}.lab .begin:hover,.lab .primary:hover:not(:disabled){color:var(--ink);background:#ffdda0}
+.lab .begin{margin-top:2em}progress{width:100%;height:5px;accent-color:var(--gold);margin:12px 0 24px}.question{gap:12px}.n{color:var(--gold);font-size:17px}.choices{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:26px 0 18px}
+.choices button,.empty{border:1px solid var(--edge);padding:17px 8px;font-size:16px}.choices button:not(:disabled):hover,.empty:hover{border-color:var(--gold);background:#352c22}.empty{padding:8px 18px;font-size:14px}.summary{display:flex;gap:22px 55px;flex-wrap:wrap;margin:19px 0;color:var(--sand)}.summary b{font-size:28px;color:var(--gold);display:block}.results{width:100%;border-collapse:collapse;text-align:left}.results th,.results td{border-bottom:1px solid var(--edge);padding:9px 0}.results th{color:var(--sand);font-size:13px;font-weight:400}.wrong{color:#ffb292}.results button{color:var(--gold)}.result-tools{margin:18px 0;display:flex;gap:15px;flex-wrap:wrap}.error{color:#ffb292;padding-top:10px}
+@media(max-width:820px){main{width:calc(100% - 32px);padding:15px 0}.narrative{padding-left:45%}.track{gap:8px}.track b{font-size:20px}.track small{font-size:12px}.track .time{font-size:12px}.no{display:none}.tracks{gap:10px}.foot{margin-top:10px}}
+@media(max-width:650px){header{padding-bottom:15px}.mark{gap:9px}.switch{gap:14px}.switch button{font-size:14px}h1{font-size:22px}.seal{font-size:15px}.cover{min-height:0}#image{object-position:27% 48%}.cover:after{background:linear-gradient(0deg,#090c0ef8,#090c0ebd 57%,#080b0c10 92%)}.narrative{padding:155px 6% 19px}.narrative p{font-size:14px}.kicker{font-size:12px}.chapters{margin-top:13px;gap:8px 14px}.tools{gap:6px}.transport{gap:8px}.volume{gap:2px}.volume input{width:68px}.volume span{display:none}.player{padding:7px 6% 18px}.wave{height:43px;margin-bottom:7px}.tracks{grid-template-columns:1fr;margin-top:16px;gap:1px}.track{gap:14px;padding:9px}.no{display:block}.foot{flex-wrap:wrap}.head{font-size:12px}.choices{grid-template-columns:repeat(2,1fr)}.lab p{font-size:14px}.lab h2{letter-spacing:.05em}.results td{font-size:13px}.lab .primary{padding:9px 13px}.result-tools button{font-size:14px}.summary{gap:14px 22px}.summary b{font-size:24px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="mark"><span class="seal" aria-label="山海武侠">山海<br>武侠</span><h1>行旅声卷</h1></div>
+<nav class="switch" aria-label="模式"><button id="music" aria-pressed="true">试听</button><button id="quiz" aria-pressed="false">听辨</button></nav>
+</header>
+<section id="album" aria-label="配乐试听">
+<div class="cover">
+<img id="image" alt="">
+<div class="narrative">
+<div class="kicker" id="type"></div>
+<h2 id="title"></h2>
+<p id="description"></p>
+<div class="chapters" id="chapters" aria-label="跳至段落"></div>
+</div>
+<div class="player">
+<div class="head"><span id="part"></span><span class="time" id="time"></span></div>
+<div class="wave" id="wave"><input type="range" min="0" max="1000" value="0" id="seek" aria-label="播放进度"></div>
+<div class="tools">
+<div class="transport">
+<button class="icon" id="prev" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M4 4h3v16H4zm16 0v16L8 12z"/></svg></button>
+<button class="icon play" id="play" aria-label="播放"><svg viewBox="0 0 24 24"><path id="symbol" d="M6 3L21 12L6 21Z"/></svg></button>
+<button class="icon" id="next" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M17 4h3v16h-3zM4 4v16l12-8z"/></svg></button>
+</div>
+<label class="volume"><span>试听音量</span><input aria-label="试听音量" type="range" min="0" max="100" value="58" id="volume"><output id="level">58%</output></label>
+</div></div></div>
+<div id="tracks" class="tracks" aria-label="曲目"></div>
+<div class="foot"><span>本地试听 · 配器采用采样与合成音色，战斗片段为离线混音。</span><button id="go">听辨八种战斗结果 →</button></div>
+</section>
+<section id="lab" class="lab" hidden>
+<div class="kicker">听声辨招　／　日常交手</div>
+<div id="intro">
+<h2>方才发生了什么？</h2>
+<p>共 16 段，八种结果各听两次。一次只有音效，另一次叠加《一剑渡江》的高潮。顺序每轮打乱。</p>
+<p class="sub">可以重听，没听清就选「不确定」。全部答完才显示答案。结果只留在本页，可自行保存。</p>
+<button id="begin" class="begin">开始听辨</button>
+</div>
+<div id="question" hidden>
+<h2>听完，选出结果</h2>
+<div class="question"><span id="index" class="n"></span><button id="again" class="primary">重听</button></div>
+<progress id="progress" value="0" max="16" aria-label="已作答"></progress>
+<p id="hint" role="status"></p>
+<div class="choices" id="choices"></div>
+<div class="question"><button class="empty" id="unsure">不确定</button><button class="sub" id="restart">重新开始</button></div>
+</div>
+<div id="score" hidden>
+<h2>哪些声音容易听混？</h2>
+<div class="summary" id="tally" role="status"></div>
+<p id="overview"></p>
+<div class="result-tools"><button id="repeat" class="primary">再听一轮</button><button class="empty" id="save">保存本轮结果</button></div>
+<table class="results"><thead><tr><th>结果</th><th>清听时选了</th><th>合奏时选了</th></tr></thead><tbody id="details"></tbody></table>
+<p class="sub">点选答案可重听对应片段。成绩只代表本轮判断，无法代替实机混音测试。</p>
+</div>
+</section>
+<p class="error" id="error" role="alert"></p>
+<audio id="audio" preload="metadata"></audio><audio id="clip" preload="none"></audio>
+</main>
+<script>
+'use strict';
+const pack=/*WX_AUDIO*/null;
+const $=id=>document.getElementById(id);
+const tracks=[
+  {title:'万仞云开',type:'大地图 · 行旅',description:'从山脚起，低弦一层层抬高。听第一声笛音穿过长线条的合奏，再随大鼓走上山脊。',at:[[0,'开篇'],[23,'入云'],[53,'合奏'],[74,'回望']]},
+  {title:'一剑渡江',type:'普通遭遇 · 交锋',description:'短促的拨弦先行，长弓拉出主旋律。水面稍静，鼓点又追上来，最后听两条旋律交错。',at:[[0,'开篇'],[8.6,'入阵'],[39,'缓叙'],[79.8,'合奏']]},
+  {title:'交手八声',type:'清听与合奏 · 对照',description:'同一组音效连放两次。前十二秒清听，后十二秒加配乐。可以直接跳到对应段落。',at:[[0,'只听音效'],[12,'加配乐']]}
+];
+const names=['落空','格挡','普通命中','破甲','留下破绽','护体','轻功','同伴接招'];
+const audio=$('audio'), clip=$('clip'), wave=[];
+let song=0, order=[], answers=[], current=0, listenCount=0, canAnswer=false, inLab=false;
+function button(label,fn){
+  const b=document.createElement('button'); b.textContent=label; b.onclick=fn;return b;
+}
+function showError(e){if(e.name!=='AbortError') $('error').textContent='播放失败。请用本机浏览器打开完整的试听页，或点重听再试。';}
+function clock(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');}
+function volume(){const v=Number($('volume').value);audio.volume=clip.volume=v/100;$('level').textContent=v+'%';}
+$('volume').oninput=volume;volume();
+function render(){
+  const data=pack.songs[song], t=audio.currentTime||0, percent=Math.min(1,t/data.duration);
+  $('time').textContent=clock(t)+' / '+clock(data.duration);
+  $('seek').value=Math.round(1000*percent);
+  $('seek').setAttribute('aria-valuetext',$('time').textContent);
+  const ix=Math.min(191,Math.floor(percent*192));
+  wave.forEach((bar,i)=>bar.className=i===ix?'here':i<ix?'past':'');
+  const playing=!audio.paused&&!audio.ended;
+  $('symbol').setAttribute('d',playing?'M5 4h5v16H5zM14 4h5v16h-5z':'M6 3L21 12L6 21Z');
+  $('play').setAttribute('aria-label',playing?'暂停':'播放');
+  if(song===2){
+    const j=Math.max(0,Math.min(7,Math.floor(((t%12)-.13)/1.4)));
+    $('part').textContent=(t<12?'清听':'合奏')+'　'+names[j];
+  }else{
+    const at=tracks[song].at.filter(p=>p[0]<=t);
+    $('part').textContent=(playing?'正在试听':'曲目 0'+(song+1))+'　·　'+at[at.length-1][1];
+  }
+}
+function play(t){
+  $('error').textContent='';
+  if(typeof t==='number') audio.currentTime=t;
+  audio.play().catch(showError);
+}
+function select(i, start){
+  song=(i+tracks.length)%tracks.length;
+  const data=pack.songs[song], info=tracks[song];
+  audio.pause();audio.src=data.music;
+  $('title').textContent=info.title;$('type').textContent='0'+(song+1)+'　'+info.type;
+  $('image').src=data.art;$('description').textContent=info.description;
+  $('chapters').replaceChildren(...info.at.map(([s,label])=>button(clock(s)+' '+label,()=>play(s))));
+  [...$('tracks').children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===song)));
+  wave.forEach((bar,j)=>bar.style.height=(7+84*data.envelope[j])+'%');
+  render();if(start) play();
+}
+for(let i=0;i<192;i++){
+  const bar=document.createElement('i'); $('wave').insertBefore(bar,$('seek'));wave.push(bar);
+}
+tracks.forEach((t,i)=>{
+  const b=button('',()=>select(i,true));b.className='track';
+  b.innerHTML='<span class="no">0'+(i+1)+'</span><span><b>'+t.title+'</b><small>'+t.type+'</small></span><span class="time">'+clock(pack.songs[i].duration)+'</span>';
+  $('tracks').append(b);
+});
+for(const event of ['timeupdate','play','pause','ended','loadedmetadata'])audio.addEventListener(event,render);
+$('play').onclick=()=>audio.paused?play():audio.pause();
+$('prev').onclick=()=>select(song-1,true);$('next').onclick=()=>select(song+1,true);
+$('seek').oninput=()=>{audio.currentTime=Number($('seek').value)/1000*pack.songs[song].duration;render();};
+function switchTo(lab){
+  if(lab===inLab)return;
+  inLab=lab;
+  audio.pause();clip.pause();$('error').textContent='';
+  $('album').hidden=lab;$('lab').hidden=!lab;
+  $('music').setAttribute('aria-pressed',String(!lab));$('quiz').setAttribute('aria-pressed',String(lab));
+  if(lab&&!$('question').hidden){enable(false);$('hint').textContent='点击重听后继续。';}
+}
+$('music').onclick=()=>switchTo(false);$('go').onclick=$('quiz').onclick=()=>switchTo(true);
+function enable(ok){canAnswer=ok;for(const b of [...$('choices').children,$('unsure')])b.disabled=!ok;}
+function listen(id){
+  clip.pause();$('error').textContent='';clip.src=pack.clips[id];
+  clip.play().catch(showError);
+}
+function replay(){
+  if(!inLab||current>=16)return;
+  enable(false);listenCount++;$('hint').textContent='请听这一段…';
+  listen(order[current]);
+}
+clip.onended=()=>{
+  if(!inLab||$('question').hidden||current>=16)return;
+  enable(true);$('hint').textContent='你听到了什么？';
+};
+function next(){
+  $('index').textContent=String(current+1).padStart(2,'0')+' / 16';
+  $('progress').value=current;listenCount=0;replay();
+}
+function begin(){
+  clip.pause();order=Array.from({length:16},(_,i)=>i);answers=[];current=0;
+  for(let i=15;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  $('score').hidden=$('intro').hidden=true;$('question').hidden=false;next();
+}
+function answer(value){
+  if(!canAnswer||!inLab||current>=16)return;
+  enable(false);
+  const id=order[current];
+  answers.push({trial:current+1,mode:id<8?'清听':'合奏',expected:names[id%8],answer:names[value]||'不确定',
+    correct:value===id%8,listens:listenCount,id});
+  current++;
+  if(current<16)next();else finish();
+}
+names.forEach((name,i)=>$('choices').append(button(name,()=>answer(i))));
+$('begin').onclick=$('repeat').onclick=begin;
+$('again').onclick=replay;$('unsure').onclick=()=>answer(-1);
+$('restart').onclick=()=>{clip.pause();$('question').hidden=true;$('intro').hidden=false;};
+function finish(){
+  $('question').hidden=true;$('score').hidden=false;
+  const a=answers.filter(r=>r.id<8&&r.correct).length, b=answers.filter(r=>r.id>=8&&r.correct).length;
+  $('tally').innerHTML='<span>清听<b>'+a+' / 8</b></span><span>合奏<b>'+b+' / 8</b></span><span>不确定<b>'+answers.filter(r=>r.answer==='不确定').length+'</b></span>';
+  const byID=i=>answers.find(r=>r.id===i);
+  const lost=names.filter((n,i)=>byID(i).correct&&!byID(i+8).correct);
+  $('overview').textContent=lost.length?'清听答对、合奏没听清的有「'+lost.join('」「')+'」。':'这轮没有出现清听答对、加配乐后答错的结果。';
+  $('details').replaceChildren();
+  names.forEach((name,i)=>{
+    const row=$('details').insertRow();row.insertCell().textContent=name;
+    for(const id of [i,i+8]){
+      const r=byID(id),b=button('▷ '+r.answer,()=>listen(id));
+      b.setAttribute('aria-label','重听'+r.mode+'的'+name+'，当时选了'+r.answer);
+      if(!r.correct)b.style.color='#ffb292';row.insertCell().append(b);
+    }
+  });
+}
+$('save').onclick=()=>{
+  const file=new Blob([JSON.stringify({project:'山海武侠',version:1,answers},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='wx_听辨记录.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+};
+select(0,false);
+</script>
+</body>
+</html>

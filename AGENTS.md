@@ -1,12 +1,12 @@
 # 《战场兄弟》武侠 Mod（BB-wuxia-mod）全局开发与数值防膨胀规则
 
-本规则文件对仓库全局生效。任何后续新增/修改武学秘籍、战斗系统、敌人模板、门派配置或 UI 脚本时，必须严格遵守以下底层设计与工程红线。完整系统背景以 [docs/system-design.md](docs/system-design.md) 与 [docs/dev-roadmap.md](docs/dev-roadmap.md) 为准。
+本规则文件对仓库全局生效。任何后续新增/修改武学秘籍、战斗系统、敌人模板、门派配置或 UI 脚本时，遵守以下设计与工程约束。完整系统背景以 [docs/system-design.md](docs/system-design.md) 与 [docs/dev-roadmap.md](docs/dev-roadmap.md) 为准。
 
 ---
 
-## 一、7 槽架构与装配上限铁律
+## 一、7 槽架构与装配上限
 
-1. **满级固定 7 槽，严禁扩槽**：
+1. **满级固定 7 槽，不扩槽**：
    - `1 级`：主修内功槽 ×1 + 基础外功槽 ×1
    - `3 级`：轻功身法槽 ×1
    - `5 级`：横练 / 杂学槽 ×1
@@ -87,8 +87,8 @@
 
 ---
 
-## 五、开发期工程红线
+## 五、开发约束
 
-1. **脚本规范**：后端逻辑为 **Squirrel 3.0**；前端 `mod_wuxia/ui/mods/mod_wuxia/*.js` 严守 **ES3 语法**（禁用 `let` / `const` / `=>` / 模板字符串 / `class`），每次修改后运行 `python tools/build_mod.py` 校验。
-2. **非破坏性扩展**：所有新增文件/ID 加 `wx_` 前缀，挂在原版类上的字段/方法加 `WX_` 前缀；**绝不整文件覆盖原版脚本**，统一使用 `Modern Hooks`。
+1. **脚本规范**：后端逻辑为 **Squirrel 3.0**；前端 `mod_wuxia/ui/mods/mod_wuxia/*.js` 严守 **ES3 语法**（禁用 `let` / `const` / `=>` / 模板字符串 / `class`），修改脚本、配置、打包资源或构建逻辑后运行 `python tools/build_mod.py` 校验。仅改说明时核对内容、路径和示例。
+2. **非破坏性扩展**：所有新增文件/ID 加 `wx_` 前缀，挂在原版类上的字段/方法加 `WX_` 前缀；**保留原版脚本，不整文件覆盖**，统一使用 `Modern Hooks`。
 3. **存档兼容与势力红线**：已发布的秘籍、物品、状态 ID 只追加不改名；`wx_martial_container` 保持 `SchemaVersion` 可迁移；任何真势力创建须确保最大 Faction ID `< 64`。

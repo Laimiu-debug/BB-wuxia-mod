@@ -96,6 +96,30 @@
 	q.queryData = @(__original) function()
 	{
 		local res = __original();
+		if (res != null && this.m.Tavern != null && ::Wuxia.Events.isWorldReady())
+		{
+			local inn = ::Wuxia.Wayfarers, guests = inn.visitors(this.m.Tavern.getSettlement());
+			res.rawset("WX_VisitorName", guests[0].Group);
+			foreach (guest in guests)
+			{
+				if (inn.count(guest, "joined") || inn.sponsor(guest) == "") continue;
+				res.rawset("WX_SponsorName", guest.Name);
+				break;
+			}
+			res.rawset("WX_CanTeach", ::Wuxia.Apprentice.offers().len() > 0);
+			res.rawset("WX_Pals", ::Wuxia.OldFriends.book().len() > 0);
+			foreach (bro in ::Wuxia.Events.getAliveBros())
+			{
+				local f = bro.getFlags();
+				if (!f.has("wx_inn_fought") || !f.has("wx_inn_from")) continue;
+				local g = ::Wuxia.Wayfarers.ByKey[f.get("wx_inn_from")];
+				if (::Wuxia.Wayfarers.count(g, "choice") == 0)
+				{
+					res.rawset("WX_TaleName", bro.getName());
+					break;
+				}
+			}
+		}
 		if (res != null && this.m.Tavern != null && ::Wuxia.Gambling.ensure())
 		{
 			local town = this.m.Tavern.getSettlement();
@@ -103,6 +127,18 @@
 			res.rawset("WX_PendingGamble", ::Wuxia.Gambling.State.game != null ? ::Wuxia.Gambling.State.game.kind : "");
 			res.rawset("WX_TournamentGazette", ::Wuxia.Tournament.publicityGazette());
 		}
+		return res;
+	};
+
+	q.WX_meetWayfarer <- function( _args )
+	{
+		if (this.m.Tavern == null || !::Wuxia.Events.isWorldReady() || ::Wuxia.ReadyMoves.inBattle())
+			return { ok = false, message = "已散席。" };
+		local town = this.m.Tavern.getSettlement(), current = ::Wuxia.SectRelations.getCurrentTown();
+		if (town == null || current == null || current.getID() != town.getID())
+			return { ok = false, message = "客人已离席。" };
+		local res = ::Wuxia.Wayfarers.meet(town, _args);
+		if (this.m.Parent != null && _args != null) res.rawset("Assets", this.m.Parent.queryAssetsInformation());
 		return res;
 	};
 

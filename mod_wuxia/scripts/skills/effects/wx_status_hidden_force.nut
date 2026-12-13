@@ -12,8 +12,8 @@ this.wx_status_hidden_force <- this.inherit("scripts/skills/skill", {
 		this.m.ID = "effects.wx_status_hidden_force";
 		this.m.Name = "寸劲伏脉（一重）";
 		this.m.Description = "内家暗劲潜伏奇经八脉之中：每层使目标内息恢复 -2；叠满三重（或遭刚猛掌法催引）时，暗劲在五脏六腑内轰然炸裂，造成无视护甲的脏腑实伤并引发【内伤】与战意动摇！";
-		this.m.Icon = "skills/wx_fist_shock.png";
-		this.m.IconMini = "status_effect_54_mini";
+		this.m.Icon = "skills/wx_seal_hidden_force.png";
+		this.m.IconMini = "wx_seal_hidden_force_mini";
 		this.m.Type = this.Const.SkillType.StatusEffect;
 		this.m.IsActive = false;
 		this.m.IsStacking = false;

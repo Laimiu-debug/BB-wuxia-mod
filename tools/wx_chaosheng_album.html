@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>山河潮生　·　山海武侠图志</title>
+<style>
+:root{color-scheme:dark;--honey:#f5d599;--rice:#ebd4ad;--brass:#ab7a3c;--dark:#1a110c;--f:'STKaiti','KaiTi','FangSong','SimSun',serif;--serif:'STSong','SimSun',serif;--ui:'Microsoft YaHei','PingFang SC',sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#1a130e;color:var(--rice);font:16px/1.65 var(--serif)}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at top,#72513c80,transparent 74%),linear-gradient(95deg,#0c0907,transparent 39%,transparent 60%,#0c0907);pointer-events:none;z-index:-1}
+[hidden]{display:none!important}
+button,input,select{font:inherit}
+button{display:inline-block;cursor:pointer;border:0;padding:0;background:transparent;color:inherit;line-height:1.4}
+:focus-visible{outline:2px solid #fdbe61;outline-offset:1px}
+button:disabled{opacity:.63;cursor:default}
+img{user-select:none;-webkit-user-drag:none;vertical-align:middle}
+h1,h2,h3,p,figure{margin:0}
+#folio{max-width:1280px;margin:0 auto;background:#241912;box-shadow:0 0 55px #080603;border:1px solid #614325;overflow:hidden}
+header{height:clamp(188px,18.3vw,240px);position:relative;background-size:cover;background-position:center 50%;box-shadow:inset 0 -6px 16px #140c06}
+header:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,14,19,.91),rgba(12,14,17,.53) 26%,transparent 60%)}
+.brand{position:absolute;top:50%;left:4.2%;transform:translateY(-50%);text-shadow:0 2px 4px #000}
+.kicker{letter-spacing:.34em;font:600 16px/1.7 var(--serif);color:#e3c68f;display:flex;align-items:center;gap:9px}
+.kicker img{width:27px;height:27px;transform:rotate(-7deg)}
+h1{font:bold clamp(46px,5.1vw,74px)/1.34 var(--f);color:#ffe5a6;letter-spacing:.16em;text-shadow:0 2px #613b19,0 4px 7px #080401}
+.mute{font:14px/1.6 var(--ui);color:#dbc7a1}
+#score{position:absolute;bottom:15px;right:23px}
+.btn,.action,.tabs button,.view button{background:var(--btn) center/100% 100% no-repeat;min-height:42px;min-width:88px;padding:8px 20px;font:600 15px/1.4 var(--serif);color:#edc683;text-shadow:1px 1px 2px #0a0501}
+.btn:hover,.btn[aria-pressed=true],.action:hover,.action[aria-pressed=true],.view button[aria-pressed=true],.view button:hover{background-image:var(--over);color:#ffe594}
+.btn img,.action img{width:31px;height:31px;object-fit:contain;margin:-4px 6px -4px -6px}
+nav{background:#140e0b;border-block:1px solid #71522a;display:grid;grid-template-columns:repeat(4,1fr);padding:3px 1.1% 0}
+.tabs button{font:600 clamp(17px,1.6vw,22px)/1.5 var(--f);letter-spacing:.16em;padding:7px 0 10px;min-width:0;background-image:var(--tab);color:#d0ac77}
+.tabs button:hover,.tabs button[aria-pressed=true]{background-image:var(--tabon);color:#ffe192}
+.tabs button img{object-fit:contain;width:37px;height:37px;margin-right:12px}
+main{position:relative;padding:10px 2.05% 18px;background:var(--wood) center/100% 100% no-repeat}
+#sub{display:flex;align-items:center;gap:3px;padding:2px 0 10px;min-height:57px}
+#sub button{flex:1;color:#c59e6d;font:600 clamp(14px,1.45vw,19px)/1.8 var(--f);padding:2px 4px 4px;border-bottom:2px solid #322117;white-space:nowrap}
+#sub button img{height:36px;width:38px;object-fit:contain;margin:0 9px 0 0}
+#sub button[aria-pressed=true],#sub button:hover{border-color:#c98e4d;color:#ffdb90;background:linear-gradient(0deg,#96562265,transparent)}
+.split{display:grid;grid-template-columns:minmax(0,1.82fr) minmax(335px,1fr);gap:15px;align-items:stretch}
+.display{background:#140e0b;box-shadow:0 1px 5px #000;border:2px solid #634629;min-width:0;align-content:start}
+.fig{position:relative;overflow:hidden;width:100%;aspect-ratio:1024/588;isolation:isolate;background:#1b120c}
+.illustration{width:100%;height:100%;object-fit:cover;display:block}
+.fig.painting{aspect-ratio:3/2}
+.board{position:absolute;left:0;top:0;transform-origin:0 0;width:1024px;height:588px;overflow:hidden}
+.fair-sky{object-fit:cover;position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1}
+.troupe{position:absolute;width:180px;height:87px;left:422px;top:146px;filter:drop-shadow(0 2px 3px #37230777)}
+.pole{position:absolute;top:29px;right:30px;width:88px;height:88px}
+.cord{position:absolute;top:0;right:72px;height:31px;border-left:3px solid #592512}
+.slot{position:absolute;line-height:0;max-height:176px}
+.slot img{display:block;width:auto;max-height:inherit;filter:drop-shadow(0 2px 2px #32170966)}
+.shingle{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);line-height:29px;width:118px;height:29px;text-align:center;color:#ffe4b0;font-size:15px;background:var(--btn) center/100% 100%;text-shadow:1px 1px 2px #060401;white-space:nowrap}
+.slot.s0{right:175px;bottom:268px}.slot.s0 img{transform:scale(-.7,.7)}.slot.s0 .shingle{bottom:calc(15% - 11px)}
+.slot.s1{left:135px;bottom:268px}.slot.s1 img{transform:scale(.8)}.slot.s1 .shingle{bottom:calc(10% - 11px)}
+.slot.s2{left:50%;transform:translateX(-50%);top:232px;max-height:152px}
+.slot.s3{left:112px;bottom:36px;max-height:166px}.slot.s4{right:112px;bottom:36px;max-height:166px}.slot.s4 img{transform:scaleX(-1)}
+.slot.s3.port{left:48px;bottom:20px}.slot.s5{left:50%;transform:translateX(-50%);bottom:20px;max-height:118px}
+.slot.visitor{top:266px;right:50px;width:138px;height:113px}
+.slot.visitor .shingle{bottom:0;width:140px;background-image:var(--over);color:#ffe59e}
+.slot.visitor img{width:93px;height:93px;margin:-2px auto 22px}
+.slot.visitor:hover img,.light-rail button:hover img{filter:drop-shadow(0 0 5px #ffc35c)}
+.walker{position:absolute;object-fit:contain;pointer-events:none}.view{display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:wrap;padding:6px 3px;border-top:1px solid #664123}
+.view button{min-width:80px;min-height:39px;padding:6px 14px;font-size:15px}
+.paper{background:#e1cca1 var(--paper) center top/100% auto;box-shadow:inset 0 0 27px #714d24,0 1px 4px #000;padding:20px clamp(18px,2vw,32px) 18px;color:#3f2418;font-weight:500;min-width:0;position:relative}
+.paper .blurb{font:15px/1.5 var(--ui);color:#815021;text-align:center}
+.paper h2,.rank{font:bold clamp(24px,2.35vw,34px)/1.4 var(--f);color:#682f19;text-align:center;margin:1px 0 10px;border-bottom:1px solid #a68049;padding-bottom:7px;letter-spacing:.06em}
+.paper p{font:clamp(16px,1.33vw,18px)/1.66 var(--f);margin:.58em 0}
+.paper .small{font:14px/1.62 var(--ui);color:#694427;margin:.64em 0}
+.actions{display:grid;grid-template-columns:1fr;gap:3px;margin:10px 0 3px}
+.action{display:grid;grid-template-columns:auto 1fr;gap:12px;text-align:left;align-items:center;padding:12px 19px;min-height:55px}
+.action b{font:600 17px/1.3 var(--f);color:#ffda91;white-space:nowrap}
+.action small{display:block;font:13px/1.47 var(--ui);color:#efdebe;text-shadow:1px 1px #0d0602}
+.line{display:flex;gap:9px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.seal{text-align:center;color:#803d1d;font:bold 17px/1.5 var(--f);padding-block:8px;border-block:1px solid #b9925e}
+.seal img{width:52px;height:52px;margin-right:6px;object-fit:contain}
+.foot{font:14px/1.62 var(--ui);display:flex;align-items:center;justify-content:space-between;gap:15px;color:#b39669;padding:11px 3%;border-top:1px solid #513c27;background:#1a110b}
+.foot button{color:#e0af64;white-space:nowrap}
+.botnote{padding:8px 12px 10px;font:15px/1.6 var(--f);text-align:center;color:#dfbd81}
+.stamp{width:58px;display:block;margin:5px auto}
+.selector{display:flex;gap:9px;align-items:center;margin:9px 0;flex-wrap:wrap}
+select,input{border:1px solid #956e3d;border-radius:1px;padding:7px 10px;background:#352216;color:#f8dfab;font:15px/1.5 var(--ui);max-width:100%;outline-offset:2px}
+.selector select{flex:1}.paper select{width:100%;background:#f0ddb9;color:#482611}
+.diptych{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 14px 5px}
+.diptych figure{min-width:0;text-align:center}
+.diptych img{width:100%;height:auto;border:1px solid #75522d;box-shadow:0 1px 6px #000}
+.diptych figcaption{font:bold 18px/1.55 var(--f);color:#efc27a;padding:5px 0}
+.ledger{padding:10px 20px 16px;font:16px/1.6 var(--f)}
+.ledger b{color:#efbe74}
+.rail{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:center;justify-content:center;padding:8px 6px}
+#sub .rail button{font:16px/1.8 var(--f);color:#ceab76;padding:3px 4px;overflow:hidden;white-space:nowrap;border-bottom:1px solid #734827}
+#sub .rail button[aria-pressed=true],#sub .rail button:hover{border-bottom-color:#f3b454;color:#ffe19c;background:linear-gradient(0deg,#94512988,transparent)}
+#sub .rail button img{width:55px;height:29px;object-fit:contain;margin-right:5px}
+.spr{position:absolute;display:block;background-repeat:no-repeat;transform:scaleY(-1);pointer-events:none}
+.origin{position:absolute;width:0;height:0}
+.dress{position:absolute;width:100%;height:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+.fit{position:relative;height:100%;border-bottom:3px solid transparent}
+.fit[aria-pressed=true]{background:linear-gradient(0deg,#d48b385c,transparent 75%);border-bottom-color:#ffd787}
+.fit:hover{background:#fff2bd26}
+.fit .origin{top:54%;left:50%;transform:scale(1.8)}
+.fit .sign{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);width:70%;padding:3px 8px;font:600 19px/1.6 var(--f);background:var(--btn) center/100% 100%;color:#f6c77a;text-shadow:0 1px #000}
+.fit[aria-pressed=true] .sign{background-image:var(--over)}
+.outfit-board{height:335px;background:var(--mirror) center/cover;position:relative;overflow:hidden;container-type:inline-size}
+.wear .display{align-content:center}
+.band{width:90%;max-width:310px;display:block;margin:4px auto}
+.wardrobe{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;align-items:center;margin:0 0 8px}
+.wardrobe .selector{margin:3px 0;flex-wrap:nowrap}
+.wardrobe input{flex:1;min-width:60px}
+.wardrobe select{width:55%}
+.maptext{position:absolute;min-width:152px;color:#ffe7ae;background:var(--btn) center/100% 100%;text-shadow:0 2px #000;text-align:center;padding:5px 21px 6px;transform:translateX(-50%);font-size:18px}
+.far{position:absolute;top:44%;left:70%;transform:scale(1.62);filter:drop-shadow(0 4px 3px #14090455)}
+.caravan{position:absolute;top:60%;left:26%;transform:scale(2.26);filter:drop-shadow(0 3px 2px #200d0055)}
+.lamp-head{display:flex;align-items:center;justify-content:center;gap:20px}
+.lamp-head img{width:105px;height:108px;object-fit:contain;filter:drop-shadow(0 3px 3px #9e5c38)}
+.lamp-head h2{font-size:31px;margin:0}
+.light-rail{display:grid;grid-template-columns:repeat(6,1fr);padding:6px 3% 10px;gap:7px}
+.light-rail button{color:#d1964e;transition:color .18s}
+.light-rail button[aria-pressed=true]{color:#ffdf94;text-shadow:0 0 10px #b95019}
+.light-rail img{max-width:84px;width:100%;display:block;margin:0 auto 6px}
+#people{flex:1}
+@media(max-width:1010px){.split{grid-template-columns:minmax(0,1.52fr) minmax(318px,1fr)}.btn,.view button{font-size:14px;padding:6px 12px}.wardrobe{grid-template-columns:1fr}.fit .origin{transform:scale(1.45)}.outfit-board{height:290px}.action{display:block}.action small{margin-top:5px}.tabs button{letter-spacing:.07em}}
+@media(max-width:820px){#sub .rail{grid-template-columns:repeat(4,minmax(0,1fr))}.split{grid-template-columns:1fr}.paper{padding:18px 25px}.action{display:grid}.foot{font-size:12px}.fit .origin{transform:scale(1.5)}.tabs button img{width:29px;height:28px;display:block;margin:auto}.tabs button{font-size:16px}.brand{left:5%}#sub{display:grid;grid-template-columns:repeat(3,1fr)}#sub button img{height:28px;width:29px;margin-right:3px}.light-rail{font-size:13px;gap:2px}.wardrobe .selector{flex-wrap:wrap}.paper p{font-size:17px}#score{right:8px;bottom:7px}.brand .mute{display:none}#sub button{font-size:16px}}
+@media(max-width:510px){.outfit-board{height:226px}.fit .origin{transform:scale(.99)}.fit .sign{font-size:14px;width:98%}.view{gap:0}.view button{min-width:62px;height:36px;padding:5px 9px}header{height:170px;background-position:68% center}.brand{top:40%}h1{font-size:39px;letter-spacing:.07em}.kicker{font-size:13px}.light-rail button{font-size:12px}.tabs button{font-size:15px;letter-spacing:0}.nav{gap:1px}.rail{gap:2px;padding:8px 2px}#sub .rail button{padding:3px 2px;font-size:14px}#sub .rail button img{width:29px;margin-right:2px}.foot{gap:7px;align-items:flex-start}.action{display:block}.wardrobe .selector input{width:100%;flex-basis:35%}.wardrobe select{min-width:57%}.diptych{padding:9px}.diptych figcaption{font-size:15px}}
+</style>
+</head>
+<body>
+<div id="folio">
+<header id="cover">
+<div class="brand">
+<div class="kicker" id="mark">山海武侠　图志</div>
+<h1>山河潮生</h1>
+<div class="mute">替一城人解急，带一盏灯远行。</div>
+</div>
+<button class="btn" id="score" aria-pressed="false">听曲　万里同灯</button>
+</header>
+<nav class="tabs" id="nav" aria-label="卷目"></nav>
+<main>
+<div id="sub"></div>
+<div id="body"></div>
+</main>
+<div class="foot"><span>离线画册　·　场景用主包画稿与人物图层合成，城名与行程为示例。选择只在本页生效。</span><button id="reset">从头翻阅</button></div>
+</div>
+<script>
+'use strict';
+const D = /*wx_assets*/null;
+const $ = id=>document.getElementById(id);
+function make(tag,cl,txt){
+ const v=document.createElement(tag);if(cl)v.className=cl;if(txt!==undefined)v.textContent=txt;return v
+}
+const div=(cl,txt)=>make('div',cl,txt), p=(s,c='')=>make('p',c,s);
+function art(k,alt='',cl=''){
+ if(!D.img[k])throw Error('Missing image '+k);
+ const im=make('img',cl);im.alt=alt;im.src=D.img[k];return im;
+}
+function btn(text,fn,cl='btn',on){
+ const b=make('button',cl,text); b.onclick=fn;b.type='button';
+ if(on!=null)b.setAttribute('aria-pressed',on);return b;
+}
+function pick(items,value,label,act){
+ const sel=make('select');sel.setAttribute('aria-label',label);
+ items.forEach(([key,text])=>sel.add(new Option(text,String(key))));
+ sel.value=value;sel.onchange=()=>act(sel.value);
+ return sel;
+}
+function frame(k){return 'url("'+D.img[k]+'")'}
+for(const [name,key] of Object.entries({paper:'xuan_paper_bg',wood:'dialog_ebony_800x720',tab:'btn_tab_default',tabon:'btn_tab_hover',btn:'btn_04_default',over:'btn_04_hover',mirror:'silk_mirror'}))
+ document.documentElement.style.setProperty('--'+name,frame(key));
+$('cover').style.backgroundImage=frame('homecoming');
+$('mark').prepend(art('seal'));
+const song=new Audio(D.sound.music);
+song.volume=.53;
+function songState(){
+ const on=!song.paused;
+ $('score').textContent=on?'暂停　万里同灯':song.currentTime>0&&!song.ended?'继续　万里同灯':'听曲　万里同灯';
+ $('score').setAttribute('aria-pressed',String(on));
+}
+song.onpause=song.onplay=song.onended=songState;
+$('score').onclick=()=>song.paused?song.play().catch(()=>$('score').textContent='请用 Edge 播放'):song.pause();
+let effect;
+function cue(k){
+ if(effect)effect.pause();effect=new Audio(D.sound[k]);
+ effect.volume=song.paused ? .38 : .21;effect.play().catch(()=>{});
+}
+let volume=0, city=0, view='街市', night=false, state={}, job=2, contract=0, branch=null, grade=2;
+let hero=0, reverse=false, damaged=false, hat=true, shoulder=true, book='wx_manual_qingfeng', q='', displayLamp=false;
+const tabs=[['风起六地','call'],['街坊托付','letter'],['灯下悟招','light_city'],['武绦照影','silk_crane_3']];
+const peeps=[
+ ['周云渡',8,7,2,3,1,'wrap_ferry'],['林听雨',42,16,0,0,11,'friend_wing3'],
+ ['贺长关',15,5,0,3,12,'wrap_forge'],['贺三娘',50,20,0,12,3,'wrap_herbs'],
+ ['石青松',2,2,1,2,7,'friend_jade2'],['陆长安',21,3,6,0,9,'wrap_stage']
+];
+const levels=['','一重 · 素绣','二重 · 铜章','三重 · 金错'];
+const pad=n=>String(n).padStart(2,'0');
+const theBook=()=>D.manuals.find(b=>b.id===book)||D.manuals[0];
+const lesson=D.places.map(place=>place.lantern);
+const sizeObserver=new ResizeObserver(entries=>{
+ for(const n of entries){const plan=n.target.querySelector('.board');if(plan)plan.style.transform='scale('+n.contentRect.width/1024+')'}
+});
+function leaf(i){
+ volume=i;sizeObserver.disconnect();$('nav').replaceChildren();$('sub').replaceChildren();$('body').replaceChildren();
+ tabs.forEach(([name,picture],j)=>{
+   const b=btn(name,()=>leaf(j),'',j===i);b.dataset.tab=j;b.prepend(art(picture));$('nav').append(b);
+ });
+ draw();
+}
+function draw(){
+ sizeObserver.disconnect();const sub=$('sub');sub.style.display='';sub.replaceChildren();$('body').replaceChildren();
+ if(volume===3){silk();return}
+ if(volume===1){
+  D.jobs.forEach((j,i)=>{
+   const b=btn(j.Name,()=>{job=i;contract=0;branch=null;draw()},'',i===job);
+   sub.append(b);
+  });
+  desk();return
+ }
+ D.places.forEach((r,i)=>{
+   const b=btn(r.district,()=>{city=i;draw()},'',i===city);
+   b.prepend(art('light_'+r.key));sub.append(b);
+ });
+ if(volume===0)street();else lamp()
+}
+$('reset').onclick=()=>{
+ if(effect)effect.pause();song.pause();song.currentTime=0;songState();
+ state={};city=0;view='街市';night=false;job=2;contract=0;branch=null;grade=2;
+ hero=0;reverse=false;damaged=false;hat=true;shoulder=true;q='';book='wx_manual_qingfeng';displayLamp=false;leaf(0)
+};
+function split(c=''){
+ const root=div('split '+c), vis=div('display'), text=div('paper');
+ root.append(vis,text);$('body').append(root);return [vis,text];
+}
+function act(label,info,fn){
+ const b=btn('',fn,'action');b.append(make('b','',label),make('small','',info));return b
+}
+function strip(items,cl='view'){
+ const el=div(cl);
+ for(const arg of items) el.append(btn(arg[0],arg[1],cl==='view'?'':'btn',arg[2]));
+ return el;
+}
+function scene(scene,key){
+ const f=div('fig'), s=div('board');
+ s.append(art(key,'','fair-sky'));f.append(s);scene.append(f);sizeObserver.observe(f);
+ return s;
+}
+function brush(box,k){
+ const rec=D.sprites[k]; if(!rec)throw Error('Missing layer '+k);
+ const [tex,x,y,dx,dy,w,h]=rec,layer=make('i','spr');
+ Object.assign(layer.style,{backgroundImage:frame('s'+tex),backgroundPosition:-x+'px '+(-y)+'px',left:dx+'px',top:(-dy)+'px',width:w+'px',height:h+'px'});
+ box.append(layer);
+}
+function outfit(holder,n,key,tier,world=false){
+ const group=div('origin');holder.append(group);
+ const [,face,hair,beard,cover,coat,mark]=peeps[n];
+ const wear=hat&&cover, path=world?'wm_':'';
+ function add(k){brush(group,path+'wx_'+k)}
+ if(reverse)group.style.scale='-1 1';
+ if(world)add('body_arm_'+pad(Math.min(10,coat)));
+ else {
+  add('waycoat_'+pad(coat)+(damaged?'_worn':''));
+  if(shoulder)add(mark)
+ }
+ if(wear)add('hat_'+pad(cover)+'_back');
+ brush(group,(world?'wx_silk_map_':'wx_silk_')+key+'_'+tier);
+ add('head_'+pad(face));
+ if(beard)add('beard_'+pad(beard));
+ if(hair)add('hair_'+pad(hair)+(wear&&![12,13,14,15,16,17,21,22].includes(cover)?'_tucked':''));
+ if(wear)add('hat_'+pad(cover)+'_front');
+ return group;
+}
+function road(vis,x,lit){
+ const field=scene(vis,'road_'+x.key+(night?'_night':''));
+ const place=div('origin far');field.append(place);brush(place,x.sprite);
+ if(night&&D.sprites[x.sprite+'_light'])brush(place,x.sprite+'_light');
+ brush(place,lit?'wx_tide_lamp':'wx_tide_call');
+ const party=outfit(field,hero,theBook().key,grade,true);party.classList.add('caravan');
+ if(displayLamp)brush(party,'wx_wm_lamp_'+x.key);
+ for(const [pos,bottom,name] of [[70,76,x.town+'　·　'+(lit?x.Party:x.Ask)],[26,82,displayLamp?x.lantern.Name+'随行':'威远散镖队']]){
+  const l=div('maptext',name);l.style.left=pos+'%';l.style.top=bottom+'%';field.append(l)
+ }
+}
+function town(vis,x,lit,move){
+ const sfx=night?'_night':'', board=scene(vis,'square_'+x.key+sfx);
+ const pose=(lit?'glow_':'want_')+x.key;
+ board.append(art('plaza_'+pose+sfx,lit?x.Good:x.Ask,'troupe'));
+ if(lit)board.append(div('cord'),art('light_'+x.key,x.lantern.Name,'pole'));
+ const slots=x.slots.slice();
+ if(night&&x.key==='oasis')slots[1]=['wx_bldg_arena_gate_closed','擂台休场'];
+ slots.forEach(([k,title],i)=>{
+   const el=div('slot s'+i+(k.includes('port_')?' port':''));
+   el.append(art(k+sfx,title),make('span','shingle',title));board.append(el)
+ });
+ for(const [person,left,y,h] of [[night?'lantern':'donkey',279,351,64],[night?'watch':x.key,733,318,68]]){
+  const passer=art('walker_'+person,'','walker');
+  Object.assign(passer.style,{left:left+'px',top:y+'px',height:h+'px',width:h+'px'});board.append(passer)
+ }
+ const visitor=btn('',move,'slot visitor');
+ visitor.append(art(pose+sfx,x.Face),make('span','shingle',lit?x.Face+' · 回礼':x.Ask));board.append(visitor);
+}
+function street(){
+ const x=D.places[city], k=x.key, pick=state[k], lit=!!pick, want=D.products[x.Want], fair=D.products[x.Fair];
+ const [vis,paper]=split();
+ function change(name,play=true){
+   if(!name)delete state[k];else state[k]=name;
+   if(play)cue(name?k:'knot');draw();
+ }
+ const move=()=>lit?leaf(2):change('hands');
+ if(view==='街市')town(vis,x,lit,move);
+ else if(view==='舆图')road(vis,x,lit);
+ else{
+  const fr=div('fig painting');fr.append(art('painting_'+(lit?'glow_':'want_')+k,lit?x.Good:x.Ask,'illustration'));vis.append(fr)
+ }
+ const options=['街市','原画','舆图'].map(name=>[name,()=>{view=name;draw()},view===name]);
+ if(view!=='原画')options.push([night?'看白昼':'看入夜',()=>{night=!night;draw()},night]);
+ options.push(['听'+x.Do,()=>cue(k)]);
+ vis.append(strip(options));
+ vis.append(div('botnote',view==='舆图'?'黄幡报急，红灯开集。行记可以看去处、找货源或回到队伍。':lit?'次日回城　·　'+x.Party+'连开六日　·　点街边的'+x.Face+'看花灯':'解急前　·　城里的黄幡挂六天　·　试试右边三种办法'));
+ paper.append(div('blurb',x.town+'　·　'+x.Face),make('h2','',lit?x.Good:x.Ask),p(lit?x.Back:x.Opening));
+ if(!lit){
+   const cost=({tools:'器械 ',money:'银两 ',medicine:'伤药 '})[x.Cost]+x.Pay;
+   const list=div('actions');
+   list.append(act('送'+want.Name,want.origin+'进货 '+want.Cost+' 两，交到本人手上收 '+(want.Cost+want.Margin+30)+' 两',()=>change('goods')),
+    act('帮忙'+x.Do,cost+'。'+x.Hands+'能省工料。',()=>change('hands')),
+    act('请百工相助','花一张百工帖。去「街坊托付」里能拿到。',()=>change('tally')));
+   paper.append(list,p('街市单卖一包可收 '+(want.Cost+want.Margin+12)+' 两。只做买卖不会动工。','small'));
+ }else{
+   paper.append(p(pick==='goods'?x.Trade:pick==='hands'?'你们'+x.Solve:'行里的老师傅们'+x.Solve,'small'));
+   const offer=div('seal',x.Party+'收'+fair.Name+'　'+(fair.Cost+fair.Margin+16)+' 两');offer.prepend(art('goods_'+x.Fair));
+   paper.append(offer,p('“'+x.Gift+'”　回礼可选补给、额外休整或灯课。','small'),
+   strip([['看当初',()=>change('')],['领'+x.lantern.Name,()=>{displayLamp=true;cue('light');leaf(2)}]],'line'));
+ }
+}
+
+const routes={
+ swift:['争朝夕',d=>'第 '+(8+d.Days)+' 天结束前交差。'],
+ crew:['一个不少',()=> '接活时的同伴全部留在队里，平安回来。'],
+ pair:['两人接招',()=> '一人留下破绽，另一人出手接应。委托期间做成一回。'],
+ rescue:['出手解围',()=> '委托期间成功换位或叫阵，替同伴解围一次。'],
+ chart:['探新路',()=> '在路上新发现一处聚落或据点。'],
+ cargo:['认货路',()=> '交差时带一包出发地的特产，货仍归你。']
+};
+function desk(){
+ const d=D.jobs[job], [vis,paper]=split(), duo=div('diptych');
+ for(const [su,t] of [['','接活时'],['_end','交差后']]){
+  const f=make('figure');f.append(art('job_'+d.key+su,d.Name+' · '+t),make('figcaption','',t));duo.append(f);
+ }
+ const log=div('ledger');
+ log.append(make('b','','第八日接活　·　'+d.titles[contract]+'　'),p(d.Line));
+ vis.append(duo,log);
+ paper.append(div('blurb',d.Person+'　·　'+d.titles.length+' 类委托'),make('h2','',d.Name));
+ paper.append(pick(d.titles.map((name,j)=>[j,name]),contract,'找委托',id=>{contract=+id;branch=null;draw()}));
+ const choices=div('actions');
+ d.Plans.forEach((plan,i)=>{
+  const [name,goal]=routes[plan];
+  const b=act((branch===i?'已应 · ':'')+name,goal(d),()=>{branch=i;cue('tally');draw()});
+  b.setAttribute('aria-pressed',String(branch===i));choices.append(b);
+ });
+ paper.append(choices);
+ if(branch===null){
+  paper.append(p('翻看两种托付，选一桩看看回信。','small'),p('街坊的托付不另外占委托名额。没赶上它，照旧按原来的主约结算。'));
+ }else{
+  paper.append(p(branch?d.Other:d.First));
+  const supplies=d.Supply.map((n,i)=>n?['器械','伤药','弹药'][i]+' +'+n:'').filter(Boolean).join('、');
+  paper.append(p('进任意城镇，点街旁风信。可选百工帖、'+supplies+'或请同伴喝茶。','small'));
+  paper.append(strip([['看百工帖如何用',()=>{delete state[D.places[city].key];view='街市';leaf(0)}]],'line'))
+ }
+}
+const tips=[
+ '一人用「起剑」留下破绽，另一人趁对手还没收势接上。掌灯人可以是其中任何一位。',
+ '先让两位同伴站在相邻的格子里，再让掌灯人出手。打伤护甲也算。',
+ '让掌灯人守在合适的一格，两回合里各打中一次也可以。不必急着凑齐。',
+ '选好回合起点，先赶到两格外再出手。绕一圈回到原地不算。',
+ '这回先出手，等队伍挪动一步，下一次换个位置再打。前后可以是同一目标。',
+ '一次对付两个敌人，或前后打到两个对手，都能点亮金鲤灯。'
+];
+function lamp(){
+ const [vis,paper]=split(), x=D.places[city], d=x.lantern;
+ if(displayLamp)road(vis,x,true);
+ else{
+   const wrap=div();const hero=art('homecoming','灯会图');hero.style.width='100%';wrap.append(hero);vis.append(wrap)
+ }
+ const lights=div('light-rail');
+ lesson.forEach((lamp,j)=>{
+   const b=btn(lamp.Name,()=>{cue('light');city=j;draw()},'',j===city);
+   b.prepend(art('light_'+D.places[j].key));lights.append(b);
+ });
+ vis.append(lights,strip([['看长卷',()=>{displayLamp=false;draw()},!displayLamp],['看行灯',()=>{displayLamp=true;draw()},displayLamp],
+  ['听掌灯',()=>cue('light')],['看武绦',()=>leaf(3)]]));
+ const entry=div('lamp-head'), title=div();title.append(div('blurb',d.Name),make('h2','',d.Title));
+ entry.append(art('light_'+x.key,d.Name),title);paper.append(entry,p(d.Verse),div('seal',d.Rule),p(tips[city]));
+ paper.append(p('回到任意城镇，选定一人和一门合用的全本。带着这门功夫上阵，在一场里做成，战后增加 20 点基础火候。没练成或改选别的灯，不花灯油。','small'));
+ const scene=make('details');scene.append(make('summary','','点亮以后的故事'),p(d.Last));paper.append(scene);
+}
+function fitting(vis,school){
+ const box=div('outfit-board'), people=div('dress');
+ for(let rank=1;rank<=3;rank++){
+  const f=btn('',()=>{grade=rank;cue(rank===3?'master':'knot');silkBody()},'fit',rank===grade);
+  outfit(f,hero,school,rank);
+  f.append(make('span','sign',levels[rank]));people.append(f)
+ }
+ box.append(people);vis.append(box);
+ const controls=strip([['换一人',()=>{hero=(hero+1)%peeps.length;silkBody()}],
+  ['转身',()=>{reverse=!reverse;silkBody()},reverse],['战损',()=>{damaged=!damaged;silkBody()},damaged],
+  ['戴帽',()=>{hat=!hat;silkBody()},hat],['肩饰',()=>{shoulder=!shoulder;silkBody()},shoulder]]);
+ vis.append(controls,div('botnote',peeps[hero][0]+'　·　'+(damaged?'衣甲战损':'衣甲完好')+'　·　选一重细看纹样'));
+}
+function silkBody(){
+ $('body').replaceChildren();
+ const chosen=theBook(), [title,way,verse]=D.styles[chosen.key];
+ const [vis,paper]=split('wear'); fitting(vis,chosen.key);
+ const quota=D.manuals.filter(b=>b.key===chosen.key).length;
+ paper.append(div('blurb',way+'　·　'+quota+' 门功法'),make('h2','',title+'纹'),art('silk_'+chosen.key+'_'+grade,title+levels[grade],'band'),
+   div('seal',levels[grade]),p(verse),p('《'+chosen.name+'》升二重需 '+chosen.xp[0]+' 点火候，再积 '+chosen.xp[1]+' 点升三重。突破还要看人物条件。','small'),
+   p('在角色功法页点腰带，选自动随功、跟随一位或收起。这里可以先看没练到的重数。','small'));
+}
+function silk(){
+ const sub=$('sub');sub.style.display='block';
+ const bar=div('wardrobe'), selector=div('selector');
+ const search=make('input');search.type='search';search.placeholder='查秘籍名，如「归元」';search.setAttribute('aria-label','查秘籍名');search.value=q;
+ const meta=div('mute'), schools=div('rail');
+ function refresh(fromSearch){
+  const found=D.manuals.filter(manual=>!q||manual.name.includes(q)||D.styles[manual.key].slice(0,2).join('').includes(q));
+  if(found.length&&!found.some(m=>m.id===book))book=found[0].id;
+  if(!q&&!D.manuals.some(m=>m.id===book))book=D.manuals[0].id;
+  const select=pick(found.map(m=>[m.id,'《'+m.name+'》　'+D.styles[m.key][0]]),book,'选一本秘籍',id=>{book=id;refresh(false)});
+  select.disabled=!found.length;if(!search.parentNode)selector.append(search);const old=selector.querySelector('select');if(old)old.replaceWith(select);else selector.append(select);
+  meta.textContent=found.length?'收录 '+D.manuals.length+' 门　·　查到 '+found.length+' 门　·　14 纹样，42 件武绦':'没有找到这门功夫。试试「剑法」或「刀」。';
+  if(fromSearch)search.focus();
+  schools.replaceChildren();
+  for(const [k,[title,category]] of Object.entries(D.styles)){
+    const b=btn(title,()=>{book=D.manuals.find(m=>m.key===k).id;q=search.value='';cue('knot');refresh(false)},'',theBook().key===k);
+    b.title=category;b.prepend(art('silk_'+k+'_3'));schools.append(b)
+  }
+  silkBody();
+ }
+ let composing=false;search.oncompositionstart=()=>{composing=true};
+ search.oncompositionend=()=>{composing=false;q=search.value.trim();refresh(true)};
+ search.oninput=()=>{if(!composing){q=search.value.trim();refresh(true)}};
+ bar.append(selector,meta);sub.append(bar,schools);refresh(false);
+}
+leaf(0);
+</script>
+</body>
+</html>

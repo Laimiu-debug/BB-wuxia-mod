@@ -9,6 +9,7 @@ this.wx_shanhai_shield_base <- this.inherit("scripts/items/shields/heater_shield
 	function create()
 	{
 		this.heater_shield.create();
+		::Wuxia.Armory.prepareForgeLook(this);
 		this.m.ItemType = this.m.ItemType | this.Const.Items.ItemType.Named;
 	}
 
@@ -45,11 +46,11 @@ this.wx_shanhai_shield_base <- this.inherit("scripts/items/shields/heater_shield
 		this.m.WX_ExpectedIcon <- this.m.Icon;
 		if ("BeastCraft" in ::Wuxia && "bindTraitMethods" in ::Wuxia.BeastCraft)
 			::Wuxia.BeastCraft.bindTraitMethods(this);
-		if ("BeastCraft" in ::Wuxia) ::Wuxia.BeastCraft.bindTraitMethods(this);
 	}
 
 	function updateVariant()
 	{
+		if (!::Wuxia.Armory.hasForgeLook(this)) return this.heater_shield.updateVariant();
 		if (this.m.GearID != "" && (this.m.GearID in ::Wuxia.Config.ShanHaiGear))
 		{
 			local cfg = ::Wuxia.Config.ShanHaiGear[this.m.GearID];

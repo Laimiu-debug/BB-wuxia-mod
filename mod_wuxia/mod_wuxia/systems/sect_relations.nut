@@ -281,10 +281,8 @@
 	return ::Wuxia.SectRelations.isSectKnown(_sectID);
 };
 
-::Wuxia.SectRelations.addRelation <- function( _sectID, _delta, _fromRipple = false )
+::Wuxia.SectRelations.relationOutcome <- function( _sectID, _delta, _fromRipple = false )
 {
-	if (!(_sectID in ::Wuxia.Config.Sects)) return 0;
-	::Wuxia.SectRelations.discoverSect(_sectID);
 	local adjDelta = _delta;
 	// Retinue Negotiator (`茶楼折冲客`) grants +20% positive sect standing gain!
 	if (!_fromRipple && adjDelta > 0 && "World" in getroottable() && ::World != null && ("Retinue" in ::World) && ::World.Retinue != null && ::World.Retinue.hasFollower("follower.negotiator"))
@@ -292,12 +290,21 @@
 		adjDelta = ::Math.max(adjDelta + 1, ::Math.round(adjDelta * 1.20).tointeger());
 	}
 	// Origin rule: `初走江湖` (`scenario.wx_jianghu_start`) grants +10% positive sect standing gain!
-	if (!_fromRipple && adjDelta > 0 && "World" in getroottable() && ::World != null && ("Assets" in ::World) && ::World.Assets != null && ::World.Assets.getOrigin() != null && ::World.Assets.getOrigin().getID() == "scenario.wx_jianghu_start")
+	if (!_fromRipple && adjDelta > 0 && "World" in getroottable() && ::World != null && ("Assets" in ::World) && ::Wuxia.hasMember(::World.Assets, "getOrigin") && ::World.Assets.getOrigin() != null && ::World.Assets.getOrigin().getID() == "scenario.wx_jianghu_start")
 	{
 		adjDelta = ::Math.max(adjDelta + 1, ::Math.round(adjDelta * 1.10).tointeger());
 	}
 	local cur = ::Wuxia.SectRelations.getRelation(_sectID);
 	local next = ::Math.max(-100, ::Math.min(100, cur + adjDelta));
+	return { Next = next, Gain = next - cur, Adjusted = adjDelta };
+};
+
+::Wuxia.SectRelations.addRelation <- function( _sectID, _delta, _fromRipple = false )
+{
+	if (!(_sectID in ::Wuxia.Config.Sects)) return 0;
+	this.discoverSect(_sectID);
+	local result = this.relationOutcome(_sectID, _delta, _fromRipple);
+	local next = result.Next, adjDelta = result.Adjusted;
 	if ("World" in getroottable() && ::World != null && ("Flags" in ::World) && ::World.Flags != null)
 		::World.Flags.set(::Wuxia.SectRelations.getFlagKey(_sectID), next);
 
@@ -748,6 +755,13 @@
 	if (_town == null) return result;
 
 	local reg = ::Wuxia.SectRelations.getSettlementRegion(_town);
+	if (::Wuxia.hasWorldField("Flags") && ::World.Flags.has("wx_study_guest")
+		&& ::World.Flags.getAsInt("wx_study_at") == _town.getID()
+		&& ::World.getTime().Days <= ::World.Flags.getAsInt("wx_study_until"))
+	{
+		local guest = ::World.Flags.get("wx_study_guest");
+		if (guest in ::Wuxia.Config.Sects) result[guest] <- "酒保引见";
+	}
 	local regPool = [];
 	local roamPool = [];
 	foreach (sid, sDef in ::Wuxia.Config.Sects)
@@ -852,6 +866,18 @@
 	return { Ok = false, Reason = "须亲临该派大地图【独立山门/山庄】，或在城池【迎客酒肆 · 二楼茶座】偶遇传人方能当面请教。" };
 };
 
+// Preview and purchase must use the same moral reputation threshold.
+::Wuxia.SectRelations.askingRelation <- function( _sect, _offer )
+{
+	if (_offer.MinRel >= 45 && ::Wuxia.hasWorldField("Assets"))
+	{
+		local rep = ::World.Assets.getMoralReputation();
+		if (_sect.Alignment == "righteous" && rep < 25) return _offer.MinRel + 12;
+		if (_sect.Alignment == "outlaw" && rep > 75) return _offer.MinRel + 8;
+	}
+	return _offer.MinRel;
+};
+
 ::Wuxia.SectRelations.teaHouseBuyManual <- function( _sectID, _manualID )
 {
 	if (!(_sectID in ::Wuxia.Config.Sects))
@@ -871,22 +897,8 @@
 		return { ok = false, reason = "该宗门未传授此部秘籍。" };
 
 	local rel = ::Wuxia.SectRelations.getRelation(_sectID);
-	local reqRel = offer.MinRel;
-	local moralNote = "";
-	if (offer.MinRel >= 45 && "World" in getroottable() && ::World != null && ::World.Assets != null)
-	{
-		local moral = ::World.Assets.getMoralReputation();
-		if (sect.Alignment == "righteous" && moral < 25)
-		{
-			reqRel += 12;
-			moralNote = "（因义社凶名在外，名门正派心存戒备，镇派秘籍门槛提高 +12）";
-		}
-		else if (sect.Alignment == "outlaw" && moral > 75)
-		{
-			reqRel += 8;
-			moralNote = "（因义社侠名过盛，绿林邪派疑心重重，秘籍门槛提高 +8）";
-		}
-	}
+	local reqRel = this.askingRelation(sect, offer);
+	local moralNote = reqRel == offer.MinRel ? "" : (sect.Alignment == "righteous" ? "（义社凶名在外，门槛 +12）" : "（侠名过盛，绿林戒备，门槛 +8）");
 	if (rel < reqRel)
 		return { ok = false, reason = "与【" + sect.Name + "】交情不足（需 ≥" + reqRel + "，当前 " + rel + "）" + moralNote + "，可先奉茗论交或演武拆招。" };
 
@@ -976,7 +988,125 @@
 	};
 };
 
-::Wuxia.SectRelations.teaHouseSpar <- function( _sectID, _mode )
+// Quotes contain no engine objects. On confirmation resolve the same actor,
+// slot, manual, progress and venue again before rolling, charging or starting a cooldown.
+::Wuxia.SectRelations.lessonChoices <- function( _sectID, _mode, _meet, _ticket = null )
+{
+	local spar = _mode == "spar", gate = _meet.AtSanctum;
+	local manuals = {};
+	foreach (m in ::Wuxia.Config.Sects[_sectID].ShopManuals) manuals[m.ManualID] <- true;
+	local out = [], skipped = 0;
+	local winExp = !spar ? 160 : (gate ? 60 : 40), studyExp = gate ? 85 : 65;
+	local winStanding = spar ? this.relationOutcome(_sectID, gate ? 15 : 12).Gain : 0;
+	local studyStanding = spar ? this.relationOutcome(_sectID, gate ? 10 : 7).Gain : 0;
+	local tuition = gate ? 75 : 55;
+	local askStanding = spar ? this.relationOutcome(_sectID, gate ? 6 : 3).Gain : 0;
+	local pairStanding = spar ? this.relationOutcome(_sectID, gate ? 7 : 4).Gain : 0;
+	local roster = ::World.getPlayerRoster();
+	if (roster != null) foreach (bro in roster.getAll())
+	{
+		if (bro == null || !bro.isAlive()) continue;
+		local c = ::Wuxia.Slots.getContainer(bro);
+		if (c == null) continue;
+		local props = bro.getCurrentProperties();
+		local score = ::Math.floor(props.getMeleeSkill()) + ::Math.floor(props.getBravery() * 0.5);
+		local chance = ::Math.max(0, ::Math.min(100, (score - 69) * 5));
+		local entries = [];
+		local mark = spar ? ::Wuxia.Mastery.lessonMark(bro) : 0;
+		foreach (index, slot in c.m.Slots)
+		{
+			if (slot == null || slot.ManualID == null) continue;
+			local check = ::Wuxia.Mastery.checkInfusionSlot(bro, c, index);
+			if (!check.Ok) { ++skipped; continue; }
+			local def = check.Def;
+			local bonus = "Traits" in ::Wuxia ? ::Wuxia.Traits.getMasteryBonusMult(bro, def) : 0.0;
+			local room = ::Wuxia.Mastery.remainingLessonExp(slot, def);
+			if (room <= 0) { ++skipped; continue; }
+			local req = ::Wuxia.Mastery.checkRequirements(bro, def);
+			local key = _sectID + "/" + _mode + "/" + gate + "/" + ::World.getTime().Days + "/"
+				+ winStanding + "/" + studyStanding + "/" + askStanding + "/" + pairStanding + "/" + mark + "/"
+				+ room + "/" + req.Met + "/"
+				+ bro.getID() + "/" + index + "/" + slot.ManualID + "/" + slot.Tier + "/" + slot.Exp + "/" + bonus + "/" + chance;
+			if (_ticket != null)
+			{
+				if (key != _ticket) continue;
+				return { ok = true, Actor = bro, Slot = index, Def = def, Score = score,
+					WinExp = winExp, StudyExp = studyExp, Tuition = tuition, Room = room, Bonus = bonus, Mark = mark };
+			}
+			local next = def.Levels[slot.Tier].ExpNeeded;
+			local win = ::Wuxia.Mastery.applyMasteryBonus(winExp, bonus);
+			local study = ::Wuxia.Mastery.applyMasteryBonus(studyExp, bonus);
+			local card = ::Wuxia.UI.buildManualShowcaseCard(def.ID);
+			entries.push({
+				ticket = key, name = def.Name, localStyle = slot.ManualID in manuals,
+				icon = card != null ? card.icon : "", art = card != null ? card.overlayIcon : "",
+				askExp = ::Math.min(room, ::Wuxia.Mastery.applyMasteryBonus(tuition, bonus)),
+				room = room, category = def.Category, finalGate = !req.Met,
+				tier = slot.Tier, exp = slot.Exp, need = next,
+				gateHint = slot.Tier >= 2 && !req.Met && req.Missing.len() ? req.Missing[0] : "",
+				winExp = ::Math.min(room, win), studyExp = ::Math.min(room, study),
+				limited = (spar ? (chance > 0 && room < win) || (chance < 100 && room < study) : room < win)
+			});
+		}
+		if (entries.len()) out.push({
+			name = bro.getName(), chance = chance, books = entries, pair = mark,
+			portrait = ::Wuxia.hasMember(bro,"getImagePath") ? bro.getImagePath() : "",
+			level = ::Wuxia.hasMember(bro,"getLevel") ? bro.getLevel() : 1
+		});
+	}
+	if (_ticket != null) return { ok = false, reason = "人选、功法或火候已经变化，请重新挑选。未扣银两与次数。" };
+	if (!out.len()) return { ok = false, reason = "无人可受教。须装入尚能提升的完整功法，大成、封存、残本或已卡在三重门槛的功法均不可选。" };
+	local verse = (::World.getTime().Days + _sectID.len() + _meet.PlaceName.len()) % 3;
+	return { ok = true, students = out, skipped = skipped, winRelation = winStanding, studyRelation = studyStanding,
+		askRelation = askStanding, pairRelation = pairStanding, venue = _meet.PlaceName, atGate = gate,
+		school = ::Wuxia.Config.Sects[_sectID].Name, banner = this.getSanctumBannerUIPath(_sectID), verse = verse };
+};
+
+// Share one finite lesson. Transfer only unused BASE points, then apply each
+// student's own talent once. A small remaining cap cannot eat the other seat.
+::Wuxia.SectRelations.lessonShare <- function( _student, _half )
+{
+	local used = ::Math.min(_half, _student.Room);
+	while (used > 1 && ::Wuxia.Mastery.applyMasteryBonus(used - 1, _student.Bonus) >= _student.Room)
+		--used;
+	return used;
+};
+
+::Wuxia.SectRelations.pairLesson <- function( _sectID, _meet, _first, _second )
+{
+	local half = _meet.AtSanctum ? 40 : 30;
+	local left = this.lessonShare(_first, half), right = this.lessonShare(_second, half);
+	local a = left + (half - right), b = right + (half - left);
+	local match = _first.Mark != 0 && _first.Mark == -_second.Mark;
+	local delta = (match ? 7 : 4) + (_meet.AtSanctum ? 3 : 0);
+	local enemy = "", scene = "strike";
+	if (match)
+	{
+		local memory = _first.Actor.getFlags();
+		if (memory.has("wx_lesson_scene")) scene = memory.get("wx_lesson_scene");
+		if (memory.has("wx_lesson_rival")) enemy = memory.get("wx_lesson_rival");
+	}
+	return {
+		ok = true, retell = match, firstOpened = _first.Mark > 0, opponent = enemy, scene = scene,
+		firstBase = a, secondBase = b, pool = 2 * half, delta = delta,
+		relation = this.relationOutcome(_sectID, delta).Gain,
+		firstExp = ::Math.min(_first.Room, ::Wuxia.Mastery.applyMasteryBonus(a, _first.Bonus)),
+		secondExp = ::Math.min(_second.Room, ::Wuxia.Mastery.applyMasteryBonus(b, _second.Bonus))
+	};
+};
+
+::Wuxia.SectRelations.pairPreview <- function( _sectID, _meet, _first, _second )
+{
+	if (typeof _first != "string" || typeof _second != "string") return { ok = false, reason = "请各择一门功法。" };
+	local a = this.lessonChoices(_sectID, "spar", _meet, _first);
+	if (!a.ok) return a;
+	local b = this.lessonChoices(_sectID, "spar", _meet, _second);
+	if (!b.ok) return b;
+	if (a.Actor.getID() == b.Actor.getID()) return { ok = false, reason = "合练需两名不同的同伴。" };
+	return this.pairLesson(_sectID, _meet, a, b);
+};
+
+::Wuxia.SectRelations.teaHouseSpar <- function( _sectID, _mode, _ticket = null, _partner = null )
 {
 	if (!(_sectID in ::Wuxia.Config.Sects))
 		return { ok = false, reason = "未找到该江湖宗门。" };
@@ -1017,66 +1147,124 @@
 	if (cd > 0)
 		return { ok = false, reason = "近日已与该派切磋印证，需潜心体悟 " + cd + " 日后再行拆招。" };
 
-	local bros = (::World.getPlayerRoster() != null) ? ::World.getPlayerRoster().getAll() : [];
-	local bestBro = null;
-	local bestScore = -1;
-	foreach (b in bros)
+	local paired = _mode == "duo", ask = _mode == "ask", gate = meet.AtSanctum;
+	if ((!paired && !ask && _mode != "spar") || typeof _ticket != "string")
+		return { ok = false, reason = "请选择登台者与拆招功法。" };
+	local lesson = this.lessonChoices(_sectID, "spar", meet, _ticket);
+	if (!lesson.ok) return lesson;
+	local student = lesson.Actor, second = null, offer = null;
+	if (paired)
 	{
-		if (b == null || !b.isAlive()) continue;
-		local cp = b.getCurrentProperties();
-		local sc = cp.getMeleeSkill() + ::Math.floor(cp.getBravery() * 0.5);
-		if (sc > bestScore) { bestScore = sc; bestBro = b; }
+		if (typeof _partner != "string") return { ok = false, reason = "请邀一位同伴合练。" };
+		second = this.lessonChoices(_sectID, "spar", meet, _partner);
+		if (!second.ok) return second;
+		if (second.Actor.getID() == student.getID()) return { ok = false, reason = "请换一位同伴合练。" };
+		offer = this.pairLesson(_sectID, meet, lesson, second);
 	}
-	if (bestBro == null)
-		return { ok = false, reason = "麾下暂无可登台拆招之侠客。" };
-
-	::World.Flags.set("wx_tea_spar_" + _sectID, ::World.getTime().Days);
-	local strongWin = (bestScore + ::Math.rand(1, 20) >= 90);
-	local oldRel = ::Wuxia.SectRelations.getRelation(_sectID);
-	local expGain = (strongWin ? 65 : 40) + (meet.AtSanctum ? 20 : 0);
-	local newRel = ::Wuxia.SectRelations.addRelation(_sectID, (strongWin ? 12 : 7) + (meet.AtSanctum ? 3 : 0));
-	local relGain = newRel - oldRel;
-
-	if ("Mastery" in ::Wuxia && "grantFlatExpToEquipped" in ::Wuxia.Mastery)
+	local strongWin = !paired && !ask && lesson.Score + ::Math.rand(1, 20) >= 90;
+	local points = paired ? offer.firstBase : (ask ? lesson.Tuition : (strongWin ? lesson.WinExp : lesson.StudyExp));
+	local gain = ::Wuxia.Mastery.addExpToSlot(student, lesson.Slot, points, true);
+	if (!("ExpGained" in gain) || gain.ExpGained <= 0)
+		return { ok = false, reason = "该门功法无法继续受教，未消耗拆招机会。" };
+	local gainB = null;
+	if (paired)
 	{
-		::Wuxia.Mastery.grantFlatExpToEquipped(bestBro, expGain);
-	}
-	else
-	{
-		local cont = ::Wuxia.Slots.getContainer(bestBro);
-		if (cont != null)
+		gainB = ::Wuxia.Mastery.addExpToSlot(second.Actor, second.Slot, offer.secondBase, true);
+		if (offer.retell)
 		{
-			for (local si = 0; si < cont.m.Slots.len(); si = ++si)
-			{
-				if (cont.m.Slots[si].ManualID != null && cont.m.Slots[si].Tier > 0)
-					::Wuxia.Mastery.addExpToSlot(bestBro, si, expGain);
-			}
+			::Wuxia.OldFriends.closeLesson(student,second.Actor);
+			student.getFlags().set("wx_lesson_pair", 0);
+			second.Actor.getFlags().set("wx_lesson_pair", 0);
 		}
 	}
-
-	local sparMsg = bestBro.getName() + " 于【" + meet.PlaceName + "】演武坪与【" + sect.Name + "】高手拆招印证，" + (strongWin ? "招式精妙引满堂喝彩" : "点到为止互有启发") + "！交情 +" + relGain + "（→ " + newRel + "），全身已装功法历练 +" + expGain + "！";
+	::World.Flags.set("wx_tea_spar_" + _sectID, ::World.getTime().Days);
+	local delta = paired ? offer.delta : ((ask ? 3 : (strongWin ? 12 : 7)) + (gate ? 3 : 0));
+	local oldRel = this.getRelation(_sectID), newRel = this.addRelation(_sectID, delta);
+	local relGain = newRel - oldRel;
+	local name = student.getName(), friend = paired ? second.Actor.getName() : "";
+	local title = strongWin ? "先得一手" : "一招之外";
+	local story = "";
+	if (paired && offer.retell)
+	{
+		title = "说回那一仗";
+		local lead = offer.firstOpened ? name : friend, follow = offer.firstOpened ? friend : name;
+		local enemy = offer.opponent != "" ? offer.opponent : "对手";
+		if (offer.scene == "step")
+		{
+			title = "退路";
+			story = gate ? lead + "在校场上划出三步。" + follow + "这回没有往后退，反倒绕到对面。「这一回，我掩你。」"
+				: lead + "把一颗花生推到杯后。" + follow + "伸手移开杯前的另一颗。「那天要是再晚一步，我就走不了了。」";
+		}
+		else if (offer.scene == "cover")
+		{
+			title = "背后有人";
+			story = gate ? follow + "在沙地上画了两双脚印。「让开那半步，我才看见你站在哪儿。」"
+				+ lead + "笑着把脚印踩平。「再来。下回换你在后头接我。」"
+				: "拿两只茶盏比划那天的阵势。" + follow + "刚把空盏撤下，" + lead
+				+ "就把满的推了过去，分毫不差。「那天你也是这么快。」";
+		}
+		else if (offer.scene == "challenge")
+		{
+			title = "那一嗓子";
+			story = gate ? "校场上，" + lead + "刚喊出半声，" + follow
+				+ "已经到了安全地方。教头点了点头。「这回，听见了。」"
+				: follow + "学着" + lead + "当时叫阵的腔调，才开口半桌人都回了头。"
+				+ "两人相视大笑。「难怪连那" + enemy + "也撇下我，直盯着你。」";
+		}
+		else story = "「" + lead + "一出手，那" + enemy + "便露了破绽。" + follow + "，当时你看见了什么？」"
+			+ (gate ? "两人换了位置，又将那一合走了一遍。" : "两双筷子在桌上换了个位置。掌柜忘了收碗，站着听完了这一仗。");
+	}
+	else if (paired)
+	{
+		title = gate ? "两人一势" : "隔桌递招";
+		story = gate ? "两人脚下各有一片落叶。起初各练各的，直到一人退下，另一人恰好补上，风才卷走了两片叶。"
+			: "「方才你快了半拍。」一双筷子轻敲碗沿，另一双刚好接住。等茶凉了，两人已经用不着数拍子了。";
+	}
+	else if (ask)
+	{
+		title = gate ? "松下授意" : "一盏茶的工夫";
+		story = gate ? "前辈指着石阶上两道深浅不同的脚印。「心里越急，脚下越重。」再走一遍，松针只动了两根。"
+			: "前辈把茶斟到杯沿，让" + name + "端着走了三趟。头一趟洒了半盏，末一趟，水面上的灯影都没碎。";
+	}
+	else if (strongWin)
+		story = gate ? "两人同时收势。一片银杏叶从前辈肩头滑落，场边才响起一阵喝彩。" :
+			"筷尖停在茶盏上方。对座的门人先笑起来，把最后一碟花生推到了" + name + "跟前。「这回我请。」";
+	else
+		story = gate ? "连退三步，鞋跟已经挨着石栏。前辈却让众人都来看那第三步。「前两步是慌，末一步才是功夫。」" :
+			"只听一声脆响，筷子落在地上。" + name + "弯腰去捡，忽然看见了桌下那半步。这一招倒没白输。";
+	local line = function(who, def, earned)
+	{
+		return who + "《" + def.Name + "》火候 +" + earned.ExpGained
+			+ (earned.Advanced ? "，升至第 " + earned.NewTier + " 重" : (earned.BlockedByReq ? "，尚缺突破条件" : ""));
+	};
+	local sparMsg = line(name, lesson.Def, gain) + "。";
+	if (paired) sparMsg += line(friend, second.Def, gainB) + "。";
+	sparMsg += sect.Name + "交情 +" + relGain + "。";
 	return {
-		ok       = true,
-		message  = sparMsg,
+		ok = true, message = sparMsg,
 		showcase = {
-			kind         = "spar",
-			outcome      = strongWin ? "crit" : "success",
-			title        = strongWin ? "演武拆招 · 满堂喝彩！" : "点到拆招 · 以武会友",
-			subtitle     = meet.PlaceName + " · " + sect.Name + "演武印证",
-			broName      = bestBro.getName(),
-			broImagePath = ::Wuxia.hasMember(bestBro, "getImagePath") ? bestBro.getImagePath() : "",
-			strongWin    = strongWin,
-			verdict      = strongWin ? "技惊四座 · 满堂喝彩" : "点到为止 · 互有启发",
-			relGain      = relGain,
-			newRel       = newRel,
-			expGain      = expGain,
-			message      = sparMsg
+			kind = "spar", outcome = (strongWin || gain.Advanced || (paired && gainB.Advanced)) ? "crit" : "success",
+			title = title, subtitle = meet.PlaceName + " · " + sect.Name, atGate = gate, practiceMode = _mode,
+			manualName = lesson.Def.Name, broName = name, story = story,
+			rescued = paired && offer.retell && (offer.scene == "cover" || offer.scene == "challenge" || offer.scene == "step"),
+			newForm = gain.Advanced ? ::Wuxia.Teamwork.breakthrough(lesson.Def.ID, gain.NewTier) : "",
+			mateForm = paired && gainB.Advanced ? ::Wuxia.Teamwork.breakthrough(second.Def.ID, gainB.NewTier) : "",
+			broImagePath = ::Wuxia.hasMember(student, "getImagePath") ? student.getImagePath() : "",
+			strongWin = strongWin, verdict = paired ? (offer.retell ? "故招重演" : "同袍合练") :
+				(ask ? "静心请教" : (strongWin ? "胜出" : "得了指点")),
+			ritualCaption = paired ? (offer.retell && offer.scene != "strike" ? "你让半步，我接一程" : "一人递招，一人应声") : (ask ? "放慢一式，静听指点" : "来，请出招"),
+			relGain = relGain, newRel = newRel, expGain = gain.ExpGained, message = sparMsg,
+			nextTier = gain.Advanced ? gain.NewTier : 0, blocked = gain.BlockedByReq,
+			mateName = friend, mateManual = paired ? second.Def.Name : "",
+			mateImage = paired && ::Wuxia.hasMember(second.Actor, "getImagePath") ? second.Actor.getImagePath() : "",
+			mateExp = paired ? gainB.ExpGained : 0, mateTier = paired && gainB.Advanced ? gainB.NewTier : 0,
+			mateBlocked = paired && gainB.BlockedByReq,
+			remainingDays = this.getTeaCooldownLeft("spar", _sectID, 5)
 		}
 	};
 };
 
-// Tavern Rumor Inquiry (`打探山门与丹道秘闻`): reveals 1 undiscovered Sect Sanctum on the map (or 1 undiscovered Alchemy Formula if all sanctums found!)
-::Wuxia.SectRelations.tavernInquireRumor <- function()
+::Wuxia.SectRelations.tavernInquireRumor <- function( _request = null )
 {
 	local town = ::Wuxia.SectRelations.getCurrentTown();
 	if (town == null)
@@ -1091,14 +1279,25 @@
 		return { ok = false, reason = "请酒保与行脚客饮酒打探需纹银 " + cost + " 两。" };
 
 	::Wuxia.SectRelations.ensureWorldSectSanctums();
+	local sought = null;
+	if (_request != null)
+	{
+		local aim = ::Wuxia.StudyRoad.current();
+		sought = ::Wuxia.StudyRoad.tavern(aim, town, this.getTownTeaHouseSeats(town));
+		if (sought == null || sought.mark != _request)
+			return { ok = false, reason = "线索已有变化，未花酒资。请重看行记。" };
+		if (sought.invite) return ::Wuxia.StudyRoad.invite(town, sought.sid, cost);
+	}
 	local hiddenSanctums = [];
 	foreach (sid, eid in ::Wuxia.SectRelations.AnchorCache.SectToSanctumID)
 	{
 		local ent = ::World.getEntityByID(eid);
-		if (ent != null && ent.isAlive() && !ent.isDiscovered())
+		if (ent != null && ent.isAlive() && !ent.isDiscovered() && (sought == null || sid == sought.sid))
 			hiddenSanctums.push({ sid = sid, ent = ent });
 	}
 
+	if (sought != null && hiddenSanctums.len() == 0)
+		return { ok = false, reason = "打听不到这座山门，酒钱原数奉还。" };
 	if (hiddenSanctums.len() > 0)
 	{
 		::World.Assets.addMoney(-cost);
@@ -1279,7 +1478,8 @@
 	else if (::Wuxia.hasWorldField("FactionManager"))
 	{
 		local faction = ::World.FactionManager.getFaction(_party.getFaction());
-		isOutlaw = faction != null && (faction.getType() == ::Const.FactionType.Bandits || faction.getType() == ::Const.FactionType.OrientalBandits);
+		isOutlaw = faction != null && (faction.getType() == ::Const.FactionType.Bandits ||
+			("OrientalBandits" in ::Const.FactionType && faction.getType() == ::Const.FactionType.OrientalBandits));
 	}
 	if (isOutlaw && ::Wuxia.hasWorldField("Flags"))
 	{

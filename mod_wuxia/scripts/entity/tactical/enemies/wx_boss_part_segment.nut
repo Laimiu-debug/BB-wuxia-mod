@@ -14,6 +14,8 @@ this.wx_boss_part_segment <- this.inherit("scripts/entity/tactical/enemies/unhol
 	function onInit()
 	{
 		this.unhold.onInit();
+		// Inert targets are still attackable, but have no initiative slot or AI turn.
+		this.m.IsActingEachTurn = false;
 		this.m.XP = 0;
 		local b = this.m.BaseProperties;
 		b.ActionPoints = 0;
@@ -71,9 +73,9 @@ this.wx_boss_part_segment <- this.inherit("scripts/entity/tactical/enemies/unhol
 				::Wuxia.ShanHaiMultiBody.onSegmentArmorBroken(master, this.m.WX_PartKey, this.getName());
 			}
 			// Forward post-armor vitality shock to Master Boss (`同命真龙躯`)
-			if (_hitInfo != null && ("DamageRegular" in _hitInfo) && _hitInfo.DamageRegular > 0 && this.getArmor(::Const.BodyPart.Body) <= 40)
+			if (_hitInfo != null && _hitInfo.DamageInflictedHitpoints > 0 && this.getArmor(::Const.BodyPart.Body) <= 40)
 			{
-				local xfer = ::Math.max(4, ::Math.floor(_hitInfo.DamageRegular * 0.75));
+				local xfer = ::Math.floor(_hitInfo.DamageInflictedHitpoints * 0.75);
 				if (master.getHitpoints() > xfer + 1)
 					master.setHitpoints(master.getHitpoints() - xfer);
 				else

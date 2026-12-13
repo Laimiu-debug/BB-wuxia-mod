@@ -49,6 +49,38 @@
 	return _skills.getSkillByID("special.wx_shanhai_boss_trait");
 };
 
+// Some native scenario and reinforcement paths skip the player's combat-start
+// callbacks for hostiles. Claim once, on a live map, before initiative is sorted.
+::Wuxia.ShanHai.claimDeployment <- function( _actor )
+{
+	if (!::Wuxia.ShanHaiMultiBody.isLiveMap(_actor) || !("WX_Duel" in _actor.m)) return true;
+	local d = _actor.m.WX_Duel;
+	if ("Deployed" in d && d.Deployed) return false;
+	d.Deployed <- true;
+	return true;
+};
+
+::Wuxia.ShanHai.deployBoss <- function( _actor )
+{
+	if (_actor == null || !("WX_Duel" in _actor.m) || !::Wuxia.ShanHaiMultiBody.isLiveMap(_actor) || !_actor.isAlive()) return;
+	local d = _actor.m.WX_Duel;
+	if ("Deployed" in d && d.Deployed) return;
+	local trait = _actor.getSkills().getSkillByID(this.BespokeBossSpecs[d.ID].TraitID);
+	if (trait == null) return;
+	trait.onCombatStarted();
+	_actor.getSkills().update();
+};
+
+::Wuxia.ShanHai.deployBosses <- function()
+{
+	local list = [];
+	foreach (side in ::Tactical.Entities.getAllInstances()) foreach (a in side)
+		if (a != null && "WX_Duel" in a.m) list.push(a);
+	// Do not grow the engine's collection during its enumeration.
+	foreach (a in list) this.deployBoss(a);
+	::Wuxia.BossGuide.track(list);
+};
+
 ::Wuxia.ShanHai.initBossEntity <- function( _actor, _bossID )
 {
 	if (_actor == null || !(_bossID in ::Wuxia.Config.ShanHaiBosses)) return;
@@ -135,6 +167,7 @@
 ::Wuxia.ShanHai.dropBossCore <- function( _bossID, _tile, _bossActor = null, _killer = null, _fatalityType = 0 )
 {
 	if (!(_bossID in ::Wuxia.Config.ShanHaiBosses)) return;
+	if (_bossActor != null && "m" in _bossActor && "WX_Trial" in _bossActor.m) return;
 	local cfg = ::Wuxia.Config.ShanHaiBosses[_bossID];
 
 	if (::Wuxia.hasWorldField("Flags"))
@@ -343,6 +376,7 @@
 {
 	if (_item == null || !(_gearID in ::Wuxia.Config.ShanHaiGear)) return;
 	local cfg = ::Wuxia.Config.ShanHaiGear[_gearID];
+	if (!_onDeserializeOnly) ::Wuxia.Armory.prepareForgeLook(_item);
 	local prefix = (cfg.Kind == "helmet") ? "armor.head." : ((cfg.Kind == "shield") ? "shield." : "armor.body.");
 	_item.m.ID = prefix + cfg.ID;
 	if (!_onDeserializeOnly)
@@ -509,7 +543,12 @@
 		local duels = ::Wuxia.BossDuels;
 		if (!(_bossID in duels.Rules)) return hint;
 		local r = duels.Rules[_bossID];
-		return hint + " 【" + r.Title + "】" + duels.Cues[r.Start] + "，首领行动前换同伴" + duels.Cues[r.Follow] + "，可压制一招。";
+		local key = r.Move.slice(8);
+		local moveName = ("ShanHaiBossMoves" in ::Wuxia && key in ::Wuxia.ShanHaiBossMoves) ? ::Wuxia.ShanHaiBossMoves[key].Name : "";
+		if (moveName == "" && "KineticVFX" in ::Wuxia && "BossProfiles" in ::Wuxia.KineticVFX && key in ::Wuxia.KineticVFX.BossProfiles)
+			moveName = ::Wuxia.KineticVFX.BossProfiles[key].title;
+		return hint + " 【" + r.Title + "】" + duels.Cues[r.Start] + "，首领行动前换同伴" + duels.Cues[r.Follow]
+			+ (moveName == "" ? "，可压制一招。" : "，压制《" + moveName + "》。");
 	}
 	local cfg = ::Wuxia.Config.ShanHaiBosses[_bossID];
 	local mech = ("Mechanics" in cfg && cfg.Mechanics != null) ? cfg.Mechanics : {};

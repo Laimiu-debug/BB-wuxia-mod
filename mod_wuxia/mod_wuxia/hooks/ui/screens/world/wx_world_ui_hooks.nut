@@ -14,7 +14,7 @@
 		try
 		{
 			if (this.m.JSHandle != null && ("SectRelations" in ::Wuxia) && ("getAllActiveSanctumQuests" in ::Wuxia.SectRelations))
-				this.m.JSHandle.asyncCall("wxUpdateSectQuestTracker", ::Wuxia.SectRelations.getAllActiveSanctumQuests());
+				this.m.JSHandle.asyncCall("wxUpdateSectQuestTracker", ::Wuxia.StudyRoad.tracker());
 		}
 		catch (_e) {}
 	};
@@ -60,6 +60,67 @@
 ::Wuxia.HooksMod.hook("scripts/ui/screens/world/modules/world_town_screen/town_tavern_dialog_module", function( q )
 {
 	::Wuxia.UI.attachSectTeaHouseRPCs(q, true, false);
+});
+
+// Local letters use the main town window. Even a village without a tavern
+// can take a reply. They coexist with contracts and independent sect quests.
+::Wuxia.HooksMod.hook("scripts/ui/screens/world/modules/world_town_screen/town_main_dialog_module", function( q )
+{
+	q.WX_wayTown <- function( _args )
+	{
+		local town = ::Wuxia.SectRelations.getCurrentTown();
+		if (town == null) return { ok = false, note = "已经离城。" };
+		local result = ::Wuxia.Gazetteer.handle(town, _args);
+		if (_args[0] != "open")
+		{
+			result.assets <- ("Parent" in this.m && this.m.Parent != null && ::Wuxia.hasMember(this.m.Parent, "queryAssetsInformation"))
+				? this.m.Parent.queryAssetsInformation() : ::UIDataHelper.convertAssetsInformationToUIData();
+			local screen = ::World.State.getWorldScreen();
+			if (screen != null) screen.WX_PushSectQuestTracker();
+		}
+		::Wuxia.UI.playShowcaseSound("toast" in result && result.toast ? "wx_cross_cups" :
+			(_args[0] == "pin" ? "letter_seal" : "leaf_turn"));
+		return result;
+	};
+
+	q.WX_turnLetter <- function( _args = null )
+	{
+		return ::Wuxia.UI.playShowcaseSound("leaf_turn");
+	};
+
+	q.WX_postHouse <- function( _args = null )
+	{
+		local town = ::Wuxia.SectRelations.getCurrentTown();
+		if (town == null) return { ok = false, reason = "请进城后再交信。" };
+		local office = ::Wuxia.Courier;
+		if (_args == null)
+		{
+			local sign = office.signboard(town);
+			sign.plaques <- ::Wuxia.Streets.plaques(town);
+			sign.marketDay <- ::World.getTime().Days;
+			return sign;
+		}
+		if (_args.len() == 1 && _args[0] == "open")
+		{
+			::Wuxia.UI.playShowcaseSound("leaf_turn");
+			return office.open(town);
+		}
+		local slip = office.act(town, _args);
+		local sheet = office.open(town);
+		if (slip == null)
+		{
+			sheet.reason <- "信差已换过签条。请看一眼手里的信。";
+			return sheet;
+		}
+		sheet.slip <- slip;
+		::Wuxia.UI.playShowcaseSound(_args[0] == "silver" ? "letter_coins" :
+			(_args[0] == "pass" || _args[0] == "goods" ? "sweep_whoosh" : "letter_seal"));
+		sheet.assets <- ("Parent" in this.m && this.m.Parent != null && ::Wuxia.hasMember(this.m.Parent, "queryAssetsInformation"))
+			? this.m.Parent.queryAssetsInformation() : ::UIDataHelper.convertAssetsInformationToUIData();
+		local screen = ::World.State.getWorldScreen();
+		if (screen != null) screen.WX_PushSectQuestTracker();
+		return sheet;
+	};
 });
 
 // Town Disguise & Appearance Pavilion (`铜镜江湖易容阁` — 1000-Faces Wuxia Customization + Rename + Jianghu Vendetta/Official Disguise)
@@ -633,6 +694,32 @@
 		};
 	}
 
+	// Only the complete native results roster knows who survived. Use the
+	// music mixer, never the effects channel, and leave the world playlist alone.
+	q.WX_returnSong <- function( _key )
+	{
+		local tracks = { crane = "ReturnCrane", home = "ReturnHome", light = "ReturnLight", rain = "ReturnRain" };
+		if (typeof _key == "array" && _key.len()) _key = _key[0];
+		if (typeof _key != "string" || !(_key in tracks) || ::Tactical.State == null
+			|| ::Tactical.State.isScenarioMode() || ::Wuxia.SectRelations.isTrialCombatActive()
+			|| ::Wuxia.Tournament.arenaContext() != null || "WX_ReturnMusic" in ::Tactical.State.m) return;
+		local cfg = ::Wuxia.Config.Music;
+		::Tactical.State.m.WX_ReturnMusic <- _key;
+		::Music.setTrackList([cfg.DetectedPrefix + cfg.Tracks[tracks[_key]]], ::Const.Music.CrossFadeTime);
+	};
+
+	if (::Wuxia.qHas(q, "onQueryCombatInformation"))
+	{
+		q.onQueryCombatInformation = @(__original) function()
+		{
+			local ret = __original();
+			local report = ::Wuxia.Mastery.openingReport();
+			if (typeof ret == "table" && report != null && report.Total > 0)
+				ret.wxHandoff <- { total = report.Total, first = report.First };
+			return ret;
+		};
+	}
+
 	q.WX_sweepLootAndStashToLibrary <- function( _includeWithdrawn = false )
 	{
 		local booksMoved = 0;
@@ -783,16 +870,16 @@
 
 		// 4. World Topbar Assets, Campfire Retinue & Character Screen Buttons
 		["assets.Money"]              = ["纹银盘缠", "行囊现存纹银两数，用于发放同袍每日月俸、采买粮草兵甲、请教门派秘籍与炼丹竞拍。"],
-		["assets.DailyMoney"]         = ["每日月俸开销", "麾下全体侠客每日所需的饷银合计；银钱断绝将致人心思变、愤然离队。"],
+		["assets.DailyMoney"]         = ["每日饷银", "这名侠客每天领的饷银。升到更高等级后，日饷也会增加。"],
 		["assets.Food"]               = ["行军干粮", "随军携行的米面熏肉果脯总量；断粮挨饿将令同袍内息衰弱、怨声载道。"],
-		["assets.DailyFood"]          = ["每日口粮消耗", "全队人马每日行军所需的口粮份额。"],
+		["assets.DailyFood"]          = ["每日口粮", "这名侠客每天所需的口粮。行经不同地形时，实际消耗会变动。"],
 		["assets.Ammo"]               = ["箭矢与火药储备", "战后自动为弓弩、投掷暗器囊与神机火铳补充弹药的随军储备。"],
 		["assets.Supplies"]           = ["百工修甲资材", "精铁甲片、熟革麻绳与磨刀石，行军与扎营时自动修复受损兵刃与护甲。"],
-		["assets.Medicine"]           = ["金疮灵药储备", "三七金疮散、夹板与汤药，每日自动救治同袍身上的内外创伤与疾病。"],
+		["assets.Medicine"]           = ["行军药材", "治疗临时伤病所用的药材，另备的丹药单独计算。"],
 		["assets.Brothers"]           = ["麾下同袍人数", "义社当前在册侠客人数与上阵/替补编制上限。"],
 		["assets.BusinessReputation"] = ["江湖威名", "义社在九州黑白两道闯出的赫赫威名；威名愈盛，可解锁更多随营江湖幕僚席位、接取地方藩镇重托，并赢取更高的差事酬银。"],
 		["assets.MoralReputation"]    = ["侠义风评", "义社行事守信抑或心狠手辣的江湖风评，影响部分正邪奇遇走向。"],
-		["assets.Ambition"]           = ["当前江湖志向", "义社当下立誓达成的威名志向；功成之日将名动一方、振奋全军斗志。"],
+		["assets.Ambition"]           = ["江湖志向", "尚未立下志向。随行日久，同袍会提议下一步的去处。"],
 		["character-screen.right-panel-header-module.InventoryButton"] = ["兵甲行囊", "查阅并调配全队公用仓库中的兵刃、甲胄、丹药与山海奇材。"],
 		["character-screen.right-panel-header-module.PerksButton"]     = ["武学修为（七槽经脉）", "进入该侠客的七大武学插槽、个人已习武库与洗经伐髓修行界面。"],
 		["character-screen.left-panel-header-module.Dismiss"]          = ["遣散归乡", "赠予路费或令该名侠客解甲归田、重返江湖人海。"],
@@ -840,6 +927,15 @@
 		{
 			local spec = ::Wuxia.UI.FullTooltips[_elementId];
 			local descTxt = spec[1];
+		if (_elementId.find("assets.") == 0)
+		{
+			// The active ambition owns its title, progress text and right-click hint.
+			if (_elementId == "assets.Ambition" && ("World" in getroottable()) && ::World != null
+				&& "Ambitions" in ::World && ::World.Ambitions != null && ::World.Ambitions.hasActiveAmbition()
+				&& typeof _ret == "array" && _ret.len()) return ::Wuxia.UI.harmonizeTooltipArray(_ret);
+			local text = ::Wuxia.TravelSupplies.describe(_elementId);
+			if (text != null) descTxt = text;
+		}
 			if (_elementId == "assets.BusinessReputation" && ("World" in getroottable()) && ::World != null && ::World.Assets != null)
 			{
 				local repVal = ::World.Assets.getBusinessReputation();
@@ -911,12 +1007,27 @@
 			if (::Wuxia.hasMember(_obj, arrFn) && typeof _obj[arrFn] == "function")
 			{
 				local origArrFn = _obj[arrFn];
+			local isTile = arrFn == "tactical_queryTileTooltipData";
 				_obj[arrFn] <- (function( ... )
 				{
 					local args = [this];
 					for (local a = 0; a < vargv.len(); a = ++a)
 						args.push(vargv[a]);
 					local ret = origArrFn.acall(args);
+				if (isTile && typeof ret == "array" && ::Wuxia.TileField.isLiveTactical() && ::Tactical.State != null)
+				{
+					local actor = ::Tactical.TurnSequenceBar.getActiveEntity();
+					local level = actor != null && actor.isPlayerControlled() && ::Wuxia.isOnMap(actor) ? actor.getTile().Level : null;
+					local cell = ::Tactical.State.getLastTileHovered();
+				local hint = ::Wuxia.TileField.emptyTileHint(cell, level);
+				local step = level != null ? ::Wuxia.Teamwork.stepHint(actor, cell) : null;
+				if (step != null) hint = hint == null ? step : hint + "\n" + step;
+					if (hint != null)
+					{
+						ret = clone ret;
+						ret.insert(::Math.min(1, ret.len()), { id = 986, type = "text", text = hint });
+					}
+				}
 					return ::Wuxia.UI.harmonizeTooltipArray(ret);
 				}).bindenv(_obj);
 			}

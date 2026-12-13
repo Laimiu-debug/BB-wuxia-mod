@@ -209,6 +209,72 @@
 	};
 
 	// Return full Wuxia state (Selected Brother Slots + LearnedManuals + Company 藏经阁 + Stash Pills)
+	q.WX_studyRoad <- function( _args )
+	{
+		if (this.isInGroundMode() || !::Wuxia.hasWorldField("Flags") || ::Wuxia.TileField.isLiveTactical())
+			return { ok = false, reason = "回到大地图再向人打听师门。" };
+		if (typeof _args != "array" || _args.len() < 2 || _args[1] < 0 || _args[1] >= ::Wuxia.Config.SlotLayout.len())
+			return { ok = false, reason = "请先选择一处功法穴位。" };
+		local bro = this.WX_findBrotherById(_args[0]);
+		if (bro == null || !bro.isAlive()) return { ok = false, reason = "此人已不在队中。" };
+		local op = ::Wuxia.StudyRoad.choose(bro, _args[1], _args);
+		if (op.ok && _args.len() == 5)
+		{
+			local screen = ::World.State.getWorldScreen();
+			if (screen != null) screen.WX_PushSectQuestTracker();
+			::Wuxia.UI.playShowcaseSound(_args[3] == "" ? "leaf_turn" : "study");
+		}
+		return op;
+	};
+
+	q.WX_learnFromComrade <- function( _data )
+	{
+		if (this.isInGroundMode() || ::Wuxia.ReadyMoves.inBattle() || typeof _data != "array" || _data.len() != 2)
+			return { ok = false, reason = "离战后才能请同伴传艺。" };
+		local bro = this.WX_findBrotherById(_data[0]);
+		local lesson = ::Wuxia.Apprentice;
+		local result = lesson.teach(lesson.inCompany(bro), _data[1], null);
+		if (!result.ok) return { ok = false, reason = result.message };
+		local state = this.onWXGetState(_data[0]);
+		state.actionMessage <- result.message;
+		return this.WX_attachVanillaSync(state, bro, true, false);
+	};
+
+	q.WX_wearSilk <- function( _data )
+	{
+		if (this.isInGroundMode() || typeof _data != "array" || _data.len() != 3)
+			return { ok = false, reason = "离战再调整腰间的武绦。" };
+		local bro = this.WX_findBrotherById(_data[0]);
+		local msg = ::Wuxia.Regalia.wear(bro,_data[1],_data[2]);
+		if (msg == null) return { ok = false, reason = "所习功法已变，请重新翻看。" };
+		local state = this.onWXGetState(_data[0]);
+		state.actionMessage <- msg;
+		return state;
+	};
+
+	q.onWXChooseBreath <- function( _data )
+	{
+		if (typeof _data != "array" || _data.len() != 2) return { ok = false, reason = "请选择一门行功法。" };
+		local bro = this.WX_findBrotherById(_data[0]);
+		local reason = ::Wuxia.Breathing.choose(bro, _data[1]);
+		if (reason != null) return { ok = false, reason = reason };
+		::Wuxia.UI.playShowcaseSound("wx_choose_breath");
+		local state = this.onWXGetState(_data[0]);
+		state.actionMessage <- bro.getName() + " 已改习「" + ::Wuxia.Breathing.ByID[_data[1]].name + "」。";
+		return state;
+	};
+
+	q.onWXPrepareMoves <- function( _data )
+	{
+		if (typeof _data != "array" || _data.len() != 3) return { ok = false, reason = "未收到出战招式。" };
+		local bro = this.WX_findBrotherById(_data[0]);
+		local op = ::Wuxia.ReadyMoves.set(bro, _data[1], _data[2]);
+		if (!op.Ok) return { ok = false, reason = op.Reason };
+		local state = this.onWXGetState(_data[0]);
+		state.actionMessage <- bro.getName() + " 已备好 " + _data[2].len() + " 式。";
+		return state;
+	};
+
 	q.onWXGetState <- function( _data )
 	{
 		local entityId = (typeof _data == "array" && _data.len() > 0) ? _data[0] : _data;
@@ -230,7 +296,18 @@
 			alchemySummary   = ::Wuxia.Alchemy.getCabinetSummaryCounts()
 		};
 		if (res.brother != null)
+		{
 			res.brother.hasWangchenGrace <- bro.getSkills().hasSkill("effects.wx_wangchen_grace");
+			if (!this.isInGroundMode())
+			{
+				foreach (offer in ::Wuxia.Apprentice.inCompany(bro))
+				{
+					local slot = res.brother.slots[offer.slot];
+					if (!("lessons" in slot)) slot.lessons <- [];
+					slot.lessons.push(offer);
+				}
+			}
+		}
 		if (notice != "")
 			res.autoStoreNotice <- notice;
 		return res;
@@ -498,36 +575,28 @@
 	};
 
 	// Craft 1 manual inside 藏经阁 from exact pages or 2:1 wildcard pages
-	// _data = [entityId, manualID, allowWildcard, confirmed]
+	// _data = [entityId, manualID, allowWildcard, expectedOwn, chosenStacks]
 	q.onWXLibraryCraft <- function( _data )
 	{
-		local entityId      = _data[0];
-		local manualID      = _data[1];
-		local allowWildcard = (_data.len() >= 3) ? _data[2] : false;
-		local confirmed     = (_data.len() >= 4) ? _data[3] : false;
-
-		if (allowWildcard && !confirmed)
+		if (typeof _data != "array" || _data.len() < 5 || typeof _data[1] != "string" || typeof _data[3] != "integer")
+			return { ok = false, reason = "请重新打开藏经阁。" };
+		local entityId = _data[0], manualID = _data[1], allowWildcard = _data[2] == true;
+		if (allowWildcard && _data[4] == null)
 		{
 			local preview = ::Wuxia.Library.previewWildcardCraft(manualID);
-			if (!preview.ok)
-				return { ok = false, reason = preview.reason };
-			if (preview.needsWildcard)
-			{
-				return {
-					ok                   = false,
-					needsWildcardConfirm = true,
-					preview              = preview
-				};
-			}
+			if (!preview.ok) return { ok = false, reason = preview.reason };
+			if (!preview.needsWildcard || preview.ownPages != _data[3])
+				return { ok = false, reason = "本篇残页有变，请重新查看藏经阁。" };
+			return { ok = false, needsWildcardConfirm = true, preview = preview };
 		}
 
-		local res = ::Wuxia.Library.craftManual(manualID, allowWildcard);
+		local res = ::Wuxia.Library.craftManual(manualID, allowWildcard, _data[3], _data[4]);
 		if (!res.Ok)
 			return { ok = false, reason = res.Reason };
 
 		local state = this.onWXGetState(entityId);
 		state.actionMessage <- res.UsedWildcard
-			? ("融会补缺成功！额外折算 " + res.SacrificedCount + " 张同品阶闲置残页，在藏经阁合成完整秘籍《" + res.ManualName + "》！")
+			? ("融会补缺成功！额外折算 " + res.SacrificedCount + " 张选定的同阶残页，在藏经阁合成完整秘籍《" + res.ManualName + "》！")
 			: ("残页装帧成册！在藏经阁合成完整秘籍《" + res.ManualName + "》！");
 		state.wxShowcase <- {
 			kind     = "craft_manual",
@@ -541,11 +610,14 @@
 	};
 
 	// One-click craft ALL exact-complete page stacks inside 藏经阁
-	// _data = [entityId]
+	// _data = [entityId, craftTicket]
 	q.onWXLibraryCraftAll <- function( _data )
 	{
 		local entityId = (typeof _data == "array" && _data.len() > 0) ? _data[0] : _data;
-		local res = ::Wuxia.Library.craftAllExact();
+		if (typeof _data != "array" || _data.len() < 2 || typeof _data[1] != "string")
+			return { ok = false, reason = "请重新查看藏经阁。" };
+		local res = ::Wuxia.Library.craftAllExact(_data[1]);
+		if ("stale" in res) return { ok = false, reason = "可装帧的残页有变，请重新查看。没有扣页。" };
 		if (res.booksCrafted <= 0)
 			return { ok = false, reason = "藏经阁中暂无凑齐张数的残页可供批量拼合。" };
 
@@ -579,122 +651,54 @@
 		return state;
 	};
 
-	q.WX_getInfusionItem <- function( it, bro, slotIndex, mdef )
-	{
-		local expAmt = 0;
-		local curesScatter = false;
-		local curesInternal = false;
-		local healHP = 0;
-		local resonanceNote = "";
-		if (it.getID() == "misc.wx_pill_item")
-		{
-			local pid = it.getPillID();
-			if (!(pid in ::Wuxia.Config.Pills) || ::Wuxia.Config.Pills[pid].Kind != "infuse_exp")
-				return { Reason = "此丹药不可用于灌注火候。" };
-			local pdef = ::Wuxia.Config.Pills[pid];
-			if (::Wuxia.hasMember(it, "getInfuseExpForSlot"))
-			{
-				local infInfo = it.getInfuseExpForSlot(bro, slotIndex);
-				expAmt = infInfo.ExpAmount;
-				resonanceNote = infInfo.Note;
-			}
-			else
-			{
-				expAmt = pdef.ExpAmount;
-			}
-			curesScatter = ("CuresScatter" in pdef) && pdef.CuresScatter;
-			curesInternal = ("CuresInternal" in pdef) && pdef.CuresInternal;
-			healHP = ("HealHP" in pdef) ? ::Math.round(pdef.HealHP * ((::Wuxia.hasMember(it, "getPotencyPct")) ? it.getPotencyPct() : 100) / 100.0).tointeger() : 0;
-		}
-		else if (::Wuxia.hasMember(it.m, "HerbID") && ("Herbs" in ::Wuxia.Config) && (it.m.HerbID in ::Wuxia.Config.Herbs))
-		{
-			local hdef = ::Wuxia.Config.Herbs[it.m.HerbID];
-			if (hdef.Kind != "herb_infuse")
-				return { Reason = "此奇草请直接点击服用或携往百工炼丹房入炉。" };
-			expAmt = hdef.ExpAmount;
-		}
-		else if (::Wuxia.hasMember(it.m, "CoreID") && (it.m.CoreID in ::Wuxia.Config.ShanHaiCores))
-		{
-			local baseExp = ::Wuxia.Config.ShanHaiCores[it.m.CoreID].ExpAmount;
-			expAmt = baseExp;
-			if (mdef != null)
-			{
-				expAmt = ::Wuxia.ShanHai.getCoreInfuseExp(it.m.CoreID, mdef);
-				if (expAmt >= baseExp + 180) resonanceNote = "（山海孤本大共鸣！）";
-				else if (expAmt > baseExp) resonanceNote = "（内丹气脉共鸣！）";
-			}
-		}
-		else
-		{
-			return null;
-		}
-
-		return { Amount = expAmt, Note = resonanceNote, HealHP = healHP, CuresScatter = curesScatter, CuresInternal = curesInternal };
-	};
-
+	// [entityId, slotIndex, manualID, source]. Slot -1 lists all targets
+	// for a library page. A null source lists both pages and carried items.
 	q.onWXGetInfusionAmounts <- function( _data )
 	{
-		local bro = this.WX_findBrotherById(_data[0]);
-		local slotIndex = _data[1];
-		local stash = ::Wuxia.getCampaignStash();
-		if (bro == null || stash == null) return null;
-		local c = ::Wuxia.Slots.getContainer(bro);
-		local check = ::Wuxia.Mastery.checkInfusionSlot(bro, c, slotIndex);
-		if (!check.Ok || check.Def.ID != _data[2]) return null;
-		local slot = c.m.Slots[slotIndex];
-		local bonus = ("Traits" in ::Wuxia) ? ::Wuxia.Traits.getMasteryBonusMult(bro, check.Def) : 0.0;
-		local limit = null;
-		if (!::Wuxia.Mastery.checkRequirements(bro, check.Def).Met)
+		if (typeof _data != "array" || _data.len() < 4 || typeof _data[1] != "integer") return [];
+		local bro = this.WX_findBrotherById(_data[0]), slot = _data[1], source = _data[3];
+		local stash = ::Wuxia.getCampaignStash(), rows = [];
+		if (bro == null) return rows;
+		local I = ::Wuxia.Infusion;
+		if (slot == -1 && typeof source == "string")
 		{
-			limit = -slot.Exp;
-			for (local tier = slot.Tier; tier < check.Def.Levels.len(); ++tier)
-				limit += check.Def.Levels[tier].ExpNeeded;
+			for (local i = 0; i < 7; ++i)
+			{
+				local row = I.quote(bro, i, source, stash);
+				if (row != null) rows.push(row);
+			}
+			return rows;
 		}
-		local result = {};
-		foreach (idx, it in stash.getItems())
+		local target = I.target(bro, slot);
+		if (target == null || target.def.ID != _data[2]) return rows;
+		local add = function(src) {
+			local row = I.quote(bro, slot, src, stash, target);
+			if (row != null) rows.push(row);
+		};
+		if (source != null) add(source);
+		else
 		{
-			if (it == null) continue;
-			local info = this.WX_getInfusionItem(it, bro, slotIndex, check.Def);
-			if (info == null || !("Amount" in info)) continue;
-			local gain = ::Wuxia.Mastery.applyMasteryBonus(info.Amount, bonus);
-			result[idx.tostring()] <- { amount = limit == null ? gain : ::Math.min(gain, limit), note = info.Note };
+			if (stash != null) foreach (i, it in stash.getItems()) if (it != null) add(i);
+			foreach (mid, n in ::Wuxia.Library.getOwnedMaps().Pages) if (n > 0) add(mid);
 		}
-		return result;
+		return rows;
 	};
 
-	// Infuse mastery exp into an equipped slot from Stash Pill/Neidan OR 藏经阁 Page
-	// Stash Pill: _data = [entityId, stashIndex, slotIndex]
+	// [_entityId, _source, _slotIndex, _ticket, _confirmed]
 	q.onWXInfusePill <- function( _data )
 	{
-		local entityId   = _data[0];
-		local stashIndex = _data[1];
-		local slotIndex  = _data[2];
-
+		if (typeof _data != "array" || _data.len() < 5 || typeof _data[1] != "integer")
+			return { ok = false, reason = "请重新选择行囊中的药材。" };
+		local entityId = _data[0], slotIndex = _data[2];
 		local bro = this.WX_findBrotherById(entityId);
 		local stash = ::Wuxia.getCampaignStash();
 		if (bro == null || stash == null)
 			return { ok = false, reason = "未找到侠客或战团仓库。" };
-
-		local items = stash.getItems();
-		if (stashIndex < 0 || stashIndex >= items.len() || items[stashIndex] == null)
-			return { ok = false, reason = "丹药已不在仓库中。" };
-
-		local it = items[stashIndex];
-		local container = ::Wuxia.Slots.getContainer(bro);
-		local check = ::Wuxia.Mastery.checkInfusionSlot(bro, container, slotIndex);
-		if (!check.Ok) return { ok = false, reason = check.Reason };
-		local info = this.WX_getInfusionItem(it, bro, slotIndex, check.Def);
-		if (info == null) return { ok = false, reason = "所选物品不是修为丹药、仙株或山海内丹。" };
-		if ("Reason" in info) return { ok = false, reason = info.Reason };
-		local expAmt = info.Amount;
-		local curesScatter = info.CuresScatter;
-		local curesInternal = info.CuresInternal;
-		local healHP = info.HealHP;
-		local resonanceNote = info.Note;
-
-		local res = ::Wuxia.Mastery.infuseWithPill(bro, slotIndex, expAmt);
-		if (!res.Ok)
-			return { ok = false, reason = res.Reason };
+		local res = ::Wuxia.Infusion.claim(bro, slotIndex, _data[1], stash, _data[3], _data[4]);
+		if (!res.Ok) return { ok = false, reason = res.Reason };
+		local it = res.Item, info = res.Effect;
+		local curesScatter = info.CuresScatter, curesInternal = info.CuresInternal;
+		local healHP = info.HealHP, resonanceNote = info.Note;
 
 		local clearedScatter = false;
 		if (curesScatter && bro.getSkills().hasSkill("effects.wx_scatter_weakness"))
@@ -726,13 +730,11 @@
 		if (cBefore != null && slotIndex >= 0 && slotIndex < cBefore.m.Slots.len())
 			slotManualID = cBefore.m.Slots[slotIndex].ManualID;
 
-		stash.removeByIndex(stashIndex);
-
 		local msg = "向《" + res.ManualName + "》灌注 " + res.ExpAmount + " 点火候！" + resonanceNote;
 		if (clearedScatter)
 			msg += " 九转药力同时化解了散功虚弱！";
 		if (res.Advanced)
-			msg += " 功法突破至" + ::Wuxia.Text.TierNames[res.NewTier] + "！";
+			msg += " 功法突破至" + ::Wuxia.Text.TierNames[res.NewTier] + "！" + ::Wuxia.Teamwork.breakthrough(slotManualID, res.NewTier);
 		else if (res.BlockedByReq)
 			msg += " 火候已满，但尚未满足三重大成属性门槛。";
 
@@ -778,9 +780,11 @@
 	};
 
 	// Infuse 1 page from 藏经阁 into an equipped non-fragment slot (参悟化功)
-	// _data = [entityId, pageManualID, slotIndex]
+	// _data = [entityId, pageManualID, slotIndex, ticket, confirmed]
 	q.onWXInfuseLibraryPage <- function( _data )
 	{
+		if (typeof _data != "array" || _data.len() < 5 || typeof _data[1] != "string" || typeof _data[2] != "integer")
+			return { ok = false, reason = "请重新选取残页。" };
 		local entityId     = _data[0];
 		local pageManualID = _data[1];
 		local slotIndex    = _data[2];
@@ -794,14 +798,14 @@
 		if (cBefore != null && slotIndex >= 0 && slotIndex < cBefore.m.Slots.len())
 			slotManualID = cBefore.m.Slots[slotIndex].ManualID;
 
-		local res = ::Wuxia.Library.infuseSlotWithPage(bro, slotIndex, pageManualID);
+		local res = ::Wuxia.Infusion.claim(bro, slotIndex, pageManualID, null, _data[3], _data[4]);
 		if (!res.Ok)
 			return { ok = false, reason = res.Reason };
 
 		local resonanceNote = (res.Resonance != "") ? ("（" + res.Resonance + "）") : "";
 		local msg = "参悟《" + res.PageManualName + "》残页" + resonanceNote + "，向《" + res.ManualName + "》注入 " + res.ExpAmount + " 点火候！";
 		if (res.Advanced)
-			msg += " 功法突破至" + ::Wuxia.Text.TierNames[res.NewTier] + "！";
+			msg += " 功法突破至" + ::Wuxia.Text.TierNames[res.NewTier] + "！" + ::Wuxia.Teamwork.breakthrough(slotManualID, res.NewTier);
 		else if (res.BlockedByReq)
 			msg += " 火候已满，但尚未满足三重大成门槛。";
 
@@ -848,9 +852,11 @@
 	};
 
 	// Directly consume healing / detox / battle-prep pill for the selected brother
-	// _data = [entityId, stashIndex]
+	// _data = [entityId, stashIndex, stashKey]
 	q.onWXUsePill <- function( _data )
 	{
+		if (typeof _data != "array" || _data.len() < 3 || typeof _data[1] != "integer")
+			return { ok = false, reason = "请重新选择丹药。" };
 		local entityId   = _data[0];
 		local stashIndex = _data[1];
 
@@ -864,6 +870,8 @@
 			return { ok = false, reason = "所选丹药已不在仓库中。" };
 
 		local it = items[stashIndex];
+		if (_data[2] != ::Wuxia.Infusion.stashKey(it))
+			return { ok = false, reason = "行囊药材已变化，请重新选择。未服用丹药。" };
 		if (!("applyToActorWithMessage" in it))
 			return { ok = false, reason = "所选物品不是可直接服食的灵丹或奇草。" };
 
@@ -1006,12 +1014,13 @@
 		if (bro == null)
 			return { ok = false, reason = "未找到该名侠客。" };
 
-		local op = ::Wuxia.Slots.saveLoadoutPreset(bro, presetIdx, customLbl);
+		if (_data.len() < 4 || typeof _data[3] != "string") return { ok = false, reason = "请重新打开方案。" };
+		local op = ::Wuxia.Slots.saveLoadoutPreset(bro, presetIdx, customLbl, _data[3]);
 		if (!op.Ok)
 			return { ok = false, reason = op.Reason };
 
 		local state = this.onWXGetState(entityId);
-		state.actionMessage <- "已将 " + bro.getName() + " 当前 " + op.SavedCount + " 处穴位功法存入【方案 · " + op.PresetLabel + "】！";
+		state.actionMessage <- "已将 " + bro.getName() + " 的 " + op.SavedCount + " 门功法与招式顺序存入【" + op.PresetLabel + "】。";
 		return state;
 	};
 
@@ -1027,7 +1036,8 @@
 		if (bro == null)
 			return { ok = false, reason = "未找到该名侠客。" };
 
-		local res = ::Wuxia.Slots.applyLoadoutPreset(bro, presetIdx, confirmed);
+		if (_data.len() < 4 || typeof _data[3] != "string") return { ok = false, reason = "请重新打开方案。" };
+		local res = ::Wuxia.Slots.applyLoadoutPreset(bro, presetIdx, confirmed, _data[3]);
 		if (!res.Ok)
 		{
 			if (("NeedsConfirm" in res) && res.NeedsConfirm)
@@ -1049,7 +1059,9 @@
 		local scatterNote = res.UsedWangchen
 			? "（【归元护脉】生效，本次整套换功零散功虚弱！）"
 			: (res.PenaltyDays > 0 ? ("（所有卸下功法重数已完整保留，附带 " + res.PenaltyDays + " 天短暂散功调息）") : "");
-		state.actionMessage <- bro.getName() + " 已切换至【方案 · " + res.PresetLabel + "】（调整 " + res.ChangedCount + " 处穴位）！" + scatterNote;
+		state.actionMessage <- res.ChangedCount == 0
+			? "已切换出战招式，功法与火候不变。"
+			: bro.getName() + " 已切换至【" + res.PresetLabel + "】，调整 " + res.ChangedCount + " 处穴位。" + scatterNote;
 		return state;
 	};
 });

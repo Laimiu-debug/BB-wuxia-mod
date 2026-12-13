@@ -80,6 +80,46 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	return h & 0x3FFFFFFF;
 };
 
+// IDs 1..48 stay stable in every save. Appended portraits fit the existing I8.
+::Wuxia.Appearance.isFemaleFace <- function( _idx )
+{
+	return (_idx >= 33 && _idx <= 48) || _idx == 50 || _idx == 52 || _idx == 56;
+};
+
+::Wuxia.Appearance.travelFace <- function( _original, _seed )
+{
+	if ((_seed / 257) % 5 != 0) return _original;
+	switch (_original)
+	{
+		case 1: case 5: case 22: return 49;
+		case 33: case 34: case 35: case 48: return 50;
+		case 2: case 6: case 27: return 51;
+		case 36: case 37: case 43: return 52;
+		case 8: case 9: case 16: return 53;
+		case 7: case 13: case 31: return 54;
+		case 4: case 15: case 32: return 55;
+		case 40: case 44: return 56;
+		case 3: case 21: return 57;
+	}
+	return _original;
+};
+
+// Only the visual layer changes. The item, wear, stats and trade value stay put.
+::Wuxia.Appearance.travelCoat <- function( _actor, _original )
+{
+	if (_actor != null && "WX_TrialCoat" in _actor.m) return _actor.m.WX_TrialCoat;
+	switch (_original)
+	{
+		case "wx_char_robe_swordsman": return 1;
+		case "wx_body_arm_02": return 2;
+		case "wx_body_hvy_03": return 3;
+		case "wx_body_sect_05": return 4;
+		case "wx_char_robe_monk": return 5;
+		case "wx_body_hvy_01": return 6;
+	}
+	return 0;
+};
+
 ::Wuxia.Appearance.seedFromPreset <- function( _preset, _seed )
 {
 	local faces  = ("Faces" in _preset && _preset.Faces.len() > 0) ? _preset.Faces : [1];
@@ -89,10 +129,10 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	local scars  = ("Scars" in _preset && _preset.Scars.len() > 0) ? _preset.Scars : [0];
 	local backs  = ("Backs" in _preset && _preset.Backs.len() > 0) ? _preset.Backs : [0];
 
-	local faceIdx = faces[_seed % faces.len()];
-	local isFem   = (faceIdx >= 33);
+	local faceIdx = ::Wuxia.Appearance.travelFace(faces[_seed % faces.len()], _seed);
+	local isFem   = ::Wuxia.Appearance.isFemaleFace(faceIdx);
 	local hairIdx = hairs[(_seed / 7) % hairs.len()];
-	if (isFem && hairIdx == 0 && faceIdx != 40)
+	if (isFem && hairIdx == 0 && faceIdx != 40 && faceIdx != 56)
 		hairIdx = 9 + ((_seed / 13) % 4); // Non-nun heroines keep hair
 	local toneIdx  = tones[(_seed / 19) % tones.len()];
 	local beardIdx = isFem ? 0 : beards[(_seed / 31) % beards.len()];
@@ -138,23 +178,23 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	if (!noFemBg && (seed % 7 == 6))
 	{
 		local femHairs = [1, 9, 10, 11, 12, 17, 20, 23];
-		faceIdx  = 33 + (seed % 16);
+		faceIdx  = ::Wuxia.Appearance.travelFace(33 + (seed % 16), seed);
 		hairIdx  = femHairs[(seed / 13) % femHairs.len()];
-		toneIdx  = (faceIdx == 40) ? 2 : ((faceIdx == 47) ? 1 : 0);
+		toneIdx  = (faceIdx == 40 || faceIdx == 56) ? 2 : ((faceIdx == 47) ? 1 : 0);
 		beardIdx = 0;
 		scarIdx  = ((seed / 83) % 6 == 0) ? 8 : 0;
 		backIdx  = 0;
 	}
 	else
 	{
-		faceIdx = 1 + (seed % 32);
+		faceIdx = ::Wuxia.Appearance.travelFace(1 + (seed % 32), seed);
 		hairIdx = 1 + ((seed / 37) % 24);
-		if (faceIdx == 4 || faceIdx == 8 || faceIdx == 9 || faceIdx == 16)
+		if (faceIdx == 4 || faceIdx == 8 || faceIdx == 9 || faceIdx == 16 || faceIdx == 53 || faceIdx == 55)
 			toneIdx = ((seed / 43) % 2 == 0) ? 2 : 3;
 		else if ((seed / 43) % 4 == 0)
 			toneIdx = 1;
 
-		local youngClean = (faceIdx == 1 || faceIdx == 5 || faceIdx == 17 || faceIdx == 22 || faceIdx == 24);
+		local youngClean = (faceIdx == 1 || faceIdx == 49 || faceIdx == 5 || faceIdx == 17 || faceIdx == 22 || faceIdx == 24);
 		if (youngClean && ((seed / 53) % 3 != 0))
 			beardIdx = 0;
 		else if ((seed / 53) % 5 == 0)
@@ -188,17 +228,17 @@ local _appCfg = ::Wuxia.Config.Appearance;
 		if (!(::Wuxia.hasMember(c.m, "HairToneIdx"))) c.m.HairToneIdx <- -1;
 		if (!(::Wuxia.hasMember(c.m, "BackIdx")))     c.m.BackIdx <- -1;
 
-		if (c.m.FaceIdx <= 0 || c.m.FaceIdx > 48 || c.m.HairIdx < 0 || c.m.HairToneIdx < 0 || c.m.BeardIdx < 0 || c.m.ScarIdx < 0 || c.m.BackIdx < 0)
+		if (c.m.FaceIdx <= 0 || c.m.FaceIdx >= ::Wuxia.Appearance.FaceLabels.len() || c.m.HairIdx < 0 || c.m.HairToneIdx < 0 || c.m.BeardIdx < 0 || c.m.ScarIdx < 0 || c.m.BackIdx < 0)
 		{
 			local seeded = ::Wuxia.Appearance.seedValuesFromActor(_actor);
-			if (c.m.FaceIdx <= 0 || c.m.FaceIdx > 48)    c.m.FaceIdx     = seeded.FaceIdx;
+			if (c.m.FaceIdx <= 0 || c.m.FaceIdx >= ::Wuxia.Appearance.FaceLabels.len())    c.m.FaceIdx     = seeded.FaceIdx;
 			if (c.m.HairIdx < 0 || c.m.HairIdx > 24)     c.m.HairIdx     = seeded.HairIdx;
 			if (c.m.HairToneIdx < 0 || c.m.HairToneIdx > 3) c.m.HairToneIdx = seeded.HairToneIdx;
-			if (c.m.BeardIdx < 0 || c.m.BeardIdx > 24)   c.m.BeardIdx    = (c.m.FaceIdx >= 33) ? 0 : seeded.BeardIdx;
+			if (c.m.BeardIdx < 0 || c.m.BeardIdx > 24)   c.m.BeardIdx    = (::Wuxia.Appearance.isFemaleFace(c.m.FaceIdx)) ? 0 : seeded.BeardIdx;
 			if (c.m.ScarIdx < 0 || c.m.ScarIdx > 12)     c.m.ScarIdx     = seeded.ScarIdx;
 			if (c.m.BackIdx < 0 || c.m.BackIdx > 16)     c.m.BackIdx     = seeded.BackIdx;
 		}
-		if (c.m.FaceIdx >= 33 && c.m.BeardIdx > 0)
+		if (::Wuxia.Appearance.isFemaleFace(c.m.FaceIdx) && c.m.BeardIdx > 0)
 			c.m.BeardIdx = 0;
 		return c.m;
 	}
@@ -219,7 +259,7 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	_actor.m.WX_HeroineNameChecked <- true;
 
 	local st = ::Wuxia.Appearance.getOrInitState(_actor);
-	if (st == null || st.FaceIdx < 33) return;
+	if (st == null || !::Wuxia.Appearance.isFemaleFace(st.FaceIdx)) return;
 
 	local bgID = (::Wuxia.Appearance.hasMember(_actor, "getBackground") && _actor.getBackground() != null)
 		? _actor.getBackground().getID()
@@ -318,10 +358,10 @@ local _appCfg = ::Wuxia.Config.Appearance;
 			upgradeBackLabel = ""
 		};
 	}
-	local fi  = ::Math.max(1, ::Math.min(48, _st.FaceIdx));
+	local fi  = ::Math.max(1, ::Math.min(::Wuxia.Appearance.FaceLabels.len() - 1, _st.FaceIdx));
 	local hi  = ::Math.max(0, ::Math.min(24, _st.HairIdx));
 	local ti  = ("HairToneIdx" in _st && _st.HairToneIdx >= 0) ? ::Math.max(0, ::Math.min(3, _st.HairToneIdx)) : 0;
-	local bi  = (fi >= 33) ? 0 : ::Math.max(0, ::Math.min(24, _st.BeardIdx));
+	local bi  = ::Wuxia.Appearance.isFemaleFace(fi) ? 0 : ::Math.max(0, ::Math.min(24, _st.BeardIdx));
 	local si  = ::Math.max(0, ::Math.min(12, _st.ScarIdx));
 	local bki = ("BackIdx" in _st && _st.BackIdx >= 0) ? ::Math.max(0, ::Math.min(16, _st.BackIdx)) : 0;
 	local upg = ::Wuxia.Appearance.resolveEquippedUpgradeBack(_actor);
@@ -329,13 +369,13 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	return {
 		faceIdx          = fi,
 		faceLabel        = ::Wuxia.Appearance.FaceLabels[fi],
-		isFemale         = (fi >= 33),
+		isFemale         = ::Wuxia.Appearance.isFemaleFace(fi),
 		hairIdx          = hi,
 		hairLabel        = ::Wuxia.Appearance.HairLabels[hi],
 		toneIdx          = ti,
 		toneLabel        = tones[ti].Name,
 		beardIdx         = bi,
-		beardLabel       = (fi >= 33) ? "女侠净面" : ::Wuxia.Appearance.BeardLabels[bi],
+		beardLabel       = ::Wuxia.Appearance.isFemaleFace(fi) ? "女侠净面" : ::Wuxia.Appearance.BeardLabels[bi],
 		scarIdx          = si,
 		scarLabel        = ::Wuxia.Appearance.ScarLabels[si],
 		backIdx          = bki,
@@ -403,6 +443,23 @@ local _appCfg = ::Wuxia.Config.Appearance;
 		if (sp == null || !sp.Visible || !sp.HasBrush) return null;
 		local bn = stripStateSuffix(sp.getBrush().Name);
 		if (bn == null || bn.find("wx_") != 0) return null;
+		// Use the matching fallen pose until a dedicated painted pose is available.
+		if (bn.find("wx_roadface_") == 0)
+		{
+			local ix = bn.slice(12).tointeger() - 1;
+			if (ix >= 0 && ix < ::Wuxia.LineLore.Fallen.len()) bn = "wx_head_" + ::Wuxia.LineLore.Fallen[ix];
+		}
+		if (bn in ::Wuxia.Waycoats.Fallen) bn = ::Wuxia.Waycoats.Fallen[bn];
+		if (bn.find("wx_travel_coat_") == 0)
+		{
+			local ix = bn.slice(15).tointeger() - 1;
+			if (ix >= 0 && ix < 6) bn = ["wx_char_robe_swordsman", "wx_body_arm_02", "wx_body_hvy_03", "wx_body_sect_05", "wx_char_robe_monk", "wx_body_hvy_01"][ix];
+		}
+		if (bn.find("wx_head_") == 0 && bn.len() == 10)
+		{
+			local ix = bn.slice(8).tointeger() - 49;
+			if (ix >= 0 && ix < 9) bn = "wx_head_" + ["01","35","27","37","08","31","32","40","03"][ix];
+		}
 		local cand = bn + "_dead";
 		return ::Wuxia.Appearance.brushExists(cand) ? cand : null;
 	};
@@ -525,8 +582,8 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	spawnDead(headTile, _snap.hatFrontDead);
 };
 
-// Ensure dying miniboss / custom-bust actors retain at least 1 valid visible body sprite so `stats_collector`
-// (`_actor.getImagePath()`) never generates an empty `procedural/tacticalentity(...,socket,miniboss,arrow)` UI warning.
+// Retain a visible body while the statistics collector can still read the actor.
+// Pending turn-bar images have a separate lifetime from this sprite.
 ::Wuxia.Appearance.ensurePostDeathPortraitSprite <- function( _actor )
 {
 	if (_actor == null || !::Wuxia.Appearance.hasMember(_actor, "hasSprite") || !_actor.hasSprite("body")) return;
@@ -715,9 +772,9 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	return true;
 };
 
-// Enforce canonical Battle Brothers facing (`!isAlliedWithPlayer()`) for ALL Wuxia modular & custom enemy/beast/boss busts,
-// overriding vanilla non-human base classes (`ghoul`, `skeleton`, `zombie`, `goblin`, `direwolf`, `unhold`, `orc_*`, etc.)
-// whose native sprites face left (`flip = isAlliedWithPlayer()`).
+// Allied units look right, enemies left. Read the actual frame after a
+// spawn, equipment refresh or revival. In wx_beasts_0 the copper corpse
+// has its nose on the LEFT, unlike the iron jiangshi in the same spawn pool.
 ::Wuxia.Appearance.enforceWuxiaFacing <- function( _actor )
 {
 	if (_actor == null || !::Wuxia.Appearance.hasMember(_actor, "hasSprite") || !::Wuxia.Appearance.hasMember(_actor, "isAlliedWithPlayer"))
@@ -736,6 +793,8 @@ local _appCfg = ::Wuxia.Config.Appearance;
 
 	if (hasCustom || bn.find("wx_boss_") == 0 || bn.find("wx_beast_") == 0 || bn.find("wx_tail_") == 0 || bn.find("wx_part_") == 0 || bn.find("wx_totem_") == 0 || bn.find("wx_enemy_") == 0 || bn.find("wx_char_enemy_") == 0)
 	{
+		if (bn == "wx_char_enemy_corpse" || bn == "wx_char_enemy_corpse_injured")
+			flip = !flip;
 		if (_actor.hasSprite("body"))
 			return ::Wuxia.Appearance.setFlipIfChanged(_actor.getSprite("body"), flip);
 		return false;
@@ -752,7 +811,7 @@ local _appCfg = ::Wuxia.Config.Appearance;
 		return false;
 
 	local changed = false;
-	foreach (lyr in ["body", "surcoat", "tattoo_body", "armor_upgrade_back", "head", "tattoo_head", "beard", "hair", "helmet", "arms_icon", "shield_icon"])
+	foreach (lyr in ["body", "surcoat", "tattoo_body", "armor_upgrade_front", "armor_upgrade_back", "head", "tattoo_head", "beard", "hair", "helmet", "arms_icon", "shield_icon"])
 	{
 		if (_actor.hasSprite(lyr))
 		{
@@ -781,6 +840,12 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	local bodyCond = (bodyItem != null) ? ((::Wuxia.hasMember(bodyItem, "getCondition")) ? bodyItem.getCondition() : bodyItem.m.Condition) : 0;
 	local hasWuxiaBody = (bodyItem != null && ("WX_BodyBrush" in bodyItem.m) && bodyItem.m.WX_BodyBrush != null && bodyCond > 0);
 	local bodyBrush = hasWuxiaBody ? bodyItem.m.WX_BodyBrush : ::Wuxia.Appearance.resolveUnarmoredBodyBrush(_actor);
+	local coat = ::Wuxia.Appearance.travelCoat(_actor, bodyBrush);
+	local painted = hasWuxiaBody && !("WX_TrialCoat" in _actor.m) ? ::Wuxia.Waycoats.variant(bodyItem) : null;
+	if (painted != null && ::Wuxia.Appearance.brushExists(painted))
+		bodyBrush = painted;
+	else if (coat > 0 && ::Wuxia.Appearance.brushExists("wx_travel_coat_" + coat))
+		bodyBrush = "wx_travel_coat_" + coat;
 
 	local previewBare = ("WX_PreviewBareHead" in _actor.m) && _actor.m.WX_PreviewBareHead;
 	if (previewBare && ("Tactical" in getroottable()) && ::Tactical != null && ::Tactical.isActive())
@@ -805,7 +870,14 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	{
 		if (::Wuxia.Appearance.applySpriteIfChanged(sprBody, bodyBrush, white)) changed = true;
 		if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, "armor")) changed = true;
-		if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, "armor_upgrade_front")) changed = true;
+		// The upgrade artwork lives on surcoat. Keep the previously free front
+		// layer for a low sash, independent of the mantle and friendship clasp.
+		local sash = ::Wuxia.Regalia.brush(_actor);
+		if (sash != "" && _actor.hasSprite("armor_upgrade_front") && ::Wuxia.Appearance.brushExists(sash))
+		{
+			if (::Wuxia.Appearance.applySpriteIfChanged(_actor.getSprite("armor_upgrade_front"),sash,white)) changed = true;
+		}
+		else if (::Wuxia.Appearance.hideSpriteIfVisible(_actor,"armor_upgrade_front")) changed = true;
 	}
 	if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, "injury_body")) changed = true;
 	if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, "dirt")) changed = true;
@@ -825,7 +897,15 @@ local _appCfg = ::Wuxia.Config.Appearance;
 			changed = true;
 		}
 	}
-	if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, "tattoo_body")) changed = true;
+	// Commemorative shoulder cloth above the torso, behind hair and headgear.
+	local wrap = ::Wuxia.Waycoats.mantleKey(_actor);
+	local cloth = "WX_LineSign" in _actor.m ? "wx_livery_" + _actor.m.WX_LineSign
+		: (wrap != "" ? "wx_wrap_" + wrap : ::Wuxia.OldFriends.clasp(_actor));
+	if (cloth != "" && _actor.hasSprite("tattoo_body") && ::Wuxia.Appearance.brushExists(cloth))
+	{
+		if (::Wuxia.Appearance.applySpriteIfChanged(_actor.getSprite("tattoo_body"), cloth, white)) changed = true;
+	}
+	else if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, "tattoo_body")) changed = true;
 
 	// 3. Boolean-Split Rear Hat Brim / Hood / Neck-Guard (`wx_hat_*_back` on `armor_upgrade_back`, `z > surcoat` & strictly `z < head`!)
 	if (_actor.hasSprite("armor_upgrade_back"))
@@ -843,9 +923,10 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	}
 
 	// 4. Registered Wuxia Head (`wx_head_01..48`) & suppress misaligned vanilla European facial injury overlays
-	local fi = ::Math.max(1, ::Math.min(48, st.FaceIdx));
+	local fi = ::Math.max(1, ::Math.min(::Wuxia.Appearance.FaceLabels.len() - 1, st.FaceIdx));
 	local sprHead = _actor.getSprite("head");
-	if (::Wuxia.Appearance.applySpriteIfChanged(sprHead, "wx_head_" + ::Wuxia.Appearance.pad2(fi), white)) changed = true;
+	local headBrush = "WX_LineSign" in _actor.m ? ::Wuxia.LineLore.face(_actor, fi) : "wx_head_" + ::Wuxia.Appearance.pad2(fi);
+	if (::Wuxia.Appearance.applySpriteIfChanged(sprHead, headBrush, white)) changed = true;
 	foreach (vInj in ["injury", "permanent_injury_1", "permanent_injury_2", "permanent_injury_3", "permanent_injury_4"])
 	{
 		if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, vInj)) changed = true;
@@ -872,7 +953,7 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	if (_actor.hasSprite("beard"))
 	{
 		local sprBeard = _actor.getSprite("beard");
-		local hideBeard = (fi >= 33) || (st.BeardIdx <= 0 || st.BeardIdx > 24) || (hatID != null && (hatID in ::Wuxia.Appearance.HideBeardHats));
+		local hideBeard = ::Wuxia.Appearance.isFemaleFace(fi) || (st.BeardIdx <= 0 || st.BeardIdx > 24) || (hatID != null && (hatID in ::Wuxia.Appearance.HideBeardHats));
 		if (!hideBeard)
 		{
 			local bBrush = "wx_beard_" + ::Wuxia.Appearance.pad2(st.BeardIdx) + toneSuffix;
@@ -935,7 +1016,7 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	if (!inSpinFlip && "Tactical" in getroottable() && ::Tactical != null && ::Tactical.isActive() && ::Wuxia.Appearance.hasMember(_actor, "isAlliedWithPlayer"))
 	{
 		local flip = !_actor.isAlliedWithPlayer();
-		foreach (lyr in ["body", "surcoat", "tattoo_body", "armor_upgrade_back", "head", "tattoo_head", "beard", "hair", "helmet"])
+		foreach (lyr in ["body", "surcoat", "tattoo_body", "armor_upgrade_front", "armor_upgrade_back", "head", "tattoo_head", "beard", "hair", "helmet"])
 		{
 			if (_actor.hasSprite(lyr))
 			{
@@ -1117,8 +1198,8 @@ local _appCfg = ::Wuxia.Config.Appearance;
 
 	if (_part == "face")
 	{
-		st.FaceIdx = stepWrap(st.FaceIdx, 1, 48, _dir);
-		if (st.FaceIdx >= 33 && st.BeardIdx > 0)
+		st.FaceIdx = stepWrap(st.FaceIdx, 1, ::Wuxia.Appearance.FaceLabels.len() - 1, _dir);
+		if (::Wuxia.Appearance.isFemaleFace(st.FaceIdx) && st.BeardIdx > 0)
 			st.BeardIdx = 0;
 	}
 	else if (_part == "hair")
@@ -1131,7 +1212,7 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	}
 	else if (_part == "beard")
 	{
-		st.BeardIdx = (st.FaceIdx >= 33) ? 0 : stepWrap(st.BeardIdx, 0, 24, _dir);
+		st.BeardIdx = (::Wuxia.Appearance.isFemaleFace(st.FaceIdx)) ? 0 : stepWrap(st.BeardIdx, 0, 24, _dir);
 	}
 	else if (_part == "scar")
 	{
@@ -1143,7 +1224,7 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	}
 	else if (_part == "random")
 	{
-		st.FaceIdx     = ::Math.rand(1, 32);
+		st.FaceIdx     = ::Wuxia.Appearance.travelFace(::Math.rand(1, 32), ::Math.rand(1, 99999));
 		st.HairIdx     = ::Math.rand(0, 24);
 		st.HairToneIdx = (::Math.rand(1, 100) <= 65) ? 0 : ::Math.rand(1, 3);
 		st.BeardIdx    = (::Math.rand(1, 100) <= 28) ? 0 : ::Math.rand(1, 24);
@@ -1153,7 +1234,7 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	else if (_part == "random_fem")
 	{
 		local femHairs = [1, 9, 10, 11, 12, 17, 20, 23];
-		st.FaceIdx     = ::Math.rand(33, 48);
+		st.FaceIdx     = ::Wuxia.Appearance.travelFace(::Math.rand(33, 48), ::Math.rand(1, 99999));
 		st.HairIdx     = (st.FaceIdx == 40 && ::Math.rand(1, 100) <= 50) ? 0 : femHairs[::Math.rand(0, femHairs.len() - 1)];
 		st.HairToneIdx = (st.FaceIdx == 40) ? ::Math.rand(2, 3) : ((::Math.rand(1, 100) <= 80) ? 0 : 1);
 		st.BeardIdx    = 0;

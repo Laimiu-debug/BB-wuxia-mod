@@ -189,6 +189,75 @@
 	return null;
 };
 
+// Roll the common fighter's school after assignRandomEquipment. Separate
+// the enemy's own drop list from the shared archetype even for repeated spawns.
+::Wuxia.Loot.LineFighters <- {
+	bandit_thug = "press", bandit_raider = "press", bandit_marksman = "signal",
+	nomad_outlaw = "step", nomad_cutthroat = "step", footman = "cover",
+	conscript = "cover", billman = "cover", arbalester = "signal",
+	barbarian_thrall = "challenge", barbarian_marauder = "press"
+};
+
+::Wuxia.Loot.fitLineFighter <- function( _actor, _key, _books )
+{
+	local hand = _actor.getItems().getItemAtSlot(::Const.ItemSlot.Mainhand);
+	if (hand == null) return _books;
+	local form = this.LineFighters[_key];
+	local candidates = [], preferred = [], original = [];
+	local compatible = function( _book ) {
+		return _book != null && _book.WeaponTypes.len() > 0
+			&& ::Wuxia.CombatRules.matchesWeapon(hand, _book.WeaponTypes);
+	};
+	foreach (id, book in ::Wuxia.Config.Manuals)
+	{
+		if (book.Quality != "common" || !("WX_FieldForm" in book) || !compatible(book)) continue;
+		candidates.push(id);
+		if (book.WX_FieldForm == form) preferred.push(id);
+	}
+	foreach (entry in _books)
+	{
+		local book = ::Wuxia.Slots.getManualDef(entry.ManualID);
+		if (compatible(book)) original.push(entry.ManualID);
+	}
+	// A fighter who already has a fitting style keeps it. When two
+	// alternatives covered different weapons their drop weights are merged.
+	local pool = original.len() ? original : (preferred.len() ? preferred : candidates);
+	if (!pool.len()) return _books;
+	local fit = pool[::Math.rand(0, pool.len() - 1)];
+	local byID = {}, result = [], backup = null;
+	foreach (entry in _books)
+	{
+		local book = ::Wuxia.Slots.getManualDef(entry.ManualID);
+		local id = entry.ManualID;
+		if (book != null && book.WeaponTypes.len() && !compatible(book)
+			&& (book.Category == "waigong" || id == "wx_manual_xiushou"))
+		{
+			// Keep the original scarce page in circulation, even if it is for
+			// a secondary weapon. Never divert a common drop into a rare one.
+			if (book.Quality == "common" && ::Wuxia.Slots.getManualDef(fit).Quality == "common") id = fit;
+			else if (book.Quality != "common") backup = id;
+		}
+		if (id in byID)
+		{
+			byID[id].Weight += entry.Weight;
+			byID[id].Tier = ::Math.max(byID[id].Tier, entry.Tier);
+			continue;
+		}
+		local row = { ManualID = id, Tier = entry.Tier, Weight = entry.Weight };
+		byID[id] <- row;
+		result.push(row);
+	}
+	// Some veterans carry only an advanced style for a different weapon.
+	// Split a third of its weight to a first-rank primer, never an extra roll.
+	if (backup != null && !(fit in byID) && byID[backup].Weight >= 3)
+	{
+		local part = (byID[backup].Weight / 3).tointeger();
+		byID[backup].Weight -= part;
+		result.insert(0, { ManualID = fit, Tier = 1, Weight = part });
+	}
+	return result;
+};
+
 ::Wuxia.Loot.applyLoadoutToEnemy <- function( _actor, _archetypeKey )
 {
 	if (_actor == null) return;
@@ -201,10 +270,17 @@
 	_actor.m.WX_LoadoutKey <- _archetypeKey;
 
 	local prof = profiles[_archetypeKey];
-	local isBossOrElite = (("IsBoss" in prof) && prof.IsBoss) || loadout.len() >= 3;
+	local line = profiles == ::Wuxia.Loot.EnemyLoadouts && _archetypeKey in this.LineFighters;
+	if (line)
+	{
+		loadout = this.fitLineFighter(_actor, _archetypeKey, loadout);
+		_actor.m.WX_LineBooks <- loadout;
+	}
+	local isBossOrElite = (("IsBoss" in prof) && prof.IsBoss) || (!line && loadout.len() >= 3);
 	local threat = ("CombatRules" in ::Wuxia && "getCampaignThreatProfile" in ::Wuxia.CombatRules)
 		? ::Wuxia.CombatRules.getCampaignThreatProfile() : { era = 0 };
 	local era = threat.era;
+	if (line) _actor.m.WX_LineBreath <- ::Wuxia.Breathing.opponent(_actor, _archetypeKey, era);
 
 	// Equip archetype manuals and dynamically scale Manual Tiers (`一重 -> 二重 -> 三重大成`) with campaign Era!
 	local usedSlots = {};
@@ -374,7 +450,9 @@
 			ensureBeh(agent, ::Const.AI.Behavior.ID.Indomitable, "scripts/ai/tactical/behaviors/ai_indomitable");
 		if (skills.hasSkill("actives.wx_blood_burst"))
 			ensureBeh(agent, ::Const.AI.Behavior.ID.Adrenaline, "scripts/ai/tactical/behaviors/ai_adrenaline");
-		if (hasPrefix(skills, "actives.wx_qinggong_"))
+		if (skills.hasSkill("actives.wx_team_cover") && "Rotation" in ::Const.AI.Behavior.ID)
+			ensureBeh(agent, ::Const.AI.Behavior.ID.Rotation, "scripts/ai/tactical/behaviors/ai_defend_rotation");
+		if (skills.hasSkill("actives.wx_team_step") || hasPrefix(skills, "actives.wx_qinggong_"))
 			ensureBeh(agent, ::Const.AI.Behavior.ID.Disengage, "scripts/ai/tactical/behaviors/ai_disengage");
 		if (hasPrefix(skills, "actives.wx_tactics_") || skills.hasSkill("actives.wx_staff_challenge"))
 		{
@@ -424,7 +502,8 @@
 	local equipped = {};
 	foreach (slot in c.m.Slots)
 		if (slot.ManualID != null && slot.Tier > 0) equipped[slot.ManualID] <- true;
-	foreach (entry in _profile.Manuals)
+	local books = ("m" in _actor && "WX_LineBooks" in _actor.m) ? _actor.m.WX_LineBooks : _profile.Manuals;
+	foreach (entry in books)
 		if (entry.ManualID in equipped) pool.push(entry);
 	return pool;
 };
@@ -531,6 +610,26 @@
 	};
 };
 
+// Give one of the two common external books a chance to fill someone's
+// first empty external slot. Leave the rest of the market and prices alone.
+::Wuxia.Loot.pupilBooks <- function( _pool, _seen )
+{
+	local pupils = ::Wuxia.Teamwork.pupils(), choices = [];
+	if (!pupils.len()) return _pool;
+	local owned = ::Wuxia.Library.getOwnedMaps().Books;
+	foreach (id in _pool)
+	{
+		if (id in _seen || (id in owned && owned[id] > 0)) continue;
+		foreach (pupil in pupils)
+		{
+			if (!::Wuxia.Teamwork.fitsPupil(pupil, ::Wuxia.Config.Manuals[id])) continue;
+			choices.push(id);
+			break;
+		}
+	}
+	return choices.len() ? choices : _pool;
+};
+
 ::Wuxia.Loot.injectTownShopStock <- function( _stash )
 {
 	if (_stash == null) return;
@@ -563,6 +662,7 @@
 		for (local i = existingManuals; i < 4; i = ++i)
 		{
 			local pool = desiredPools[i % desiredPools.len()];
+			if (i == 3) pool = ::Wuxia.Loot.pupilBooks(pool, seenManuals);
 			if (pool.len() == 0) pool = ::Wuxia.Loot.getManualIDsByQuality("common");
 			local picked = null;
 			for (local tries = 0; tries < 8 && pool.len() > 0; tries = ++tries)

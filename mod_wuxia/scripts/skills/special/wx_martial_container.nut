@@ -8,7 +8,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 		PendingWashChances = 0,
 		UsedUniqueEffects  = {},
 		MarrowWashCount    = 0,
-		FaceIdx            = 0,  // 0 = auto-seed; 1..48 = wx_head_01..48
+		FaceIdx            = 0,  // 0 = auto-seed; 1..57 = wx_head_01..57
 		HairIdx            = -1, // -1 = auto-seed; 0 = shaved bald; 1..24 = wx_hair_01..24
 		HairToneIdx        = -1, // -1 = auto-seed; 0..3 = black/brown/grey/white
 		BeardIdx           = -1, // -1 = auto-seed; 0 = clean-shaven; 1..24 = wx_beard_01..24
@@ -16,6 +16,9 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 		BackIdx            = -1, // -1 = auto-seed; 0 = none; 1..16 = wx_back_01..16
 		GrantedSkills      = {},
 		TemporaryAPOverflow = 0,
+		WX_MeridianUses    = 0,
+		WX_Breath          = null,
+		WX_Exit            = null,
 		HitsRegenThisTurn  = 0,
 		DodgeRegenThisTurn = 0,
 		KillHealsThisTurn  = 0,
@@ -169,6 +172,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 				nextGranted[skillID] <- existing;
 		}
 		this.m.GrantedSkills = nextGranted;
+		if ("Regalia" in ::Wuxia) ::Wuxia.Regalia.refresh(container.getActor());
 		this.m.CachedPosAura = null;
 		if ("CombatRules" in ::Wuxia && "bumpTacticalAuraEpoch" in ::Wuxia.CombatRules)
 			::Wuxia.CombatRules.bumpTacticalAuraEpoch();
@@ -202,6 +206,10 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 
 	function onNewRound()
 	{
+		if (this.m.WX_Breath != null) this.m.WX_Breath.Spent = false;
+		// A reaction before the actor takes a turn already spends this round's refund.
+		this.m.WX_MeridianUses = 0;
+		this.m.KillAPUsedThisTurn = false;
 		// onRoundStart refills AP immediately after this callback.
 		this.m.TemporaryAPOverflow = 0;
 		this.m.CachedPosAura = null;
@@ -211,6 +219,12 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 
 	function onTurnEnd()
 	{
+		this.m.WX_Exit = null;
+		if (this.m.WX_Breath != null)
+		{
+			::Wuxia.Breathing.finish(this.m.WX_Breath, this.getContainer().getActor());
+			this.m.WX_Breath.Start = null;
+		}
 		this.m.TemporaryAPOverflow = 0;
 	}
 
@@ -226,7 +240,6 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 		this.m.HitsRegenThisTurn = 0;
 		this.m.DodgeRegenThisTurn = 0;
 		this.m.KillHealsThisTurn = 0;
-		this.m.KillAPUsedThisTurn = false;
 		this.m.SupportShotUsed = false;
 
 		// Conflict / Fragment mishap roll in combat
@@ -234,6 +247,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 		if (actor == null || !actor.isAlive()) return;
 
 		local agg = ::Wuxia.CombatRules.getAggregateFlags(this);
+		if (this.m.WX_Breath != null && ::Wuxia.isOnMap(actor)) this.m.WX_Breath.Start = actor.getTile();
 		if (agg.TurnStartCleansePct > 0 && ::Math.rand(1, 100) <= agg.TurnStartCleansePct)
 		{
 			local sk = this.getContainer();
@@ -558,22 +572,19 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 			local availQi = ::Math.max(0, actor.getFatigueMax() - actor.getFatigue());
 			if (availQi > 0)
 			{
-				local shieldPct = agg.QiShieldPct;
-				if (light < 1.0)
+				// Price the regular damage the shield can actually stop after light armor.
+				local before = _properties.DamageReceivedRegularMult;
+				local floorMult = light < 1.0 ? 0.40 : 0.0;
+				local raw = ::Math.maxf(0.0, _hitInfo.DamageRegular - _properties.DamageRegularReduction);
+				local room = ::Math.maxf(0.0, before - floorMult);
+				local saved = ::Math.floor(raw * ::Math.minf(room, before * ::Math.minf(0.5, agg.QiShieldPct)) + 0.0001);
+				local qiSpent = ::Math.min(availQi, ::Math.ceil(saved / 2.0));
+				if (qiSpent > 0 && raw > 0.0)
 				{
-					local current = ::Math.minf(_properties.DamageReceivedRegularMult, light);
-					shieldPct = current <= 0.40 ? 0.0 : ::Math.minf(shieldPct, 1.0 - 0.40 / current);
-				}
-				local maxMitigate = ::Math.floor(_hitInfo.DamageRegular * shieldPct);
-				local qiNeeded = ::Math.ceil(maxMitigate / 2.0);
-				local qiSpent = ::Math.min(availQi, qiNeeded);
-				if (qiSpent > 0)
-				{
-					local actualMitigated = ::Math.min(maxMitigate, qiSpent * 2);
-					local ratio = 1.0 - (actualMitigated.tofloat() / _hitInfo.DamageRegular.tofloat());
-					if (ratio < 0.50) ratio = 0.50;
-					_properties.DamageReceivedRegularMult *= ratio;
+					local blocked = ::Math.min(saved, qiSpent * 2);
+					_properties.DamageReceivedRegularMult = ::Math.maxf(floorMult, before - blocked / raw.tofloat());
 					::Wuxia.CombatRules.spendQi(actor, qiSpent);
+					if ("BattleSound" in ::Wuxia) ::Wuxia.BattleSound.actor(actor, "wx_ward", 0.47);
 					if ("VFX" in ::Wuxia) ::Wuxia.VFX.playTriggerVfx(actor, "wx_vfx_18", "wx_fx_bagua", -18, 90, 1.02);
 				}
 			}
@@ -609,9 +620,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 			}
 			if (agg.ExposeOnHitPct > 0 && ::Math.rand(1, 100) <= agg.ExposeOnHitPct)
 			{
-				local open0 = tsk0.getSkillByID("effects.wx_status_opening");
-				if (open0 == null) tsk0.add(::new("scripts/skills/effects/wx_status_opening"));
-				else open0.resetDuration();
+				::Wuxia.Teamwork.leaveOpening(actor, _targetEntity);
 			}
 			if (agg.AcupointOnCritPct > 0 && !::Wuxia.CombatRules.isImmuneToMeridianAndPoison(_targetEntity))
 			{
@@ -678,6 +687,14 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 				}
 			}
 		}
+		local dealt = _skill.isAttack() && (_damageInflictedHitpoints > 0 || _damageInflictedArmor > 0);
+		if (dealt && actor != null && actor.isPlayerControlled() && _targetEntity != null && !actor.isAlliedWith(_targetEntity))
+			::Wuxia.Wayfarers.strike(actor, _targetEntity, _skill.isRanged());
+		if (this.m.WX_Breath != null && validEnemy && dealt)
+		{
+			local refund = !_skill.isRanged() && this.m.HitsRegenThisTurn < agg.OnHitQiCap ? agg.OnHitQiRegen : 0;
+			::Wuxia.Breathing.strike(this.m.WX_Breath, actor, _targetEntity, _skill, refund);
+		}
 		if (_skill.isRanged())
 		{
 			if (agg.FirearmDazePct > 0 && _targetEntity != null && _targetEntity.isAlive() && actor != null && !actor.isAlliedWith(_targetEntity) && ::Math.rand(1, 100) <= agg.FirearmDazePct)
@@ -701,9 +718,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 				if (!ally.isAlive() || ally.getID() == actor.getID() || !actor.isAlliedWith(ally)) continue;
 				if (::Math.rand(1, 100) <= agg.SupportShotChance)
 				{
-					local sk = _targetEntity.getSkills(), open = sk.getSkillByID("effects.wx_status_opening");
-					if (open == null) sk.add(::new("scripts/skills/effects/wx_status_opening"));
-					else open.resetDuration();
+					::Wuxia.Teamwork.leaveOpening(actor, _targetEntity);
 					this.m.SupportShotUsed = true;
 				}
 				break;
@@ -734,6 +749,12 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 			return;
 		}
 
+		if (actor != null && actor.isPlayerControlled() && _attacker != null && _skill.isAttack()
+			&& !actor.isAlliedWith(_attacker) && ::Wuxia.isOnMap(actor) && ::Wuxia.isOnMap(_attacker)
+			&& actor.getTile().getDistanceTo(_attacker.getTile()) == 1
+			&& ::Wuxia.Teamwork.beside(actor, actor.getTile(), true))
+			::Wuxia.Wayfarers.deed("guard", actor);
+		if (this.m.WX_Breath != null && _skill.isAttack()) ::Wuxia.Breathing.dodge(this.m.WX_Breath, actor, _attacker);
 		if (agg.OnDodgeQiRegen > 0 && this.m.DodgeRegenThisTurn < agg.OnDodgeQiCap)
 		{
 			local skCont = this.getContainer();
@@ -775,7 +796,10 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 
 	function onTargetMissed( _skill, _targetEntity )
 	{
-		if (this.m.CachedAggFlags == null || _skill == null || !_skill.isAttack()) return;
+		if (_skill == null || !_skill.isAttack()) return;
+		local attacker = this.getContainer().getActor();
+		if (attacker != null && "WX_LineSign" in attacker.m) ::Wuxia.LineLore.miss(attacker, _targetEntity, _skill);
+		if (this.m.CachedAggFlags == null) return;
 		if (this.m.CachedAggFlags.FastAdaptBonus > 0)
 		{
 			this.m.FastAdaptStacks = ::Math.min(4, this.m.FastAdaptStacks + 1);
@@ -784,13 +808,21 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 
 	function onCombatStarted()
 	{
+		this.m.WX_Exit = null;
+		this.m.WX_Breath = ::Wuxia.Breathing.begin(this.getContainer().getActor(), this);
 		this.m.TemporaryAPOverflow = 0;
+		this.m.WX_MeridianUses = 0;
+		this.m.KillAPUsedThisTurn = false;
 		this.m.FastAdaptStacks = 0;
 	}
 
 	function onCombatFinished()
 	{
+		this.m.WX_Exit = null;
+		this.m.WX_Breath = null;
 		this.m.TemporaryAPOverflow = 0;
+		this.m.WX_MeridianUses = 0;
+		this.m.KillAPUsedThisTurn = false;
 		this.m.FastAdaptStacks = 0;
 	}
 

@@ -35,7 +35,7 @@ this.wx_event_crisis_sanctum_aid <- this.inherit("scripts/events/event", {
 				if (::Wuxia.Events.isWorldReady() && ::World.Assets.getMoney() >= 350)
 				{
 					this.Options.push({
-						Text = "同气连枝，岂能坐视！拨出 350 两纹银与军资药材星夜驰援【" + sName + "】！",
+						Text = "拨 350 两和军资，星夜驰援【" + sName + "】" + ::Wuxia.Events.supplyQuote(-10, -5, 0),
 						function getResult( _event ) { return "FullAid"; }
 					});
 				}

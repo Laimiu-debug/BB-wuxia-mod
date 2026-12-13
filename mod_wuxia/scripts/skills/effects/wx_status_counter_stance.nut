@@ -19,8 +19,8 @@ this.wx_status_counter_stance <- this.inherit("scripts/skills/skill", {
 		this.m.ID = "effects.wx_status_counter_stance";
 		this.m.Name = "回锋架势";
 		this.m.Description = "凝神守势：直至下回合开始前近防 +4，敌方近战落空时自动回锋或借力偏转（每回合限 1~2 次，与普通格反互斥）。";
-		this.m.Icon = "skills/wx_status_counter_stance.png";
-		this.m.IconMini = "status_effect_33_mini";
+		this.m.Icon = "skills/wx_seal_counter_stance.png";
+		this.m.IconMini = "wx_seal_counter_stance_mini";
 		this.m.Type = this.Const.SkillType.StatusEffect;
 		this.m.IsActive = false;
 		this.m.IsStacking = false;

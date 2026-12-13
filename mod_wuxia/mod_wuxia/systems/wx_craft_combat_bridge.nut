@@ -935,11 +935,8 @@
 	{
 		if (gadgetSk == null)
 		{
-			if (::Wuxia.CraftBridge.countActiveHudSkills(_actor) < ::Wuxia.CraftBridge.MaxActiveHudSkills)
-			{
-				gadgetSk = ::new("scripts/skills/actives/wx_item_bag_gadget");
-				skills.add(gadgetSk);
-			}
+			gadgetSk = ::new("scripts/skills/actives/wx_item_bag_gadget");
+			skills.add(gadgetSk);
 		}
 		if (gadgetSk != null && ::Wuxia.hasMember(gadgetSk, "syncWithBag"))
 			gadgetSk.syncWithBag(_actor);
@@ -955,11 +952,8 @@
 	{
 		if (powderSk == null)
 		{
-			if (::Wuxia.CraftBridge.countActiveHudSkills(_actor) < ::Wuxia.CraftBridge.MaxActiveHudSkills)
-			{
-				powderSk = ::new("scripts/skills/actives/wx_item_tactical_powder");
-				skills.add(powderSk);
-			}
+			powderSk = ::new("scripts/skills/actives/wx_item_tactical_powder");
+			skills.add(powderSk);
 		}
 		if (powderSk != null && ::Wuxia.hasMember(powderSk, "syncWithBag"))
 			powderSk.syncWithBag(_actor);

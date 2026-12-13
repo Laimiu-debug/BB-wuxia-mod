@@ -924,6 +924,7 @@
 			'</div>'
 		);
 		wxGetHostRoot().append(backdrop);
+		if (window.WX_fitDialog) window.WX_fitDialog(backdrop);
 		wxCasino.backdrop = backdrop;
 
 		backdrop.on('click', function (_e) {
@@ -1838,6 +1839,7 @@
 
 		var backdrop = $('<div class="wx-gmb-backdrop"><div class="wx-gmb-dialog"></div></div>');
 		wxGetHostRoot().append(backdrop);
+		if (window.WX_fitDialog) window.WX_fitDialog(backdrop);
 		wxTourney.backdrop = backdrop;
 
 		backdrop.on('click', function (_e) {
@@ -1866,6 +1868,352 @@
 	// ========================================================================
 	// PART C: TAVERN, TOWN SCREEN & TACTICAL WATCH BAR HOOKS
 	// ========================================================================
+	// Travellers sit at the same tables as the other tavern destinations.
+	// Each guest has one painted plate. The strip previews the local itinerary.
+	var wxInnParty = null;
+
+	function wxLeaveTable() {
+		if (!wxInnParty) return;
+		wxInnParty.root.remove();
+		$(document).off('keydown.wxWayfarers');
+		wxInnParty = null;
+	}
+
+	function wxVisitTable(owner) {
+		wxLeaveTable();
+		var root = $('<div class="wx-gmb-backdrop"></div>');
+		var panel = $('<div class="wx-gmb-dialog wx-inn-dialog"></div>').appendTo(root);
+		var meeting = { owner: owner, root: root, pending: false };
+		wxInnParty = meeting;
+		var head = $('<div class="wx-inn-heading">四海来客</div>').appendTo(panel);
+		var leaf = $('<div class="wx-inn-leaf"></div>').appendTo(panel);
+		var story = $('<div class="wx-inn-story"></div>').appendTo(panel);
+		var bottom = $('<div class="wx-inn-prompt"></div>').appendTo(panel);
+		var actions = $('<div class="wx-inn-actions"></div>').appendTo(panel);
+		var back = $('<button type="button" class="wx-gmb-btn is-lg">离席</button>').appendTo(actions).on('click', wxLeaveTable);
+		wxGetHostRoot().append(root);
+		if (window.WX_fitDialog) window.WX_fitDialog(root);
+		root.on('click', function (ev) { if (ev.target === root[0]) wxLeaveTable(); });
+		$(document).on('keydown.wxWayfarers', function (ev) {
+			if (ev.keyCode === 27) { ev.preventDefault(); ev.stopImmediatePropagation(); wxLeaveTable(); return false; }
+		});
+
+		function act(label, disabled, callback) {
+			return $('<button type="button" class="wx-gmb-btn is-lg"></button>').text(label)
+				.prop('disabled', !!disabled).appendTo(actions).on('click', callback);
+		}
+		function friends(data, at, selected) {
+			if (meeting !== wxInnParty || meeting.pending) return;
+			var rows = data.friends || [], buttons = [], initial = 0;
+			head.text(data.town + '　·　并肩故交');
+			story.empty().scrollTop(0);
+			leaf.empty();
+			actions.children().not(back).remove();
+			bottom.removeClass('is-error');
+			var plate = $('<img class="wx-inn-plate" alt=""/>').appendTo(leaf);
+			var verse = $('<div class="wx-inn-verse"></div>').appendTo(leaf);
+			var sign = $('<div class="wx-inn-order"></div>').appendTo(leaf);
+			function write(host, style, words) {
+				return $('<div></div>').addClass('wx-inn-' + style).text(words).appendTo(host);
+			}
+			function portrait(b, src, name) {
+				if (!src) return;
+				var prefix = typeof Path !== 'undefined' && Path.PROCEDURAL ? Path.PROCEDURAL : 'coui://';
+				$('<img/>').attr('alt',name).attr('src',src.indexOf('://') >= 0 ? src : prefix + src).appendTo(b);
+			}
+			function returnToTable() { act('回到酒席',false,function () { show(data, at); }); }
+			if (!rows.length) {
+				plate.attr('src','coui://gfx/ui/events/wx_friend_stone.png');
+				verse.text('相逢凭一招');
+				sign.text('酒钱各付，后背相托。');
+				write(story,'name','哪两个人，曾把后背交给对方？');
+				write(story,'quote','初次结交不用请酒。等有人在阵上伸手帮了一回，回来便有故事可讲。');
+				write(story,'title','一人打出破绽，另一人接招');
+				write(story,'body','用识招或武学留下破绽，换一名同伴打中同一个敌人。伤甲也算。');
+				write(story,'title','或者，替落在险处的同伴解围');
+				write(story,'body','换位接阵救人，或用叫阵把人引开。两人都活着回来，桌上就会添上他们的名字。');
+				bottom.text('每对同伴一战只记一回。再多的旧交，也只和一人立约。');
+				returnToTable();
+				return;
+			}
+			write(story,'group',rows.length > 2 ? ('同行 ' + rows.length + ' 对　·　滚轮翻看旧交') : '一同接招，或替彼此解围　·　每对每战记一次');
+			var rack = $('<div class="wx-inn-roll wx-pal-roll"></div>').appendTo(story);
+			var page = $('<div class="wx-pal-page"></div>').appendTo(story);
+			function draw(index) {
+				if (meeting.pending) return;
+				var d = rows[index], more = false;
+				actions.children().not(back).remove();
+				returnToTable();
+				page.empty();
+				rack.children().removeClass('is-chosen');
+				buttons[index].addClass('is-chosen');
+				plate.attr('src','coui://gfx/' + d.ink).attr('alt',d.title);
+				verse.text(d.active ? d.held : d.title);
+				sign.text(d.active && d.where ? ('第 ' + d.when + ' 日　·　' + d.where + '立约') : '第 ' + d.first + ' 日　·　初次配合');
+				var split = $('<div class="wx-pal-now"></div>').appendTo(page);
+				write(split,'trust',d.summary);
+				var first = write(page,'body','第 ' + d.first + ' 日　' + d.start);
+				if (d.count > 1) {
+					var turn = $('<button type="button" class="wx-gmb-btn"></button>').text('最近一战').appendTo(split);
+					turn.on('click',function () {
+						more = !more;
+						turn.text(more ? '最初一战' : '最近一战');
+						first.text('第 ' + (more ? d.day : d.first) + ' 日　' + (more ? d.latest : d.start));
+					});
+				}
+				write(page,'quote',d.quote);
+				function ask(choice) { send([data.token,'pact',d.stamp,choice]); }
+				function pact(k) {
+					var p = data.pacts[k], on = d.pact === k;
+					var line = $('<div class="wx-pal-plan"></div>').appendTo(page);
+					$('<img alt=""/>').attr('src','coui://gfx/ui/wx_fengchen/wx_friend_' + k + d.grade + '.png').appendTo(line);
+					$('<button type="button" class="wx-gmb-btn"></button>').prop('disabled',!!d.lock || on)
+						.text(on ? '已约 · ' + p.Name : (d.active ? '改约 · ' : '结伴 · ') + p.Name)
+						.on('click',function () { ask(k); }).appendTo(line);
+					$('<span></span>').text(p.Rule).appendTo(line);
+					line.toggleClass('wx-pal-pinned',on);
+				}
+				pact('wing');
+				pact('jade');
+				if (d.available) {
+					act('重提此战',false,function () { ask('recall'); })
+						.attr('title','将这两人最近一战选作传艺或茶座重演的往事。其他人的旧事仍保留。');
+				} else if (d.current && data.apprentices && data.apprentices.length) {
+					act('查看传艺',false,function () { apprentice(data,at); });
+				}
+				if (d.active) act('各自带人',false,function () { ask('off'); }).attr('title','解约后可另找搭档，旧事与交情保留');
+				var next = d.grade < 3 ? ('再配合 ' + ((d.grade === 1 ? 2 : 4) - d.count) + ' 战，升级信物。') : '信物已成双。';
+				bottom.text(d.lock || (next + (d.covered ? '图志披肩优先显示。' : '每人只约一位，可回酒肆改约。') + (d.current ? '此战已选作合练。' : '')));
+				story.scrollTop(0);
+			}
+			$.each(rows,function (index,d) {
+				var name = d.left + '　与　' + d.right;
+				var b = $('<button type="button"></button>').attr('title',name).appendTo(rack);
+				portrait(b,d.leftIcon,d.left);
+				portrait(b,d.rightIcon,d.right);
+				$('<b></b>').text(name).appendTo(b);
+				$('<span></span>').text(d.stage + '　' + d.count + ' 战　' + (d.active ? d.title : (d.lock ? '已有搭档' : '可结伴'))).appendTo(b);
+				b.on('click', function () { draw(index); });
+				buttons.push(b);
+				if (selected === d.key) initial = index;
+			});
+			draw(initial);
+			if (initial) rack.scrollTop(buttons[initial][0].offsetTop - buttons[0][0].offsetTop);
+			if (selected && data.message) bottom.text(data.message);
+		}
+		// The two endings are exclusive. Reuse the seat and the same action row.
+		function apprentice(data, at) {
+			if (meeting !== wxInnParty || meeting.pending) return;
+			var result = data.ceremony, list = data.apprentices || [], chosen = list[0], armed = false;
+			head.text(data.town + '　·　同袍传艺');
+			leaf.empty();
+			story.empty().scrollTop(0);
+			actions.children().not(back).remove();
+			bottom.removeClass('is-error');
+			$('<img class="wx-inn-plate" alt="雨夜灯下，两人以棋子复盘"/>').attr('src', 'coui://gfx/ui/events/wx_apprentice.png').appendTo(leaf);
+			$('<div class="wx-inn-verse"></div>').text('酒盏当山，棋子作人。').appendTo(leaf);
+			$('<div class="wx-inn-order"></div>').text('说的是那天的阵势，记的是当时的人。').appendTo(leaf);
+			act('回到酒席', false, function () { show(data, at); });
+			function say(style, text) {
+				return $('<div></div>').addClass('wx-inn-' + style).text(text).appendTo(story);
+			}
+			if (result) {
+				say('group', '第 ' + data.day + ' 日　·　师徒留名');
+				say('name', result.teacher + '传艺给' + result.pupil);
+				say('quote', result.text + '更鼓响到三遍，桌上只剩一盏茶。' + result.teacher + '把棋子收进袋里，倒在徒弟手心。');
+				say('title', '《' + result.book + '》');
+				say('trust', result.message);
+				say('body', '两人的武学修为里都记下了这段师承。');
+				bottom.text('旧招传下去了。往后上阵，轮到徒弟接应旁人。');
+				return;
+			}
+			if (!list.length) { show(data, at); return; }
+			say('group', '曾在战场彼此照应的同伴　·　选师徒和功法');
+			var rack = $('<div class="wx-inn-roll"></div>').appendTo(story);
+			var text = say('quote', ''), art = say('title', ''), outcome = say('trust', '');
+			say('body', '只传二重以上的完整入门功法。徒弟从一重练起，残本补全保留火候。每人只可教一次、学一次。');
+			var go = act('拜师学艺', false, function () {
+				if (armed) { send([data.token, 'pass', chosen.ticket, 0]); return; }
+				armed = true;
+				go.addClass('is-active').text('敬茶拜师');
+				bottom.text('由' + chosen.teacher + '传给' + chosen.name + '《' + chosen.book + '》。用掉这次故招重演，再按一次敬茶。');
+			});
+			function select(row, btn) {
+				chosen = row;
+				armed = false;
+				go.removeClass('is-active').text('拜师学艺');
+				rack.children().removeClass('is-chosen');
+				btn.addClass('is-chosen');
+				text.text(row.text);
+				art.text('《' + row.book + '》　' + row.hint);
+				outcome.text(row.name + '　·　' + (row.equip ? '直接配入' + (row.inner ? '主修内功槽' : '基础外功槽') :
+					(row.fragment ? '补全已学残本，原配槽不动' : '存入已学功法，' + (row.label === '需换兵器' ? '需换兵器' : '原配槽不动'))));
+				bottom.text('传艺和重演二选一。传艺不涨师父火候，不消耗秘籍或银两。');
+			}
+			$.each(list, function (i, row) {
+				var btn = $('<button type="button"></button>').appendTo(rack).on('click', function () { select(row, btn); });
+				$('<img alt=""/>').attr('src', 'coui://gfx/' + row.icon).appendTo(btn);
+				$('<b></b>').text(row.teacher + '　传给　' + row.name).appendTo(btn);
+				$('<span></span>').text('《' + row.book + '》' + (row.tier === 3 ? '三重' : '二重') + '　·　' + row.label).appendTo(btn);
+				if (!i) select(row, btn);
+			});
+		}
+
+		function oldStory(data, visitor, line) {
+			var list = visitor.students || [], pos = 0, choice = '';
+			var hint = '每人只定一次。传艺或通商，日后不能改选。';
+			var learn = act(list.length ? '传艺给同伴' : '暂无可教之人', !list.length, function () {
+				if (choice === 'teach') { send([data.token, choice, visitor.key, list[pos].id]); return; }
+				cancel();
+				choice = 'teach';
+				learn.addClass('is-active').text('定下师承');
+				bottom.text('传给' + list[pos].name + '《' + visitor.book + '》，今后仍需等这一路人到店才能换货。再按一次定下。');
+			});
+			var route = act('打通商路', false, function () {
+				if (choice === 'route') { send([data.token, choice, visitor.key, 0]); return; }
+				cancel();
+				choice = 'route';
+				route.addClass('is-active').text('立下商约');
+				bottom.text('让各地客店接货，放弃这次传艺。再按一次定下。');
+			});
+			function cancel() {
+				choice = '';
+				learn.removeClass('is-active').text(list.length ? '传艺给同伴' : '暂无可教之人');
+				route.removeClass('is-active').text('打通商路');
+				bottom.text(hint);
+			}
+			line('title', '传艺　《' + visitor.book + '》');
+			if (list.length) {
+				var row = $('<div class="wx-inn-pick"></div>').appendTo(story);
+				var label = $('<span></span>').appendTo(row);
+				var turn = function (d) {
+					pos = (pos + list.length + d) % list.length;
+					cancel();
+					var who = list[pos], text = who.name + '　·　' + who.label;
+					label.text((pos + 1) + '/' + list.length + '　' + text).attr('title', text);
+				};
+				$('<button type="button" class="wx-inn-left" title="上一人"></button>').appendTo(row)
+					.prop('disabled', list.length === 1).on('click', function () { turn(-1); });
+				$('<button type="button" class="wx-inn-right" title="下一人"></button>').appendTo(row)
+					.prop('disabled', list.length === 1).on('click', function () { turn(1); });
+				turn(0);
+				line('body', '只填兵器合适的空槽。已有功法保留，残本补全。');
+			} else {
+				line('body', '同伴都已学全。可等新人入队，改日再定。');
+			}
+			line('title', '通商　' + visitor.group);
+			line('body', '各地酒肆都可' + visitor.trade + '，每四日共换一批。');
+			bottom.text(hint);
+		}
+		function show(data, at) {
+			if (meeting !== wxInnParty || meeting.pending) return;
+			var visitor = data.seats[at], here = at === 0, canJoin = visitor.trust >= visitor.need;
+			var free = !visitor.joined && canJoin;
+			var when = here ? ('第 ' + data.day + ' 日在座，停至第 ' + visitor.until + ' 日') :
+				('第 ' + visitor.arrival + ' 至 ' + visitor.until + ' 日来此');
+			head.text(data.town + (visitor.scene ? '　·　一席旧事' : '　·　四海来客'));
+			$('<button type="button" class="wx-gmb-btn wx-inn-school wx-pal-door">并肩故交</button>').appendTo(head)
+				.attr('title','回想接招与解围，选一位同伴立约').on('click',function () { friends(data,at); });
+			if (data.apprentices && data.apprentices.length) {
+				$('<button type="button" class="wx-gmb-btn wx-inn-school">同袍传艺</button>').appendTo(head)
+					.attr('title', '同伴可以传授入门功夫，或去二楼茶座重演那一仗').on('click', function () { apprentice(data, at); });
+			}
+			leaf.empty();
+			story.empty().scrollTop(0);
+			actions.children().not(back).remove();
+			$('<img class="wx-inn-plate"/>').attr('alt', visitor.group).attr('src', 'coui://gfx/' + (visitor.scene || visitor.picture)).appendTo(leaf);
+			var strip = $('<div class="wx-inn-portraits"></div>').appendTo(leaf);
+			function portrait(g, index) {
+				var btn = $('<button type="button"></button>').appendTo(strip)
+					.attr('title', g.group + '　' + (index ? '第 ' + g.arrival + ' 日抵达' : '今日在座'));
+				if (index === at) btn.addClass('is-chosen');
+				if (g.pending || g.choice === 2 || g.sponsor) {
+					var note = g.pending ? '旧事' : (g.sponsor ? '荐帖' : '通商');
+					$('<span></span>').text(note).toggleClass('is-route', !g.pending).appendTo(btn);
+					btn.attr('title', g.name + '　' + (g.pending ? g.story : (g.sponsor ? g.sponsor + '引见，各地可邀' : '各地可换货')));
+				}
+				$('<img/>').attr('src', 'coui://gfx/' + g.picture).attr('alt', g.group).appendTo(btn);
+				btn.on('click', function () { show(data, index); });
+			}
+			for (var i = 0; i < data.seats.length; ++i) portrait(data.seats[i], i);
+			$('<div class="wx-inn-order">本地行期　·　从左到右，每四日换一席</div>').appendTo(leaf);
+			function line(style, value) {
+				return $('<div></div>').addClass('wx-inn-' + style).text(value).appendTo(story);
+			}
+			bottom.removeClass('is-error');
+			line('group', visitor.group + '　·　' + (visitor.choice === 2 ? '各地客店可代收代送' : when));
+			line('name', visitor.name + '　' + (visitor.scene ? visitor.story : visitor.title));
+			line('quote', visitor.joined ? visitor.say : '“' + visitor.say + '”');
+			if (visitor.pending) {
+				oldStory(data, visitor, line);
+				if (here) act(visitor.tradeBlock || '换货　' + visitor.trade, visitor.tradeBlock,
+					function () { send([data.token, 'trade', visitor.key, 0]); });
+				return;
+			}
+			line('title', visitor.role + '　《' + visitor.book + '》');
+			if (visitor.choice === 1) {
+				line('trust', '亲传弟子　' + visitor.student);
+			} else if (visitor.choice === 2) {
+				line('trust', '已立商约。每四日一批，走到哪里都能换货。');
+			} else if (visitor.joined) {
+				line('body', visitor.together ? '让他上阵交手一回。再来任一酒肆，听他讲一桩旧事。' :
+					'安家银只付一回，老朋友照常换货。');
+			} else {
+				line('body', visitor.sponsor ? '承' + visitor.sponsor + '引见，可凭荐帖相邀。' : visitor.want + '。');
+				line('trust', (canJoin ? '愿意同行' : '尚待相识') + '　' + visitor.trust + ' / ' + visitor.need +
+					'　安家银 ' + visitor.price + ' 两');
+			}
+			line('title', visitor.deal);
+			line('body', visitor.trade + (visitor.friend ? '。初次换货，' + visitor.friend + '交情可增 2 点。' : '。'));
+			if (!here && visitor.choice !== 2 && !visitor.sponsor) {
+				bottom.text(visitor.group + '尚未到此。别处酒肆另有行期。');
+				act('回到今日酒席', false, function () { show(data, 0); });
+				return;
+			}
+			bottom.text(visitor.choice === 2 ? '各地共用这一批货。下批在第 ' + data.next + ' 日到。' :
+				(canJoin ? '别处酒肆另有客人，行经城镇可在地图上查看。' : '交手就能积攒交情。跟这一路人换两批货，也能结伴。'));
+			if (here || visitor.choice === 2) {
+				act(visitor.tradeBlock || '换货　' + visitor.trade, visitor.tradeBlock, function () { send([data.token, 'trade', visitor.key, 0]); });
+			} else {
+				bottom.text('荐帖能请来' + visitor.name + '。换货仍要等' + visitor.group + '第 ' + visitor.arrival + ' 日到店。');
+				act('回到今日酒席', false, function () { show(data, 0); });
+			}
+			if (!visitor.joined) {
+				var offer = act(visitor.hireBlock || '邀' + visitor.name + '入队', !free || visitor.hireBlock, function () {
+					if (!offer.hasClass('is-active')) {
+						offer.addClass('is-active').text('付 ' + visitor.price + ' 两，结伴');
+						bottom.text('此人只会入队一次，往后照常领饷。再按一次付安家银。');
+						return;
+					}
+					send([data.token, 'hire', visitor.key, 0]);
+				});
+			}
+		}
+		function send(args) {
+			if (meeting !== wxInnParty || meeting.pending) return;
+			meeting.pending = true;
+			SQ.call(owner.mSQHandle, 'WX_meetWayfarer', args, function (r) {
+				if (meeting !== wxInnParty) return;
+				meeting.pending = false;
+				if (!r || !r.ok) { bottom.text((r && r.message) || '酒席已散。'); return; }
+				if (r.Assets) wxSyncTopbarAssets(owner, r.Assets);
+				var at = 0, tale = '', letter = '', i;
+				for (i = 0; i < r.seats.length; ++i) {
+					if (r.focus === r.seats[i].key) at = i;
+					if (!tale && r.seats[i].pending) tale = r.seats[i].name;
+					if (!letter && r.seats[i].sponsor) letter = r.seats[i].name;
+				}
+				owner.mDialogContainer.find('.wx-tavern-wayfarer-btn small').text(tale ? tale + '有话说' :
+					(r.apprentices && r.apprentices.length ? '同袍可传艺' : (letter ? '荐帖 · ' + letter : (r.friends && r.friends.length ? '并肩故交' : '今日 · ' + r.seats[0].group))));
+				if (r.ceremony) { apprentice(r, at); return; }
+				if (r.pair) { friends(r, at, r.pair); return; }
+				show(r, at);
+				if (r.message) bottom.text(r.message).toggleClass('is-error', !!r.error);
+			});
+		}
+		send(null);
+	}
+
 	if (typeof WorldTownScreenTavernDialogModule !== 'undefined') {
 		var tavProto = WorldTownScreenTavernDialogModule.prototype;
 		var origTavCreate = tavProto.createDIV;
@@ -1880,19 +2228,21 @@
 			var entries = [
 				['casino', 'wx_icon_money', '长乐赌桌', '马吊、叶子戏与骨骰'],
 				['teahouse', 'wx_glyph_sect_token', '江湖茶座', '会见各派门人，打探山门'],
-				['tourney', 'wx_icon_ambition', '演武英雄榜', '查看大会风声与对阵']
+				['tourney', 'wx_icon_ambition', '演武英雄榜', '查看大会风声与对阵'],
+				['wayfarer', 'wx_breath_seal', '四海来客', '结交同道，互换所需']
 			];
 			var sections = $('<div class="wx-tavern-sections"></div>');
 			for (var i = 0; i < entries.length; i++) {
 				var e = entries[i];
 				sections.append('<button type="button" class="wx-tavern-entry wx-tavern-' + e[0] + '-btn" data-entry="' + e[0] + '">' +
-					'<img src="coui://gfx/ui/wx_icons/' + e[1] + '.png" alt=""/><strong>' + e[2] +
+					'<img src="coui://gfx/ui/' + (e[0] === 'wayfarer' ? 'perks/' : 'wx_icons/') + e[1] + '.png" alt=""/><strong>' + e[2] +
 					'</strong><small>' + e[3] + '</small></button>');
 			}
 			sections.on('click', '[data-entry]', function () {
 				var key = $(this).attr('data-entry');
 				if (_mod.mSQHandle == null) return;
-				if (key === 'teahouse') window.WX_OpenSectDirectory(_mod.mSQHandle, null, 'teahouse');
+				if (key === 'wayfarer') wxVisitTable(_mod);
+				else if (key === 'teahouse') window.WX_OpenSectDirectory(_mod.mSQHandle, null, 'teahouse');
 				else if (key === 'casino') window.WX_OpenCasinoModal(_mod, _mod.mSQHandle, null);
 				else window.WX_OpenTournamentModal(_mod, _mod.mSQHandle, 0, false);
 			});
@@ -1911,6 +2261,8 @@
 				origTavLoad.call(this, _data);
 				if (this.mDialogContainer && _data) {
 					wxEnsureTavernSections(this);
+					this.mDialogContainer.find('.wx-tavern-wayfarer-btn small').text(_data.WX_TaleName ?
+						_data.WX_TaleName + '有话说' : (_data.WX_CanTeach ? '同袍可传艺' : (_data.WX_SponsorName ? '荐帖 · ' + _data.WX_SponsorName : (_data.WX_Pals ? '并肩故交' : (_data.WX_VisitorName ? '今日 · ' + _data.WX_VisitorName : '结交同道，互换所需')))));
 					var casBtn = this.mDialogContainer.find('.wx-tavern-casino-btn');
 					if (casBtn.length) {
 						casBtn.find('.wx-pending-dot').remove();
@@ -1929,6 +2281,7 @@
 			tavProto.hide = function () {
 				if (wxCasino.owner === this) wxCloseCasinoModal();
 				if (wxTourney.owner === this) wxCloseTournamentModal();
+				if (wxInnParty && wxInnParty.owner === this) wxLeaveTable();
 				return origTavHide.apply(this, arguments);
 			};
 		}
@@ -1937,6 +2290,7 @@
 			tavProto.destroyDIV = function () {
 				if (wxCasino.owner === this) wxCloseCasinoModal();
 				if (wxTourney.owner === this) wxCloseTournamentModal();
+				if (wxInnParty && wxInnParty.owner === this) wxLeaveTable();
 				return origTavDestroy.apply(this, arguments);
 			};
 		}

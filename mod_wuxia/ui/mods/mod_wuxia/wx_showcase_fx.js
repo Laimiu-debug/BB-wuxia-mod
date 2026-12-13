@@ -162,11 +162,12 @@
 			mandalaFast = ' is-fast';
 			caption     = _spec.ritualCaption || '真元涤脉 · 拔除沉疴内伤……';
 		} else if (kind === 'spar') {
-			centerImg   = 'ui/wx_icons/wx_icon_melee_skill.png';
+			var quiet = _spec.practiceMode === 'ask', team = _spec.practiceMode === 'duo';
+			centerImg   = 'ui/wx_icons/' + (quiet ? 'wx_icon_qi' : (team ? 'wx_icon_camp' : 'wx_icon_melee_skill')) + '.png';
 			centerCls   = 'is-medallion';
-			auraCls     = ' is-forge';
-			ringCls     = ' is-anvil';
-			partMode    = 'forge';
+			auraCls     = quiet || team ? ' is-jade' : ' is-forge';
+			ringCls     = quiet || team ? ' is-jade' : ' is-anvil';
+			partMode    = quiet ? 'qi' : (team ? 'jade' : 'forge');
 			mandalaFast = ' is-fast';
 			caption     = _spec.ritualCaption || '演武拆招 · 剑气印证……';
 		} else if (kind === 'disguise') {
@@ -357,6 +358,36 @@
 		);
 	}
 
+	function wxLessonPortrait(path) {
+		if (!path) return '';
+		var pfx = (typeof Path !== 'undefined' && Path.PROCEDURAL) ? Path.PROCEDURAL : 'coui://';
+		return path.indexOf('coui://') === 0 || path.indexOf('procedural://') === 0 ? path : pfx + path;
+	}
+
+	function wxStoryResult(s) {
+		function entry(who, book, path, xp, tier, blocked) {
+			var portrait = wxLessonPortrait(path);
+			var change = tier === 3 ? ' · 三重大成' : (tier === 2 ? ' · 升至二重' : '');
+			if (blocked) change += ' · 待突破';
+			return '<div class="wx-fx-pupil">' +
+				'<span class="wx-fx-pupil-head">' + (portrait ? '<img src="' + wxEsc(portrait) + '" alt=""/>' : '') + '</span>' +
+				'<div class="wx-fx-pupil-who">' + wxEsc(who) + '　《' + wxEsc(book) + '》</div>' +
+				'<div class="wx-fx-pupil-xp">火候 +' + xp + change + '</div></div>';
+		}
+		var pupils = entry(s.broName, s.manualName, s.broImagePath, s.expGain, s.nextTier, s.blocked);
+		if (s.mateName) pupils += entry(s.mateName, s.mateManual, s.mateImage, s.mateExp, s.mateTier, s.mateBlocked);
+		var stage = s.rescued ? ' is-rescue' : (s.atGate ? ' is-mountain' : '');
+		var learned = '';
+		if (s.newForm) learned += '<div class="wx-fx-learned">' + wxEsc(s.broName + s.newForm) + '</div>';
+		if (s.mateForm) learned += '<div class="wx-fx-learned">' + wxEsc(s.mateName + s.mateForm) + '</div>';
+		return '<div class="wx-fx-lesson' + stage + '">' +
+			'<div class="wx-fx-dusk"><span>' + wxEsc(s.verdict) + '</span></div>' +
+			'<div class="wx-fx-tale">' + wxEsc(s.story) + '</div>' +
+			'<div class="wx-fx-pupils' + (s.mateName ? ' is-together' : '') + '">' + pupils + '</div>' + learned +
+			'<div class="wx-fx-ties">交情 +' + s.relGain + '　现有 ' + s.newRel +
+			(s.remainingDays ? '　·　' + s.remainingDays + ' 日后可再来问招' : '') + '</div></div>';
+	}
+
 	function buildCustomRevealHtml(_spec) {
 		var kind = _spec.kind || '';
 		if (kind === 'sect_heal') {
@@ -380,11 +411,8 @@
 			);
 		}
 		if (kind === 'spar') {
-			var pUrl = '';
-			if (_spec.broImagePath) {
-				var pfx = (typeof Path !== 'undefined' && Path.PROCEDURAL) ? Path.PROCEDURAL : 'coui://';
-				pUrl = (_spec.broImagePath.indexOf('coui://') === 0 || _spec.broImagePath.indexOf('procedural://') === 0) ? _spec.broImagePath : (pfx + _spec.broImagePath);
-			}
+			if (_spec.story) return wxStoryResult(_spec);
+			var pUrl = wxLessonPortrait(_spec.broImagePath);
 			var bustHtml = pUrl
 				? ('<div class="wx-fx-custom-medallion is-portrait"><img src="' + wxEsc(pUrl) + '" alt=""/></div>')
 				: ('<div class="wx-fx-custom-medallion"><img src="' + wxEsc(toGfxUrl('ui/wx_icons/wx_icon_melee_skill.png')) + '" alt=""/></div>');
@@ -394,7 +422,7 @@
 				badgesS += '<span class="wx-fx-reward-pill is-gold">宗门交情 +' + _spec.relGain + '（→ ' + (_spec.newRel || 0) + '）</span>';
 			}
 			if (typeof _spec.expGain === 'number' && _spec.expGain > 0) {
-				badgesS += '<span class="wx-fx-reward-pill is-jade">全槽功法火候 +' + _spec.expGain + '</span>';
+				badgesS += '<span class="wx-fx-reward-pill is-jade">' + wxEsc(_spec.manualName || '所选功法') + ' 火候 +' + _spec.expGain + '</span>';
 			}
 			return (
 				'<div class="wx-fx-custom-box">' +
@@ -493,13 +521,30 @@
 		if (kind === 'recruit') return '迎入义社';
 		if (kind === 'quest_reward') return '拜谢领赏';
 		if (kind === 'sect_heal') return '谢过医者';
-		if (kind === 'spar') return '抱拳承让';
+		if (kind === 'spar') {
+			if (_spec.practiceMode === 'duo') return _spec.atGate ? '一同下台' : '收筷作揖';
+			return _spec.strongWin ? '抱拳承让' : '谢过指点';
+		}
 		if (kind === 'rumor_sect') return '铭记方位';
 		if (kind === 'sect_relation') return (_spec.outcome === 'fail') ? '拂袖而去' : '抱拳告辞';
 		if (kind === 'disguise') return '敛息离去';
 		if (kind === 'tourney_payout') return '收入囊中';
 		return '知晓';
 	}
+
+	// Keep the confirmation button outside the scrollable result. Long lists
+	// and localized headings share one scroll area, never the bottom controls.
+	function wxFitReveals() {
+		$('.wx-fx-reveal-wrap').each(function () {
+			var panel = $(this);
+			var height = panel.closest('.wx-fx-backdrop').height();
+			var rem = parseFloat($('html').css('font-size')) || 10;
+			var foot = panel.children('.wx-fx-foot').outerHeight(true);
+			var limit = Math.min(70 * rem, height - 16) - 5 * rem - foot;
+			panel.children('.wx-fx-reveal-scroll').css('max-height', Math.max(6 * rem, Math.floor(limit)) + 'px');
+		});
+	}
+	$(window).off('resize.wxReveal').on('resize.wxReveal', wxFitReveals);
 
 	function buildRevealPhaseHtml(_spec) {
 		var kind = _spec.kind || 'alchemy';
@@ -554,12 +599,12 @@
 		return (
 			'<div class="wx-fx-reveal-wrap">' +
 				'<img class="wx-fx-reveal-halo" src="coui://gfx/ui/wx_icons/wx_cultivation_mandala.png" alt=""/>' +
-				'<div class="wx-fx-reveal-hdr">' +
+				'<div class="wx-fx-reveal-scroll"><div class="wx-fx-reveal-hdr">' +
 					'<div class="wx-fx-reveal-title">' + wxEsc(_spec.title || '功成出炉') + '</div>' +
 					(_spec.subtitle ? ('<div class="wx-fx-reveal-sub">' + wxEsc(_spec.subtitle) + '</div>') : '') +
 				'</div>' +
 				'<div class="wx-fx-divider"></div>' +
-				bodyHtml +
+				bodyHtml + '</div>' +
 				'<div class="wx-fx-foot">' +
 					'<span class="wx-fx-confirm-btn" data-fx-act="close">' + wxEsc(confirmText) + '</span>' +
 					'<label class="wx-fx-fast-toggle" title="勾选后将略过起火与锻打蓄力，直接呈现成丹与成器亮宝"><input type="checkbox" data-fx-fast="1"' + fastChk + '/>快速亮宝</label>' +
@@ -605,7 +650,12 @@
 		} else if (kind === 'sect_heal') {
 			playSound(_sqHandle, 'heal_chime');
 		} else if (kind === 'spar') {
-			playSound(_sqHandle, _spec.strongWin ? 'cultivate_breakthrough' : 'spar_clash');
+			if (_spec.story && !_spec.atGate && _spec.practiceMode !== 'ask') {
+				playSound(_sqHandle,_spec.practiceMode === 'duo' ? 'teacup' : 'bamboo_taps');
+				if (_spec.nextTier || _spec.mateTier)
+					pushTimer(function () { playSound(_sqHandle,'cultivate_breakthrough'); }, 415);
+			} else playSound(_sqHandle, _spec.nextTier || _spec.mateTier ? 'cultivate_breakthrough' :
+				(_spec.practiceMode === 'ask' ? 'cultivate_infuse' : (_spec.practiceMode === 'duo' ? 'sect_gain' : 'spar_clash')));
 		} else if (kind === 'disguise') {
 			playSound(_sqHandle, 'disguise_smoke');
 		} else if (kind === 'sect_relation') {
@@ -634,8 +684,8 @@
 		} else if (kind === 'breakthrough' || kind === 'empower') {
 			playSound(_sqHandle, 'cultivate_infuse');
 		} else if (kind === 'spar') {
-			playSound(_sqHandle, 'spar_clash');
-			pushTimer(function () { playSound(_sqHandle, 'spar_clash'); }, 280);
+			playSound(_sqHandle, _spec.practiceMode === 'ask' ? 'cultivate_infuse' : 'spar_clash');
+			if (_spec.practiceMode === 'spar') pushTimer(function () { playSound(_sqHandle, 'spar_clash'); }, 280);
 		} else if (kind === 'sect_heal') {
 			playSound(_sqHandle, 'wash_start');
 		} else if (kind === 'disguise') {
@@ -662,6 +712,7 @@
 		if (!host.length) host = $(document.body);
 
 		var outcome = _spec.outcome || 'success';
+		var reading = _spec.kind === 'spar' && _spec.story;
 		var backdrop = $(
 			'<div class="wx-fx-backdrop ui-control">' +
 				'<div class="wx-fx-stage is-outcome-' + wxEsc(outcome) + '">' +
@@ -678,6 +729,7 @@
 
 		var stageBody = backdrop.find('.wx-fx-stage-body');
 		var flashEl   = backdrop.find('.wx-fx-flash');
+		if (reading) backdrop.find('.wx-fx-stage').addClass('is-lesson');
 
 		function enterReveal() {
 			clearTimers();
@@ -694,6 +746,7 @@
 			flashEl.addClass(fCls);
 
 			stageBody.html(buildRevealPhaseHtml(_spec));
+			wxFitReveals();
 			fireRevealSound(sqHandle, _spec);
 
 			stageBody.find('[data-fx-act="close"]').on('click', function (_e) {
@@ -734,7 +787,7 @@
 			}
 		});
 
-		if (state.fastMode) {
+		if (state.fastMode || reading) {
 			enterReveal();
 		} else {
 			state.phase = 'ritual';
@@ -976,6 +1029,7 @@
 			flashEl.addClass(fCls);
 
 			stageBody.html(buildRevealPhaseHtml(_finalSpec));
+			wxFitReveals();
 			fireRevealSound(state.pendingHandle || sqHandle, _finalSpec);
 
 			stageBody.find('[data-fx-act="close"]').on('click', function (_e) {

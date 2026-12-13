@@ -35,11 +35,6 @@ this.wx_sword_qinggang <- this.inherit("scripts/skills/actives/wx_move_base", {
 	{
 		local target = _targetTile.getEntity();
 		::Wuxia.VFX.playSkillVfx(this, _user, _targetTile, this.m.WX_VfxBrush);
-		local hit = this.attackEntity(_user, target);
-		if (hit && target != null && target.isAlive())
-		{
-			
-		}
-		return hit;
+		return this.attackEntity(_user, target);
 	}
 });

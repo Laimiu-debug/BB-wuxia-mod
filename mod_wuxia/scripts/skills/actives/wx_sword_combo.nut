@@ -57,7 +57,7 @@ this.wx_sword_combo <- this.inherit("scripts/skills/actives/wx_move_base", {
 	function getDescription()
 	{
 		if (this.m.WX_FormLimit == 1)
-			return "起剑每回合一次，武艺 +10，伤害 92%。命中留下破绽，同伴下一击伤害提高 15%。二重可接流云。";
+			return "起剑每回合一次，武艺 +10，伤害 92%。命中留下破绽。对手回合结束前，自己或同伴再打中他，伤害提高 15%。二重可接流云。";
 		if (this.m.WX_FormLimit == 2)
 			return this.wxGetActiveComboForm().Stage == 0
 				? "起剑每回合一次，武艺 +10，伤害 92%。命中留下破绽，本回合可接流云，也可让同伴接招。"

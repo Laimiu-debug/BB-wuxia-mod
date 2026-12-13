@@ -624,7 +624,10 @@ if ("Appearance" in ::Wuxia.Config)
 	local hasMappedBrush = (!isHeadSlot || (("WX_HatFrontBrush" in _item.m) && _item.m.WX_HatFrontBrush != null))
 		&& (!isBodySlot || (("WX_BodyBrush" in _item.m) && _item.m.WX_BodyBrush != null));
 	if (!_force && hasMappedBrush && ("WX_MappedID" in _item.m) && _item.m.WX_MappedID == id && ("WX_ExpectedIcon" in _item.m) && curIcon == _item.m.WX_ExpectedIcon)
+	{
+		if (isBodySlot) ::Wuxia.Waycoats.refresh(_item);
 		return;
+	}
 
 	// Never overwrite our custom Wuxia relics, fists, named fists, pills, manuals, Shan Hai gear, or War Banners (`wx_world_visuals_system.nut`)!
 	if (id == "weapon.player_banner" || id == "weapon.faction_banner")
@@ -747,6 +750,7 @@ if ("Appearance" in ::Wuxia.Config)
 		_item.m.WX_BodyBrush <- aid;
 		_item.m.WX_MappedID <- id;
 		_item.m.WX_ExpectedIcon <- aIcon;
+		::Wuxia.Waycoats.refresh(_item);
 		return;
 	}
 	if ((id.find("armor.body.") == 0 || isBodySlot) && !::Wuxia.Armory.isNaturalMonsterAttack(id))
@@ -763,6 +767,7 @@ if ("Appearance" in ::Wuxia.Config)
 		_item.m.WX_BodyBrush <- pickA;
 		_item.m.WX_MappedID <- id;
 		_item.m.WX_ExpectedIcon <- aIcon2;
+		::Wuxia.Waycoats.refresh(_item);
 		return;
 	}
 
@@ -975,6 +980,40 @@ if ("Appearance" in ::Wuxia.Config)
 	_actor.m.WX_SyncingAppearance = false;
 };
 
+// Forge rolls occupy Variant on our own gear. Build the native fallback
+// (normal, damaged and corpse/decal) once, before installing custom art.
+// Random vanilla templates need a stable, known-good fallback across loads.
+// Keep the original RNG consumption and the existing item stream layout.
+::Wuxia.Armory.prepareForgeLook <- function( _item )
+{
+	if ("WX_FixedForgeLook" in _item.m) return;
+	local v = _item.m.Variant;
+	switch (_item.m.ID)
+	{
+		case "armor.body.mail_hauberk": v = 28; break;
+		case "armor.body.green_coat_of_plates": v = 43; break;
+		case "armor.head.kettle_hat": v = 8; break;
+		case "shield.heater_shield": v = 1; break;
+	}
+	if (v != _item.m.Variant)
+	{
+		_item.m.Variant = v;
+		_item.updateVariant();
+	}
+	_item.m.WX_FixedForgeLook <- v;
+	// Some native looks (e.g. 113) are valid roll codes as well.
+	_item.m.Variant = 0;
+};
+
+::Wuxia.Armory.hasForgeLook <- function( _item )
+{
+	if (!("WX_FixedForgeLook" in _item.m)) return false;
+	// During deserialize the stored roll is still in Variant. After the roll
+	// is decoded, a cosmetic repaint must never change it.
+	if ("WX_ForgeSeed" in _item.m) _item.m.Variant = _item.m.WX_ForgeSeed;
+	return true;
+};
+
 // 1. Hook base item getters & deserialization so shops, stashes, tooltips & saves always see Wuxia icons & names
 ::Wuxia.HooksMod.hook("scripts/items/item", function( q )
 {
@@ -1052,6 +1091,7 @@ if ("Appearance" in ::Wuxia.Config)
 {
 	q.updateVariant = @(__original) function()
 	{
+		if (::Wuxia.Armory.hasForgeLook(this)) return;
 		__original();
 		::Wuxia.Armory.ensureItemMapped(this, true);
 	};
@@ -1076,6 +1116,7 @@ if ("Appearance" in ::Wuxia.Config)
 {
 	q.updateVariant = @(__original) function()
 	{
+		if (::Wuxia.Armory.hasForgeLook(this)) return;
 		__original();
 		::Wuxia.Armory.ensureItemMapped(this, true);
 	};
@@ -1095,6 +1136,7 @@ if ("Appearance" in ::Wuxia.Config)
 	{
 		q.updateVariant = @(__original) function()
 		{
+			if (::Wuxia.Armory.hasForgeLook(this)) return;
 			__original();
 			::Wuxia.Armory.ensureItemMapped(this, true);
 		};
@@ -1117,6 +1159,7 @@ if ("Appearance" in ::Wuxia.Config)
 	{
 		q.updateVariant = @(__original) function()
 		{
+			if (::Wuxia.Armory.hasForgeLook(this)) return;
 			__original();
 			::Wuxia.Armory.ensureItemMapped(this, true);
 		};

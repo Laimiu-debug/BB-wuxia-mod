@@ -171,12 +171,12 @@ if ("Armory" in ::Wuxia && "Appearance" in ::Wuxia.Config)
 	q.onFactionChanged = @(__original) function()
 	{
 		__original();
-		local flip = !this.isAlliedWithPlayer();
 		if ("WX_CustomEnemyBust" in this.m && this.m.WX_CustomEnemyBust != null)
 		{
-			if (this.hasSprite("body")) this.getSprite("body").setHorizontalFlipping(flip);
+			::Wuxia.Appearance.enforceWuxiaFacing(this);
 			return;
 		}
+		local flip = !this.isAlliedWithPlayer();
 		foreach (lyr in ["body", "surcoat", "tattoo_body", "armor_upgrade_back", "head", "tattoo_head", "beard", "hair", "helmet", "arms_icon", "shield_icon"])
 		{
 			if (this.hasSprite(lyr))
@@ -210,7 +210,7 @@ if ("Armory" in ::Wuxia && "Appearance" in ::Wuxia.Config)
 // Ensure `actor` ITSELF (which may already be loaded before `hookTree` registers) AND every descendant across
 // the entire `actor` inheritance tree (`ghoul`, `skeleton`, `zombie`, `goblin`, `direwolf`, `hyena`, `unhold`,
 // `orc_*`, `lindwurm`, `hexe`, `alp`, `schrat`, `spider`, `serpent`, `vampire`, `ghost`, plus all 64 `wx_boss_*`
-// & custom `wx_*` enemies) keeps canonical 3/4-right-native facing (`flip = !isAlliedWithPlayer()`) AFTER any
+// & custom `wx_*` enemies) uses the actual brush orientation AFTER any
 // base or subclass `onFactionChanged` / `onPlacedOnMap`!
 ::Wuxia.HooksMod.hook("scripts/entity/tactical/actor", function( q )
 {
@@ -306,7 +306,7 @@ local registerAppearanceTroopHook = function( _scriptPath )
 				__original();
 				if ("WX_CustomEnemyBust" in this.m && this.m.WX_CustomEnemyBust != null && this.hasSprite("body"))
 				{
-					this.getSprite("body").setHorizontalFlipping(!this.isAlliedWithPlayer());
+					::Wuxia.Appearance.enforceWuxiaFacing(this);
 				}
 			};
 		}

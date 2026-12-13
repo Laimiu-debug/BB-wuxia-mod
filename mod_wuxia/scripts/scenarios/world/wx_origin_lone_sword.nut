@@ -9,7 +9,7 @@ this.wx_origin_lone_sword <- this.inherit("scripts/scenarios/world/starting_scen
 	{
 		this.m.ID = "scenario.wx_origin_lone_sword";
 		this.m.Name = "孤剑独行 · 天涯浪客";
-		this.m.Description = "[p=c][img]gfx/ui/events/wx_ev_01.png[/img][/p][p]你曾是名山剑宗门下最惊才绝艳的异徒，携师门秘传独自踏入乱世江湖。或一袭轻裘快剑潇洒游斗，或横执重剑披甲破阵——你无需供养庞大冗兵，只择真正入眼的生死知己结伴同行。[/p][p][color=#bcad8c]• 开局阵容：1 名 5 级精锐剑客（高根骨随机特质，随配精良名剑甲胄与充裕盘缠丹药）\n• 师门绝艺：开局贯通四槽，随机身怀 1 门镇派绝学与 3 门上乘武学（其中两门已臻二重小成）\n• 精兵悟道：全队战后武学熟稔度获取 +25%，城池购置秘籍军械享 92 折优惠\n• 孤锋铁律：花名册上限硬锁 12 人，唯求个个皆为独当一面之高手[/color][/p]";
+		this.m.Description = "[p=c][img]gfx/ui/events/wx_origin_sword.png[/img][/p][p]你曾是名山剑宗门下最惊才绝艳的异徒，携师门秘传独自踏入乱世江湖。或一袭轻裘快剑潇洒游斗，或横执重剑披甲破阵——你无需供养庞大冗兵，只择真正入眼的生死知己结伴同行。[/p][p][color=#bcad8c]• 开局阵容：1 名 5 级精锐剑客（高根骨随机特质，随配精良名剑甲胄与充裕盘缠丹药）\n• 师门绝艺：开局贯通四槽，随机身怀 1 门镇派绝学与 3 门上乘武学（其中两门已臻二重小成）\n• 精兵悟道：全队战后武学熟稔度获取 +25%，城镇采买基础价打九二折\n• 孤锋铁律：花名册上限硬锁 12 人，唯求个个皆为独当一面之高手[/color][/p]";
 		this.m.Difficulty = 2;
 		this.m.Order = 2;
 	}
@@ -70,6 +70,7 @@ this.wx_origin_lone_sword <- this.inherit("scripts/scenarios/world/starting_scen
 	function onSpawnAssets()
 	{
 		local roster = this.World.getPlayerRoster();
+		local previous = ::Wuxia.Backgrounds.SuppressAutoAssign;
 		::Wuxia.Backgrounds.SuppressAutoAssign = true;
 		try
 		{
@@ -149,6 +150,7 @@ this.wx_origin_lone_sword <- this.inherit("scripts/scenarios/world/starting_scen
 			foreach (eqSlot in [
 				this.Const.ItemSlot.Mainhand,
 				this.Const.ItemSlot.Offhand,
+				this.Const.ItemSlot.Ammo,
 				this.Const.ItemSlot.Body,
 				this.Const.ItemSlot.Head,
 				this.Const.ItemSlot.Accessory
@@ -337,10 +339,10 @@ this.wx_origin_lone_sword <- this.inherit("scripts/scenarios/world/starting_scen
 		}
 		catch (err)
 		{
-			::Wuxia.Backgrounds.SuppressAutoAssign = false;
+			::Wuxia.Backgrounds.SuppressAutoAssign = previous;
 			throw err;
 		}
-		::Wuxia.Backgrounds.SuppressAutoAssign = false;
+		::Wuxia.Backgrounds.SuppressAutoAssign = previous;
 
 		local stash = this.World.Assets.getStash();
 		local pillIds = ["wx_pill_jinchuang", "wx_pill_huxin", "wx_pill_ningshen"];

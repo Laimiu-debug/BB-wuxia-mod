@@ -9,7 +9,6 @@ this.wx_stream_combo_state <- this.inherit("scripts/skills/skill", {
 		PersistStages          = null,
 		DragonWaves            = 0,
 		WindSteps              = 0,
-		ReactionsUsed          = 0,
 		IaidoSheathed          = false,
 		IaidoRefreshedThisTurn = false,
 		BloodBladeStacks       = 0,
@@ -119,7 +118,6 @@ this.wx_stream_combo_state <- this.inherit("scripts/skills/skill", {
 
 	function onTurnStart()
 	{
-		this.m.ReactionsUsed = 0;
 		this.m.IaidoRefreshedThisTurn = false;
 		this.m.SpearWallCharges = 0;
 	}

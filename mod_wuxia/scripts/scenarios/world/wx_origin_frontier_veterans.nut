@@ -8,7 +8,7 @@ this.wx_origin_frontier_veterans <- this.inherit("scripts/scenarios/world/starti
 	{
 		this.m.ID = "scenario.wx_origin_frontier_veterans";
 		this.m.Name = "边关残部 · 铁血老卒";
-		this.m.Description = "[p=c][img]gfx/ui/events/wx_ev_05.png[/img][/p][p]一场边关惨败后，四名从死人堆里爬出来的九边老卒聚拢残旗。你们不通花哨剑舞，唯凭军中硬功《铁布衫》、长戟大刀结阵与神机火铳轰鸣，在乱世硬生生杀出一条血路。[/p][p][color=#bcad8c]• 开局阵容：4 名九边老卒（刀盾/长戟/重锤/神机火铳齐备），备有《铁布衫》《聚义令》《神机火器谱》\n• 九边军纪：全队同袍每日饷银 -15%，随军修械速度 +25%，起始铁料火药充裕\n• 悍卒本色：不擅商贾周旋，市集售卖战利品回银 -8%[/color][/p]";
+		this.m.Description = "[p=c][img]gfx/ui/events/wx_origin_guard.png[/img][/p][p]一场边关惨败后，四名从死人堆里爬出来的九边老卒聚拢残旗。你们不通花哨剑舞，唯凭军中硬功《铁布衫》、长戟大刀结阵与神机火铳轰鸣，在乱世硬生生杀出一条血路。[/p][p][color=#bcad8c]• 开局阵容：4 名九边老卒（刀盾/长戟/重锤/神机火铳齐备），备有《铁布衫》《聚义令》《神机火器谱》\n• 九边军纪：全队同袍每日饷银 -15%，随军修械速度 +25%，起始铁料火药充裕\n• 悍卒本色：不擅商贾周旋，市集卖货的基础回银 -8%[/color][/p]";
 		this.m.Difficulty = 2;
 		this.m.Order = 5;
 	}
@@ -36,6 +36,7 @@ this.wx_origin_frontier_veterans <- this.inherit("scripts/scenarios/world/starti
 		local usedNames = {};
 		local usedManuals = {};
 
+		local previous = ::Wuxia.Backgrounds.SuppressAutoAssign;
 		::Wuxia.Backgrounds.SuppressAutoAssign = true;
 		try
 		{
@@ -50,17 +51,7 @@ this.wx_origin_frontier_veterans <- this.inherit("scripts/scenarios/world/starti
 				bro.m.BaseProperties.Bravery += 8;
 				bro.m.PerkPoints = 0;
 
-				local items = bro.getItems();
-				if (items.getItemAtSlot(this.Const.ItemSlot.Mainhand) != null)
-					items.unequip(items.getItemAtSlot(this.Const.ItemSlot.Mainhand));
-				if (items.getItemAtSlot(this.Const.ItemSlot.Offhand) != null)
-					items.unequip(items.getItemAtSlot(this.Const.ItemSlot.Offhand));
-				local mainWpn = ::new("scripts/items/" + vt.Wpn);
-				items.equip(mainWpn);
-				if (vt.Off != null)
-					items.equip(::new("scripts/items/" + vt.Off));
-				if (vt.Wpn.find("handgonne") != null && items.getItemAtSlot(this.Const.ItemSlot.Ammo) == null)
-					items.equip(::new("scripts/items/ammo/powder_bag"));
+				local mainWpn = ::Wuxia.Backgrounds.fitOriginKit(bro, vt.Wpn, vt.Off);
 
 				local neiID = ::Wuxia.Backgrounds.pickCatalogManual("neigong", "common", null, usedManuals, "wx_manual_tuna");
 				local waiID = (vt.WaiOverride != null)
@@ -77,10 +68,10 @@ this.wx_origin_frontier_veterans <- this.inherit("scripts/scenarios/world/starti
 		}
 		catch (err)
 		{
-			::Wuxia.Backgrounds.SuppressAutoAssign = false;
+			::Wuxia.Backgrounds.SuppressAutoAssign = previous;
 			throw err;
 		}
-		::Wuxia.Backgrounds.SuppressAutoAssign = false;
+		::Wuxia.Backgrounds.SuppressAutoAssign = previous;
 
 		local stash = this.World.Assets.getStash();
 		this.World.Assets.m.Money = 2200;

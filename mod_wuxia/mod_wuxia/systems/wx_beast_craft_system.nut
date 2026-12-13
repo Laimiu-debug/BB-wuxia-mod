@@ -118,6 +118,7 @@
 {
 	if (_item == null || !("BeastGear" in ::Wuxia.Config) || !(_gearID in ::Wuxia.Config.BeastGear)) return;
 	local cfg = ::Wuxia.Config.BeastGear[_gearID];
+	if (!_onDeserializeOnly) ::Wuxia.Armory.prepareForgeLook(_item);
 	_item.m.ID = "shield." + cfg.ID;
 	if (!_onDeserializeOnly)
 	{
@@ -146,6 +147,7 @@
 {
 	if (_item == null || !("BeastGear" in ::Wuxia.Config) || !(_gearID in ::Wuxia.Config.BeastGear)) return;
 	local cfg = ::Wuxia.Config.BeastGear[_gearID];
+	if (!_onDeserializeOnly) ::Wuxia.Armory.prepareForgeLook(_item);
 	_item.m.ID = (cfg.Kind == "helmet" ? "armor.head." : "armor.body.") + cfg.ID;
 	if (!_onDeserializeOnly)
 	{

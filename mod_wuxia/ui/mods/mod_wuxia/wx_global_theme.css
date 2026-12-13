@@ -207,6 +207,12 @@
 	max-height: 11.8rem !important;
 }
 
+.world-town-screen > .l-main-dialog-container .settlement-container .slot3[src*="wx_bldg_port_"]
+{
+	left: 4.8rem !important;
+	bottom: 2rem !important;
+}
+
 .wx-town-shop-sign
 {
 	position: absolute;
@@ -381,6 +387,10 @@
 	line-height: 1.8rem;
 	color: #dda21f;
 	text-shadow: 1px 1px 1px #000;
+}
+
+.wx-lvlup-slot-banner img {
+	vertical-align: middle; width: 2rem; height: 2rem; margin: -.28rem .32rem 0 0;
 }
 
 .wx-craft-filter-bar
@@ -2122,122 +2132,504 @@
  * 11. World Map Sect Sanctum Quest Tracker (`宗门法帖` HUD Panel)
  * CoherentUI Safe: zero CSS variables, zero flex/grid.
  * ============================================================================ */
-.wx-sect-quest-tracker
-{
+/* Keep the wax seal, rolled top and ink of the world's contract paper.
+   The second scroll lives on the same rail and slides away with the HUD. */
+.wx-sect-quest-tracker {
+	position: absolute; right: .3rem; top: 6rem; z-index: 4; width: 28.4rem;
+	color: #3c2215; pointer-events: none; text-shadow: none; text-align: left;
+	font: 1.43rem/1.88rem 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif;
+}
+.active-contract-panel-container > .wx-sect-quest-tracker { top: 0; right: .35rem; }
+.wx-sect-quest-tracker button {
+	-webkit-appearance: none; margin: 0; padding: 0; border: 0; font: inherit;
+	cursor: pointer; color: #3c2215; text-align: center; text-shadow: none; pointer-events: auto;
+}
+.wx-sect-quest-tracker .wx-sqt-header {
+	position: relative; display: block; width: 100%; height: 4.57rem; z-index: 1;
+	background: transparent url("coui://gfx/ui/skin/panel_quest_header2.png") center no-repeat; background-size: 100% 100%;
+	padding: 0 1.9rem 0 3.9rem; box-sizing: border-box; font-weight: bold; font-size: 1.61rem;
+}
+.wx-sect-quest-tracker .wx-sqt-header:before {
+	content: ''; position: absolute; left: 1.7rem; top: 1.06rem; height: 2.35rem; width: 2.35rem;
+	background: url("coui://gfx/ui/wx_icons/wx_seal_cinnabar.png") center no-repeat; background-size: 100% 100%;
+}
+.wx-sqt-header span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-sqt-header .wx-sqt-brief { display: none; }
+.wx-sect-quest-tracker.has-ready .wx-sqt-header, .wx-sect-quest-tracker .wx-sqt-header:hover { color: #862b14; }
+.wx-sect-quest-tracker .wx-sqt-paper {
+	position: relative; margin: -2.3rem .42rem 0 .66rem; pointer-events: auto; padding: 2.35rem 0 6.55rem;
+	background: url("coui://gfx/ui/skin/panel_quest4.png") center bottom no-repeat; background-size: 100% 44.85rem;
+}
+.wx-sect-quest-tracker .wx-sqt-list {
+	margin: 0 .98rem 0 1.37rem; overflow-x: hidden; overflow-y: auto; max-height: 22.8rem; pointer-events: auto;
+}
+.wx-sqt-list::-webkit-scrollbar { width: .65rem; background: #bd9c71; }
+.wx-sqt-list::-webkit-scrollbar-thumb { background: #765132; }
+.wx-sect-quest-tracker .wx-sqt-row {
+	padding: .76rem .45rem .68rem; cursor: pointer; color: #392211; text-shadow: none;
+	overflow: hidden; word-wrap: break-word; white-space: normal;
+}
+.wx-sect-quest-tracker .wx-sqt-row + .wx-sqt-row { border-top: 1px solid #ab8858; }
+.wx-sect-quest-tracker .wx-sqt-row:hover { color: #792e14; }
+.wx-trade-rail > img { float: left; margin: .16rem .58rem .1rem 0; width: 3.85rem; height: 3.85rem; }
+.wx-trade-rail .wx-sqt-row-label, .wx-trade-rail .wx-sqt-sect { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-trade-rail .wx-sqt-row-loc { clear: both; }
+.wx-sect-quest-tracker .wx-trade-rail .wx-route-next {
+	float: right; font-size: 1.3rem; color: #7e3918; background: transparent; line-height: 2.15rem; min-width: 4.7rem;
+	text-decoration: underline; text-align: right;
+}
+.wx-trade-rail .wx-sqt-look:disabled { opacity: .52; cursor: default; }
+.wx-sqt-row-top { overflow: hidden; }
+.wx-sqt-row-top .wx-sqt-sect { float: left; max-width: 15rem; }
+.wx-sqt-sect { font-weight: 600; font-size: 1.55rem; color: #582a17; line-height: 2.13rem; }
+.wx-sqt-row:hover .wx-sqt-sect { color: #8f3716; }
+.wx-sqt-badge { float: right; color: #6b5031; font-size: 1.35rem; line-height: 2.13rem; }
+.wx-sqt-badge.is-ready { color: #7f200f; font-weight: bold; }
+.wx-sqt-row-label { font-size: 1.43rem; line-height: 1.99rem; }
+.wx-sqt-row-loc { margin-top: .08rem; font-size: 1.28rem; line-height: 1.74rem; color: #654322; }
+.wx-sect-quest-tracker .wx-sqt-look {
+	display: inline-block; margin: .42rem .4rem 0 0; width: 9.3rem; height: 3.45rem; font-size: 1.44rem;
+	color: #dda21f; text-shadow: 1px 1px 1px #000,-1px -1px #000;
+	background: url("coui://gfx/ui/skin/button_02_default.png") no-repeat center; background-size: 100% 100%;
+}
+.wx-sect-quest-tracker .wx-sqt-look:hover { background-image: url("coui://gfx/ui/skin/button_02_hovered.png"); color: #ffe28a; }
+.wx-sect-quest-tracker .wx-sqt-look:active { background-image: url("coui://gfx/ui/skin/button_02_pressed.png"); }
+/* The native scroll reserves 35.6rem on the right, including its rolled lip.
+   No size polling is needed as the game shows and hides the contract. */
+.wx-sect-quest-tracker.is-folded,
+.active-contract-panel-module.display-block ~ .wx-sect-quest-tracker { width: 19.9rem; }
+.active-contract-panel-module.display-block ~ .wx-sect-quest-tracker { right: 36.45rem; }
+.wx-sect-quest-tracker.is-folded .wx-sqt-paper, .wx-sect-quest-tracker.is-folded .wx-sqt-title,
+.active-contract-panel-module.display-block ~ .wx-sect-quest-tracker .wx-sqt-paper,
+.active-contract-panel-module.display-block ~ .wx-sect-quest-tracker .wx-sqt-title { display: none; }
+.wx-sect-quest-tracker.is-folded .wx-sqt-brief,
+.active-contract-panel-module.display-block ~ .wx-sect-quest-tracker .wx-sqt-brief { display: block; font-size: 1.42rem; }
+.active-contract-panel-module.display-block ~ .wx-sect-quest-tracker.is-unrolled { width: 28.4rem; }
+.active-contract-panel-module.display-block ~ .wx-sect-quest-tracker.is-unrolled .wx-sqt-brief { display: none; }
+.active-contract-panel-module.display-block ~ .wx-sect-quest-tracker.is-unrolled .wx-sqt-paper,
+.active-contract-panel-module.display-block ~ .wx-sect-quest-tracker.is-unrolled .wx-sqt-title { display: block; }
+
+/* Lesson and page choices stay anchored to the dialog, even when its detail
+   column was scrolled to the bottom before the action opened. */
+.wx-choice-cover {
 	position: absolute;
-	top: 6.4rem;
-	right: 1.4rem;
-	width: 26.8rem;
-	z-index: 12;
-	background-color: rgba(18, 13, 9, 0.88);
-	border: 1px solid rgba(176, 134, 68, 0.62);
-	border-radius: 0.3rem;
-	box-shadow: 0 0.3rem 1.0rem rgba(0, 0, 0, 0.72);
-	pointer-events: auto;
+	top: 0; right: 0; bottom: 0; left: 0;
+	z-index: 300;
+	overflow: auto;
+	background: rgba(10, 7, 4, .83);
+	color: #f1deb5;
+	text-align: center;
+}
+/* Keep the same wood, leather, tab strip and controls as the town and sanctum screens. */
+.wx-lesson-cover { background: rgba(0,0,0,.72); }
+.wx-journey {
+	position: relative; display: inline-block; vertical-align: middle; margin: .6rem 0;
+	box-sizing: border-box; width: 96%; max-width: 96rem;
+	background: url("coui://gfx/ui/skin/dialog_background_01.png") center no-repeat;
+	background-size: 100% 100%; box-shadow: 0 0 3.2rem rgba(0,0,0,.94);
+	text-align: left; white-space: normal; color: #d7b174; text-shadow: 1px 1px 1px #000;
+	font: 1.55rem/1.5 'Microsoft YaHei','SimSun',sans-serif;
+}
+.wx-journey * { box-sizing: border-box; }
+.wx-journey button {
+	-webkit-appearance: none; margin: 0; padding: 0; outline: none; border: 0; position: relative;
+	text-align: center; font: inherit; color: #dda21f; background: transparent; cursor: pointer;
+	background-size: 100% 100%; text-shadow: 1px 1px 1px #000, -1px -1px 1px #000;
+}
+.wx-journey button:hover { color: #ffe28a; }
+.wx-journey button:focus { box-shadow: inset 0 0 0 1px #bd9d71; }
+.wx-journey button:disabled { opacity: .55; cursor: default; }
+.wx-jy-head { position: relative; height: 6.45rem; padding: .52rem 8rem 0; text-align: center; }
+.wx-jy-title {
+	font: 600 2.4rem/3.1rem 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif;
+	color: #dda21f; text-shadow: 1px 1px 1px #000,-1px -1px #000;
+}
+.wx-jy-sub { font-size: 1.46rem; line-height: 2.1rem; font-style: italic; color: #bd9d71; }
+.wx-jy-banner { position: absolute; top: .55rem; height: 5.55rem; width: auto; left: 2rem; }
+.wx-journey .wx-jy-close {
+	position: absolute; right: 1.8rem; top: 1.17rem; width: 4.9rem; height: 4rem;
+	background-image: url("coui://gfx/ui/skin/button_03_default.png");
+}
+.wx-journey .wx-jy-close:hover { background-image: url("coui://gfx/ui/skin/button_03_hovered.png"); }
+.wx-journey .wx-jy-close:active { background-image: url("coui://gfx/ui/skin/button_03_pressed.png"); }
+.wx-jy-close img { width: 2.1rem; height: 2.1rem; vertical-align: middle; }
+.wx-journey .wx-jy-btn {
+	display: inline-block; vertical-align: middle; width: 17.5rem; height: 4.3rem; line-height: 4.3rem;
+	color: #dda21f; background-image: url("coui://gfx/ui/skin/button_01_default.png");
+}
+.wx-journey .wx-jy-btn:hover { background-image: url("coui://gfx/ui/skin/button_01_hovered.png"); }
+.wx-journey .wx-jy-btn:active { background-image: url("coui://gfx/ui/skin/button_01_pressed.png"); }
+.wx-journey .wx-jy-btn:disabled { background-image: url("coui://gfx/ui/skin/button_01_inactive.png"); }
+.wx-journey .wx-jy-panel, .wx-ls-part {
+	background: url("coui://gfx/ui/skin/dialog_panel_01.png") center no-repeat; background-size: 100% 100%;
+}
+.wx-journey .wx-jy-wide, .wx-journey .wx-ls-ok {
+	height: 4.3rem; width: 23rem; font-size: 1.75rem; line-height: 4.3rem;
+	background-image: url("coui://gfx/ui/skin/button_04_default.png");
+}
+.wx-journey .wx-jy-wide:hover, .wx-journey .wx-ls-ok:hover { background-image: url("coui://gfx/ui/skin/button_04_hovered.png"); }
+.wx-journey .wx-jy-wide:active, .wx-journey .wx-ls-ok:active { background-image: url("coui://gfx/ui/skin/button_04_pressed.png"); }
+.wx-journey .wx-jy-wide:disabled, .wx-journey .wx-ls-ok:disabled { background-image: url("coui://gfx/ui/skin/button_04_inactive.png"); }
+.wx-ls-tabs { height: 4.25rem; text-align: center; white-space: nowrap; font-size: 0; }
+.wx-ls-tabs.is-teaching { font-size: 1.55rem; color: #d7b174; line-height: 4rem; }
+.wx-journey .wx-ls-mode {
+	display: inline-block; vertical-align: bottom; width: 21.5rem; height: 4.25rem; padding: .1rem .4rem 0;
+	background-image: url("coui://gfx/ui/skin/button_tab_default.png"); font-size: 1.65rem; line-height: 3.9rem;
+}
+.wx-journey .wx-ls-mode:hover, .wx-journey .wx-ls-mode.is-active {
+	color: #ffe28a; background-image: url("coui://gfx/ui/skin/button_tab_hovered.png");
+}
+.wx-journey .wx-ls-mode:disabled { color: #bd9d71; background-image: url("coui://gfx/ui/skin/button_tab_inactive.png"); }
+.wx-ls-mode img { width: 2.65rem; height: 2.65rem; vertical-align: middle; margin: -.25rem .6rem 0 0; }
+.wx-ls-view {
+	position: relative; height: 14.25rem; margin: .35rem 1.1rem 0;
+	background: #17120d url("coui://gfx/ui/wx_skin/wx_lesson_tea.png") no-repeat right 47%;
+	background-size: 72% auto; box-shadow: inset 0 0 1rem #0b0805;
+}
+.wx-ls-view:before {
+	content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 55%;
+	background: -webkit-linear-gradient(left,#17120d 48%,rgba(23,18,13,.75) 68%,rgba(23,18,13,0));
+	background: linear-gradient(to right,#17120d 48%,rgba(23,18,13,.75) 68%,rgba(23,18,13,0));
+}
+.wx-ls-view:after {
+	content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: .3rem;
+	background: url("coui://gfx/ui/skin/line_metal.png") center no-repeat; background-size: 100% 100%;
+}
+.wx-lesson-box.is-mountain .wx-ls-view { background-image: url("coui://gfx/ui/wx_skin/wx_lesson_peak.png"); background-position: right 40%; }
+.wx-ls-title, .wx-ls-verse {
+	position: absolute; left: 2.3rem; width: 48%; font-family: 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif;
+	text-shadow: 1px 1px 1px #000, -1px -1px 1px #000;
+}
+.wx-ls-title { top: 2.7rem; color: #dda21f; font-size: 2.12rem; line-height: 3.3rem; font-weight: 600; }
+.wx-ls-verse { top: 6.85rem; left: 1.6rem; color: #e5c28c; font-size: 1.73rem; line-height: 2.54rem; }
+.wx-lesson-box.is-empty .wx-ls-view { margin: 0 1.5rem 1.5rem; height: 18rem; }
+.wx-lesson-box.is-empty .wx-ls-verse { top: 3rem; left: 2.5rem; }
+.wx-ls-columns { position: relative; height: 34.6rem; margin: 0 .8rem; }
+.wx-ls-part { position: absolute; top: .45rem; bottom: .35rem; }
+.wx-ls-humans { width: 26.4%; left: 0; }
+.wx-ls-books { width: 34.5%; left: 26.45%; }
+.wx-ls-slip { width: 39%; right: 0; overflow: auto; }
+.wx-journey h4 {
+	font: 600 1.72rem/3.95rem 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif; margin: 0 .95rem;
+	text-align: center; height: 4.15rem; color: #dda21f;
+	background: url("coui://gfx/ui/skin/line_gold.png") center bottom no-repeat; background-size: 100% .27rem;
+}
+.wx-ls-list { position: absolute; top: 4.73rem; left: .9rem; right: .9rem; bottom: 1rem; overflow-x: hidden; overflow-y: auto; }
+.wx-ls-list::-webkit-scrollbar, .wx-ls-slip::-webkit-scrollbar { width: .8rem; background: #21150e; }
+.wx-ls-list::-webkit-scrollbar-thumb, .wx-ls-slip::-webkit-scrollbar-thumb { background: #916838; border: 1px solid #3c2413; }
+.wx-journey .wx-ls-person, .wx-journey .wx-ls-book, .wx-journey .wx-ls-seat, .wx-ls-outcome, .wx-journey .wx-jy-row {
+	display: block; position: relative; width: 100%; text-align: left; height: 5.4rem; padding: .3rem .55rem .35rem 6rem;
+	margin-bottom: .2rem; background-image: url("coui://gfx/ui/skin/list_item_01.png"); background-size: 100% 100%;
+}
+.wx-journey .wx-ls-person:hover, .wx-journey .wx-ls-book:hover, .wx-journey .wx-ls-seat:hover, .wx-journey .wx-jy-row:hover,
+.wx-journey .wx-ls-person.is-selected, .wx-journey .wx-ls-book.is-selected, .wx-journey .wx-ls-seat.is-editing, .wx-journey .wx-jy-row.is-selected {
+	background-image: url("coui://gfx/ui/skin/list_item_01_hovered.png");
+}
+.wx-journey .wx-ls-person.is-selected, .wx-journey .wx-ls-book.is-selected, .wx-journey .wx-ls-seat.is-editing, .wx-journey .wx-jy-row.is-selected {
+	box-shadow: inset 0 0 0 1px #dda21f;
+}
+.wx-journey .wx-ls-person:disabled { background-image: url("coui://gfx/ui/skin/list_item_01_inactive.png"); }
+.wx-ls-cut, .wx-ls-subline, .wx-ls-manual, .wx-jy-sub { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wx-ls-cut { font-size: 1.62rem; line-height: 2.2rem; color: #d7b174; }
+.wx-journey button.is-selected .wx-ls-cut, .wx-journey button.is-editing .wx-ls-cut { color: #ffe28a; }
+.wx-ls-subline { color: #bd9d71; font-size: 1.36rem; line-height: 1.9rem; }
+.wx-ls-subline.is-memory { color: #a7c285; }
+.wx-ls-face, .wx-ls-book img { position: absolute; top: .42rem; width: 4.5rem; height: 4.5rem; left: .77rem; overflow: hidden; }
+.wx-ls-face { background: url("coui://gfx/ui/wx_icons/wx_seal_origin.png") center no-repeat; background-size: 88%; }
+.wx-ls-face img { width: 100%; height: 100%; }
+.wx-ls-face.has-image { background: none; }
+.wx-ls-book .wx-ls-cut { padding-right: 4.1rem; }
+.wx-ls-local { font-size: 1.32rem; line-height: 1.9rem; position: absolute; right: 1rem; top: .52rem; color: #dda21f; }
+.wx-ls-track {
+	display: block; height: .46rem; position: absolute; left: 6rem; right: 1.15rem; bottom: .45rem;
+	background: url("coui://gfx/ui/skin/inventory_bar_experience_empty.png") no-repeat; background-size: 100% 100%;
+}
+.wx-ls-track i { display: block; height: 100%; background: url("coui://gfx/ui/skin/inventory_bar_experience_fill.png") no-repeat; background-size: 100% 100%; }
+.wx-lesson-detail { position: relative; padding: 0 1.45rem .85rem; }
+.wx-lesson-detail h4 { margin: 0 -.4rem .9rem; }
+.wx-lesson-detail > .wx-ls-cut { text-align: center; font-size: 1.6rem; margin-bottom: .9rem; }
+.wx-ls-outcome, .wx-journey .wx-ls-seat { height: 7.7rem; padding: .6rem 1.4rem; margin-bottom: .68rem; }
+.wx-ls-outcome { height: 10.1rem; }
+.wx-ls-odds { margin-right: 1rem; font-size: 2.1rem; color: #ffe28a; }
+.wx-ls-value, .wx-ls-standing { position: absolute; right: 1.4rem; color: #9bc787; font-size: 1.76rem; top: .93rem; }
+.wx-ls-standing { top: 4.95rem; font-size: 1.57rem; color: #dda21f; }
+.wx-ls-predict { display: block; margin-top: 1.4rem; color: #d7b174; font-size: 1.47rem; }
+.wx-ls-predict.is-step { color: #a9d393; }
+.wx-journey .wx-ls-seat { padding: .6rem .8rem .5rem 5.1rem; }
+.wx-ls-seat .wx-ls-cut { padding-right: 5rem; font-size: 1.75rem; line-height: 2.7rem; }
+.wx-ls-seat .wx-ls-value { top: .68rem; }
+.wx-ls-which {
+	position: absolute; top: 1.87rem; left: 1.1rem;
+	font: 1.88rem/3.75rem 'BBMOD Map','SimSun',serif; width: 3.42rem; text-align: center; color: #dda21f;
+	background: url("coui://gfx/ui/skin/button_03_default.png") center no-repeat; background-size: 100% 100%;
+}
+.is-editing .wx-ls-which { color: #ffe28a; background-image: url("coui://gfx/ui/skin/button_03_hovered.png"); }
+.wx-ls-manual { font-size: 1.4rem; color: #d7b174; line-height: 2.3rem; }
+.wx-ls-stamp { text-align: center; color: #dda21f; font-size: 1.63rem; display: block; line-height: 2.7rem; }
+.wx-ls-fine, .wx-ls-muted { display: block; margin-top: .66rem; font-size: 1.45rem; color: #bd9d71; line-height: 2.15rem; }
+.wx-ls-foot { position: relative; height: 6.6rem; }
+.wx-ls-note { display: table-cell; vertical-align: middle; padding: 0 1rem 0 2.6rem; height: 6.35rem; width: 64rem; max-width: 64rem; font-size: 1.48rem; line-height: 2.1rem; }
+.wx-journey .wx-ls-ok { position: absolute; right: 2.2rem; top: 1.1rem; }
+/* Town footer, correspondence and return letters */
+.world-town-screen .wx-post-counter {
+	-webkit-appearance: none; position: absolute; left: 3.1rem; top: 0; bottom: 0;
+	width: 23rem; height: 4.3rem; margin: auto 0; padding: 0 1.2rem; border: 0; outline: none;
+	font: 1.65rem/4.3rem 'Microsoft YaHei','SimSun',sans-serif; text-align: center; color: #dda21f;
+	background: url("coui://gfx/ui/skin/button_04_default.png") center no-repeat; background-size: 100% 100%;
+	cursor: pointer; white-space: nowrap; text-shadow: 1px 1px 1px #000,-1px -1px 1px #000;
+}
+.world-town-screen .wx-post-counter:hover, .world-town-screen .wx-post-counter.is-arrived {
+	background-image: url("coui://gfx/ui/skin/button_04_hovered.png"); color: #ffe28a;
+}
+.world-town-screen .wx-post-counter:active { background-image: url("coui://gfx/ui/skin/button_04_pressed.png"); }
+.wx-post-counter img { width: 2.8rem; height: 2.8rem; vertical-align: middle; margin: 0 .5rem 0 0; }
+.wx-post-counter span { display: inline-block; max-width: 16.4rem; vertical-align: middle; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wx-post-cover { background: rgba(0,0,0,.73); }
+.wx-post-box .wx-jy-banner { top: 1.1rem; height: 4.2rem; }
+.wx-post-box .wx-post-view {
+	height: 19.7rem; background-image: url("coui://gfx/ui/wx_skin/wx_lesson_road.png");
+	background-size: 87% auto; background-position: right 53%;
+}
+.wx-post-box .wx-post-view.is-return { background-image: url("coui://gfx/ui/wx_skin/wx_lesson_home.png"); background-position: right 47%; }
+.wx-post-box .wx-post-view[data-story="bell"] { background-image: url("coui://gfx/ui/wx_skin/wx_post_bell.png"); }
+.wx-post-box .wx-post-view[data-story="kite"] { background-image: url("coui://gfx/ui/wx_skin/wx_post_kite.png"); }
+.wx-post-box .wx-post-view[data-story="plum"] { background-image: url("coui://gfx/ui/wx_skin/wx_post_plum.png"); }
+.wx-post-box .wx-post-view[data-story="pupil"] { background-image: url("coui://gfx/ui/wx_skin/wx_post_pupil.png"); }
+.wx-post-box .wx-post-view[data-story="noodle"] { background-image: url("coui://gfx/ui/wx_skin/wx_post_noodle.png"); }
+.wx-post-box .wx-post-view[data-story="loom"] { background-image: url("coui://gfx/ui/wx_skin/wx_post_loom.png"); }
+.wx-post-box .wx-post-view[data-story="song"] { background-image: url("coui://gfx/ui/wx_skin/wx_post_song.png"); }
+.wx-post-view.with-bearer .wx-ls-title { top: 2.45rem; }
+.wx-post-view.with-bearer .wx-ls-verse { top: 7.05rem; }
+.wx-post-hand { position: absolute; left: 2rem; top: 12.2rem; width: 33.2rem; height: 5.9rem; }
+.wx-post-person {
+	position: absolute; left: 4.2rem; right: 4.2rem; height: 5.6rem; padding: .62rem .5rem .35rem 6.1rem;
+	background: url("coui://gfx/ui/skin/list_item_01.png") center no-repeat; background-size: 100% 100%;
+}
+.wx-post-hand.is-aside { left: 2.6rem; width: 39rem; }
+.wx-post-hand.is-aside .wx-post-person { left: 0; right: 0; }
+.wx-post-hand.is-aside .wx-ls-subline { margin-left: -.5rem; font-size: 1.52rem; line-height: 2.1rem; color: #e5c597; }
+.wx-post-person img { position: absolute; left: .95rem; top: .42rem; width: 4.75rem; height: 4.75rem; }
+.wx-post-person .wx-ls-cut { color: #ffe28a; line-height: 2.3rem; }
+.wx-post-box .wx-post-arrow {
+	position: absolute; top: .65rem; width: 4.2rem; height: 4.2rem; line-height: 4rem;
+	background-image: url("coui://gfx/ui/skin/button_03_default.png");
+}
+.wx-post-box .wx-post-arrow:hover { background-image: url("coui://gfx/ui/skin/button_03_hovered.png"); }
+.wx-post-box .wx-post-arrow:active { background-image: url("coui://gfx/ui/skin/button_03_pressed.png"); }
+.wx-post-arrow.is-left { left: 0; }
+.wx-post-arrow.is-right { right: 0; }
+.wx-post-arrow img { width: 1.7rem; height: 2.3rem; vertical-align: middle; }
+.wx-post-paper.is-leaf { font-size: 1.78rem; line-height: 2.62rem; }
+.wx-post-paper.is-leaf .wx-post-subject { margin: 0 0 .85rem; line-height: 3.5rem; font-size: 1.96rem; }
+.wx-post-paper.is-leaf .wx-post-turn { display: block; margin: .9rem auto 0; font: 1.6rem/4.3rem 'Microsoft YaHei','SimSun',sans-serif; }
+.wx-post-paper.is-leaf .wx-post-turn + .wx-post-mark { margin-top: -4.1rem; }
+.wx-post-view:before {
+	background: -webkit-linear-gradient(left,#16110b 18%,rgba(22,17,11,.72) 49%,rgba(22,17,11,0));
+	background: linear-gradient(to right,#16110b 18%,rgba(22,17,11,.72) 49%,rgba(22,17,11,0));
+}
+.wx-post-view .wx-ls-title { top: 4.8rem; left: 3rem; color: #e5b344; font-size: 2.69rem; line-height: 3.8rem; }
+.wx-post-view .wx-ls-verse { top: 10rem; left: 3rem; color: #f1d09b; width: 43%; line-height: 2.65rem; }
+.wx-post-desk { margin: .35rem .8rem; position: relative; height: 29rem; }
+.wx-post-rack, .wx-post-frame { position: absolute; top: 0; bottom: 0; }
+.wx-post-rack { left: 0; width: 33%; }
+.wx-post-frame { right: 0; width: 66.9%; }
+.wx-post-rack .wx-ls-list { left: 1.1rem; right: 1.1rem; top: 4.85rem; bottom: 1.15rem; }
+.wx-post-rack .wx-jy-row { height: 7.4rem; padding: .4rem 1rem .5rem 1.6rem; margin-bottom: .35rem; }
+.wx-post-rack .wx-jy-row .wx-ls-cut { color: #dda21f; font-size: 1.76rem; line-height: 2.45rem; }
+.wx-post-rack .wx-jy-row .wx-ls-subline { color: #d7b174; font-size: 1.42rem; line-height: 2.05rem; }
+.wx-post-price { font-size: 1.4rem; line-height: 1.94rem; color: #b5c58b; }
+.wx-post-rack .wx-jy-row.wx-post-contact {
+	position: relative; padding-left: 7.75rem;
+}
+.wx-post-contact > img {
+	position: absolute; left: 1.1rem; top: .83rem; width: 5.7rem; height: 5.7rem;
+	border: .17rem solid #986631; box-shadow: .1rem .15rem .4rem #140e09;
+}
+.wx-post-contact .wx-post-price { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wx-post-rack .wx-post-four .wx-jy-row { height: 5.42rem; padding-top: .33rem; padding-bottom: .27rem; }
+.wx-post-rack .wx-post-four .wx-post-contact { padding-left: 6.4rem; }
+.wx-post-four .wx-post-contact > img { top: .48rem; width: 4.34rem; height: 4.34rem; }
+.wx-post-paper {
+	position: absolute; left: 1.2rem; top: 1rem; bottom: 1.1rem; right: 1.2rem; overflow: auto;
+	background: #e3d3b1 url("coui://gfx/ui/wx_skin/wx_xuan_paper_bg.png") center top repeat-y;
+	background-size: 100% auto; padding: 1.3rem 3.4rem 1.6rem;
+	color: #372313; text-shadow: none; box-shadow: inset 0 0 2.6rem #85653c;
+	font: 1.86rem/2.85rem 'BBMOD Map','STSong','SimSun',serif;
+}
+.wx-post-paper::-webkit-scrollbar { width: .83rem; background: #baa077; }
+.wx-post-paper::-webkit-scrollbar-thumb { background: #67452c; }
+.wx-post-subject {
+	font-size: 2.05rem; font-weight: 600; line-height: 4rem; text-align: center; color: #60301c;
+	border-bottom: 1px solid #b29568; margin-bottom: 1.04rem;
+}
+.wx-post-script { text-indent: 2em; margin-bottom: .5rem; }
+.wx-post-quote { text-indent: 2em; margin-top: .55rem; color: #603b20; }
+.wx-post-mark {
+	text-align: right; color: #702517; font-size: 1.7rem; margin-top: 1.25rem; padding-right: 4.15rem;
+	line-height: 3.8rem; background: url("coui://gfx/ui/wx_icons/wx_seal_cinnabar.png") right center no-repeat;
+	background-size: 3.8rem 3.8rem;
+}
+.wx-post-prompt, .wx-post-hold { font-size: 1.63rem; color: #dda21f; margin: 1.05rem 1.5rem .4rem; text-align: center; }
+.wx-post-hold { margin-top: .5rem; font-size: 1.52rem; color: #d7b174; }
+.wx-post-box .wx-post-pass { display: block; margin: 2rem auto 0; }
+.wx-sect-quest-tracker .wx-post-track, .wx-sect-quest-tracker .wx-post-track:hover { cursor: default; }
+
+.wx-choice-cover:before { content: ''; display: inline-block; height: 100%; vertical-align: middle; }
+.wx-choice-box {
+	display: inline-block; vertical-align: middle; position: relative; box-sizing: border-box;
+	width: 90%; max-width: 74rem; padding: 1.8rem 2.65rem 1.55rem; margin: .5rem 0;
+	background: url("coui://gfx/ui/skin/dialog_panel_01.png") no-repeat center; background-size: 100% 100%;
+	box-shadow: 0 1rem 3rem #050403; color: #d7b174; text-shadow: 1px 1px 1px #000;
+	font-size: 1.55rem; line-height: 1.54; white-space: normal;
+}
+.wx-choice-title {
+	font: 600 2.18rem/3.75rem 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif;
+	color: #dda21f; text-shadow: 1px 1px 1px #000,-1px -1px #000; padding-bottom: .56rem;
+	background: url("coui://gfx/ui/skin/line_gold.png") no-repeat center bottom; background-size: 100% .3rem;
+}
+.wx-choice-title:before {
+	content: ''; display: inline-block; background: url("coui://gfx/ui/wx_icons/wx_glyph_sect_token.png") no-repeat center;
+	background-size: contain; vertical-align: middle; margin: -.28rem .7rem 0 0; width: 3rem; height: 3rem;
+}
+.wx-choice-list { overflow: auto; max-height: 28rem; padding: .35rem 0; margin: 0 0 1rem; text-align: left; }
+.wx-choice-list::-webkit-scrollbar { width: .8rem; background: #21150e; }
+.wx-choice-list::-webkit-scrollbar-thumb { background: #916838; }
+.wx-choice-list:empty { display: none; }
+.wx-choice-box button {
+	-webkit-appearance: none; outline: none; font: 1.56rem/4.3rem 'Microsoft YaHei','SimSun',sans-serif;
+	text-shadow: 1px 1px 1px #000,-1px -1px #000; height: 4.3rem; width: 17.5rem;
+	box-sizing: border-box; padding: 0; margin: .25rem .4rem; color: #dda21f; cursor: pointer; border: 0;
+	background: url("coui://gfx/ui/skin/button_01_default.png") no-repeat center; background-size: 100% 100%;
+}
+.wx-choice-box button:hover, .wx-choice-box button:focus { color: #ffe28a; background-image: url("coui://gfx/ui/skin/button_01_hovered.png"); }
+.wx-choice-box button:disabled { color: #947d5e; cursor: default; background-image: url("coui://gfx/ui/skin/button_01_inactive.png"); }
+.wx-choice-box .wx-choice-list button {
+	position: relative; text-align: left; width: 49%; padding: .6rem .9rem .6rem 5.6rem; height: 6.1rem;
+	margin: 0 .5% .45rem; vertical-align: top; color: #d7b174; line-height: 2.3rem;
+	background-image: url("coui://gfx/ui/skin/list_item_01.png");
+}
+.wx-choice-list button img { position: absolute; left: .86rem; top: .9rem; width: 4.3rem; height: 4.3rem; }
+.wx-choice-list button .wx-ls-cut { color: #dda21f; }
+.wx-choice-list button.is-rare .wx-ls-cut { color: #e2b4fa; }
+.wx-choice-box .wx-choice-list button:hover, .wx-choice-box .wx-choice-list button:focus {
+	background-image: url("coui://gfx/ui/skin/list_item_01_hovered.png");
+}
+.wx-choice-summary { color: #e4c282; white-space: pre-line; margin: .5rem auto; padding: .5rem; }
+.wx-choice-summary.is-warning { color: #f7aa73; }
+.wx-sanctum-hdr .wx-sanctum-title, .wx-sanctum-hdr .wx-sanctum-subtitle,
+.wx-sect-hdr .wx-sect-hdr-title { cursor: help; }
+.wx-sect-hdr .wx-sect-hdr-title {
+	margin-left: 6.4rem;
+	margin-right: 22rem;
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wx-choice-copy { max-height: 32rem; overflow: auto; padding: 1rem; text-align: left; white-space: pre-line; word-wrap: break-word; }
+
+.wx-sect-foot .wx-study-ask {
+	padding: 0; border: 0; margin-right: 1rem; font-family: inherit; background-color: transparent;
+	text-shadow: 1px 1px 1px #140904; vertical-align: top;
+}
+.wx-sect-foot .wx-study-ask:active { background-image: url("coui://gfx/ui/skin/button_01_pressed.png"); }
+.wx-sect-foot .wx-study-ask:disabled {
+	background-image: url("coui://gfx/ui/skin/button_01_inactive.png"); color: #b79c78; cursor: default;
 }
 
-.wx-sect-quest-tracker.has-ready
-{
-	border-color: rgba(112, 214, 146, 0.85);
-	box-shadow: 0 0 1.1rem rgba(78, 185, 115, 0.35);
+/* Use the stock one-line scouting caption and keep both banner columns clear. */
+.world-combat-dialog > .l-dialog-container .right-column .title-label.wx-scout-line {
+    font-size: 1.55rem;
+    line-height: 2.2rem;
+    white-space: nowrap;
 }
+.world-combat-dialog > .l-dialog-container .right-column .entity-table .entity-label {
+	float: none; width: auto; height: 4.5rem; vertical-align: middle; line-height: 2.12rem;
+}
+.world-combat-dialog .entity-table .wx-scout-known .entity-label { padding-right: 8.2rem; }
+.world-combat-dialog .wx-scout-known td { pointer-events: auto; cursor: help; }
+.world-combat-dialog .wx-scout-sign {
+	display: block; position: absolute; right: 0; top: 50%; margin-top: -1.6rem;
+	width: 7.5rem; color: #dcc28c; text-shadow: .1rem .12rem .18rem #180800;
+	font: 1.48rem/3.2rem "Microsoft YaHei","SimSun",serif; text-align: left; white-space: nowrap;
+}
+.world-combat-dialog .wx-scout-sign img { width: 3.2rem; height: 3.2rem; margin-right: .5rem; vertical-align: middle; }
+.world-combat-dialog .wx-scout-known:hover .wx-scout-sign { color: #ffd16f; }
+/* Keep the middle of the game's carved result header free for the report. */
+.tactical-combat-result-screen .dialog > .wx-return-head > .wx-return-wing {
+    position: absolute; top: .48rem; width: 21.36rem; height: 7.04rem; opacity: .89;
+    background-position: center; background-size: 100% 100%; z-index: 1; pointer-events: none;
+    box-shadow: inset 0 0 .85rem .25rem #190e06;
+}
+.tactical-combat-result-screen .wx-return-left {
+    left: .55rem;
+    -webkit-mask-image: -webkit-linear-gradient(left, #000 57%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 57%, transparent 100%);
+}
+.tactical-combat-result-screen .wx-return-right {
+    right: .55rem;
+    -webkit-mask-image: -webkit-linear-gradient(right, #000 57%, transparent 100%);
+    mask-image: linear-gradient(to left, #000 57%, transparent 100%);
+}
+.tactical-combat-result-screen .dialog > .wx-return-head > .text-container {
+    left: 19.7rem; right: 19.7rem;
+}
+.tactical-combat-result-screen .wx-return-head .wx-coop-result { max-width: 60% !important; }
 
-.wx-sect-quest-tracker .wx-sqt-header
-{
-	padding: 0.42rem 0.75rem;
-	background-color: rgba(44, 31, 18, 0.92);
-	border-bottom: 1px solid rgba(150, 112, 58, 0.45);
-	cursor: pointer;
-	overflow: hidden;
+/* The illustrated page fits the same case, desk, tabs and footer as letters. */
+.wx-post-view .wx-road-plate {
+	position: absolute; right: 2.5rem; top: .65rem; height: 18.4rem; z-index: 2;
+	pointer-events: none; white-space: nowrap;
 }
+.wx-road-plate > div {
+	display: inline-block; position: relative; margin-left: 1.2rem;
+	width: 18.2rem; height: 18.2rem; background: #d1b888;
+	border: .22rem solid #482c10; outline: 1px solid #ad8246;
+	box-shadow: 0 .2rem 1rem #120a04, inset 0 0 1.8rem #673e1c;
+}
+.wx-road-plate img { width: 100%; height: 100%; display: block; }
+.wx-road-plate span {
+	position: absolute; right: .5rem; bottom: .5rem; color: #ffe7a2;
+	background: rgba(95,25,11,.95); border: 1px solid #c29150;
+	font: 1.42rem/2.08rem 'STSong','SimSun',serif; padding: 0 .48rem;
+}
+.wx-post-rack .wx-tale-rack .wx-jy-row {
+	display: block; width: 100%; height: 3.56rem; margin: 0 0 .26rem;
+	padding: 0 1.22rem 0 1.46rem; text-align: left; box-sizing: border-box;
+}
+.wx-post-rack .wx-tale-rack .wx-jy-row:last-child { margin-bottom: 0; }
+.wx-post-rack .wx-tale-rack .wx-ls-cut, .wx-post-rack .wx-tale-rack .wx-ls-subline {
+	display: inline-block; vertical-align: middle; height: 3rem; line-height: 3rem; width: 57%;
+}
+.wx-post-rack .wx-tale-rack .wx-ls-subline { width: 43%; text-align: right; }
+.wx-post-rack .wx-tale-rack .wx-tale-ready .wx-ls-subline { color: #a6d98a; }
+.wx-post-frame .wx-tale-page { padding: 1rem 2.3rem 1.5rem; font-size: 1.73rem; line-height: 2.38rem; }
+.wx-tale-page .wx-post-subject { line-height: 3rem; font-size: 2.07rem; margin-bottom: .65rem; }
+.wx-tale-page .wx-post-quote { text-indent: 0; color: #744229; font-size: 1.56rem; }
+.wx-tale-hint { color: #753e1d; font-size: 1.58rem; margin-top: .6rem; }
+.wx-tale-choice { border-top: 1px solid #b79a6b; margin-top: .5rem; padding-top: .3rem; text-indent: 0; }
+.wx-tale-choice .wx-jy-btn { width: 16.3rem; display: inline-block; vertical-align: middle; font-size: 1.53rem; }
+.wx-tale-terms { display: inline-block; width: 61%; margin-left: .8rem; vertical-align: middle; font-size: 1.48rem; line-height: 1.95rem; color: #422818; }
 
-.wx-sect-quest-tracker .wx-sqt-title
-{
-	float: left;
-	font-size: 1.28rem;
-	font-weight: bold;
-	color: #e6c67c;
-	line-height: 1.7rem;
+/* One of the familiar faces can return to the market after a road event.
+   The clear strip beside the first stair stays outside all six shop targets. */
+.world-town-screen .settlement-container .wx-street-caller {
+	position: absolute; z-index: 11; top: 26.7rem; left: 5.5rem;
+	width: 11.8rem; height: 11.3rem; padding: 0; margin: 0; border: 0; background: transparent;
+	color: #ebce96; font: 1.4rem/2.7rem "Microsoft YaHei", "SimSun", serif; cursor: pointer;
 }
-
-.wx-sect-quest-tracker .wx-sqt-toggle
-{
-	float: right;
-	font-size: 1.25rem;
-	color: #bd9d71;
-	line-height: 1.7rem;
+.wx-street-caller img { position: absolute; left: 1.25rem; bottom: 2.28rem; width: 9.3rem; height: 9.3rem; }
+.wx-street-caller span {
+	position: absolute; bottom: 0; left: 0; width: 100%; line-height: 2.7rem; height: 2.7rem;
+	text-align: center; white-space: nowrap; text-shadow: .1rem .1rem .2rem #130800;
+	background: url("coui://gfx/ui/skin/button_04_default.png") center / 100% 100% no-repeat;
 }
-
-.wx-sect-quest-tracker .wx-sqt-list
-{
-	max-height: 24.0rem;
-	overflow-y: auto;
-	padding: 0.35rem 0.55rem;
+.wx-street-caller.wx-can-trade span, .wx-street-caller:hover span, .wx-street-caller:focus span {
+	background-image: url("coui://gfx/ui/skin/button_04_hovered.png"); color: #ffe29a;
 }
-
-.wx-sect-quest-tracker .wx-sqt-row
-{
-	padding: 0.42rem 0.55rem;
-	margin-bottom: 0.35rem;
-	background-color: rgba(28, 20, 13, 0.78);
-	border-left: 3px solid #b58a42;
-	cursor: pointer;
-}
-
-.wx-sect-quest-tracker .wx-sqt-row:hover
-{
-	background-color: rgba(52, 37, 22, 0.90);
-}
-
-.wx-sect-quest-tracker .wx-sqt-row.is-ready
-{
-	border-left-color: #5fd387;
-	background-color: rgba(20, 38, 26, 0.84);
-}
-
-.wx-sect-quest-tracker .wx-sqt-row-top
-{
-	overflow: hidden;
-	margin-bottom: 0.16rem;
-}
-
-.wx-sect-quest-tracker .wx-sqt-sect
-{
-	float: left;
-	font-size: 1.24rem;
-	font-weight: bold;
-	color: #f0dec0;
-}
-
-.wx-sect-quest-tracker .wx-sqt-badge
-{
-	float: right;
-	font-size: 1.08rem;
-	padding: 0 0.38rem;
-	border-radius: 0.2rem;
-	background-color: rgba(181, 138, 66, 0.22);
-	border: 1px solid rgba(181, 138, 66, 0.55);
-	color: #dfbe78;
-}
-
-.wx-sect-quest-tracker .wx-sqt-badge.is-ready
-{
-	background-color: rgba(70, 175, 108, 0.25);
-	border-color: rgba(95, 211, 135, 0.78);
-	color: #82f0a6;
-	font-weight: bold;
-}
-
-.wx-sect-quest-tracker .wx-sqt-row-label
-{
-	font-size: 1.18rem;
-	color: #d8c8ad;
-	line-height: 1.58rem;
-}
-
-.wx-sect-quest-tracker .wx-sqt-row-loc
-{
-	font-size: 1.10rem;
-	color: #9e8a6b;
-	line-height: 1.48rem;
-}
+.world-town-screen .settlement-container img.wx-lane { position: absolute; pointer-events: none; }
+.wx-post-box .wx-post-view.wx-street-view { background-size: 77% auto; background-position: right 24%; }
+.wx-post-view .wx-road-plate.wx-caller-plate { width: 33rem; right: 3.3rem; top: .3rem; height: 19rem; }
+.wx-caller-plate img { width: 19rem; height: 19rem; position: absolute; right: 0; bottom: 0; }
+.wx-caller-plate .wx-call-goods { width: 10rem; height: 10rem; right: 18.8rem; bottom: .55rem; }
+.wx-post-box.wx-at-supper .wx-post-desk, .wx-post-box.wx-at-supper .wx-post-view { display: none; }
+.wx-supper-painting { height: 49.4rem; text-align: center; line-height: 0; }
+.wx-supper-painting img { width: 94rem; height: 47rem; margin-top: 1.1rem; border: .1rem solid #a57c45; box-shadow: 0 .2rem .6rem #1e0b00; }
+.wx-post-paper .wx-see-feast { display: block; width: 19rem; margin: 1.7rem auto .3rem; }

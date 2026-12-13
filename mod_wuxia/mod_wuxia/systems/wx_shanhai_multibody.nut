@@ -21,26 +21,31 @@
 		&& _actor.getTile() != null;
 };
 
-// Silence vanilla `lindwurm` auto-spawned single tail when our multi-tile controller takes over (`烛九阴` / `相柳皇`)
-::Wuxia.ShanHaiMultiBody.silenceVanillaLindwurmTail <- function( _master )
+// The base lindwurm creates a second, fully acting enemy in onInit.
+// Reserve its tail slot only on our multipart variants until initialization
+// has returned. No vanilla tail spawns, dies or grants experience/loot.
+if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 {
-	if (_master == null || !("m" in _master) || !("Tail" in _master.m)) return;
-	local t = _master.m.Tail;
-	if (t != null)
+	foreach (key in ["feiyi", "gonggong", "huashe", "jiuying", "xiangliuwang", "yinglong", "zhuyin"])
 	{
-		try
+		::Wuxia.HooksMod.hook("scripts/entity/tactical/enemies/wx_boss_" + key, function( q )
 		{
-			if (!("isNull" in t && t.isNull()) && ("isAlive" in t) && t.isAlive())
+			q.onInit = @(__original) function()
 			{
-				t.m.WX_IsBossSubEntity <- true;
-				t.m.WX_DeathHandled <- true;
-				t.killSilently();
-			}
-		}
-		catch (_e) {}
-		_master.m.Tail = null;
+				if (this.m.Tail != null) return __original();
+				local reserved = { isNull = @() true };
+				this.m.Tail = reserved;
+				try { __original(); }
+				catch (err)
+				{
+					if (this.m.Tail == reserved) this.m.Tail = null;
+					throw err;
+				}
+				if (this.m.Tail == reserved) this.m.Tail = null;
+			};
+		});
 	}
-};
+}
 
 ::Wuxia.ShanHaiMultiBody.getOrCreateRecord <- function( _master, _mode = "segments" )
 {
@@ -130,12 +135,11 @@
 	local living = this.getAliveTotems(_actor);
 	if (living.len() == 0) return false;
 	local anchor = living[0];
-	local from = _actor.getTile(), dest = anchor.getTile();
-	::Tactical.getNavigator().teleport(anchor, null, null, null, false);
-	::Tactical.getNavigator().teleport(_actor, dest, null, null, false);
-	::Tactical.addEntityToMap(anchor, from.Coords.X, from.Coords.Y);
+	// The navigator's native exchange keeps both occupants registered. A null
+	// destination is not a temporary holding tile.
+	::Tactical.getNavigator().switchEntities(_actor, anchor, null, null, 2.0);
 	::Wuxia.BossDuels.note((_passive ? "【受击换影】" : "【主动移形】") + _actor.getName() + "与" + anchor.getName() + "易位，阵眼仍在。");
-	::Wuxia.BossDuels.cue(_actor, "wx_qinggong_step_02", "wx_vfx_25");
+	::Wuxia.BossDuels.cue(_actor, "wx_fox_swap", "wx_vfx_25");
 	return true;
 };
 
@@ -151,7 +155,7 @@
 	lamp.m.WX_DeathHandled <- true;
 	lamp.killSilently();
 	::Wuxia.BossDuels.note("【狐灯替命】" + name + "熄灭，九尾保住性命，本战不能再替命。");
-	::Wuxia.BossDuels.cue(_actor, "wx_golden_bell_01", "wx_vfx_18");
+	::Wuxia.BossDuels.cue(_actor, "wx_fox_life", "wx_vfx_18");
 	return true;
 };
 
@@ -183,7 +187,6 @@
 {
 	local rec = ::Wuxia.ShanHaiMultiBody.getOrCreateRecord(_master, "segments");
 	if (rec == null || rec.Segments.len() > 0) return rec;
-	::Wuxia.ShanHaiMultiBody.silenceVanillaLindwurmTail(_master);
 	if (!::Wuxia.ShanHaiMultiBody.isLiveMap(_master)) return rec;
 
 	local headTile = _master.getTile();
@@ -213,7 +216,6 @@
 {
 	local rec = ::Wuxia.ShanHaiMultiBody.getOrCreateRecord(_master, "appendages");
 	if (rec == null || rec.Appendages.len() > 0) return rec;
-	::Wuxia.ShanHaiMultiBody.silenceVanillaLindwurmTail(_master);
 	if (!::Wuxia.ShanHaiMultiBody.isLiveMap(_master)) return rec;
 
 	local center = _master.getTile();
@@ -327,6 +329,7 @@
 	local rec = ::Wuxia.ShanHaiMultiBody.getRecord(_master);
 	if (rec == null || (_partKey in rec.BrokenSegments)) return;
 	rec.BrokenSegments[_partKey] <- true;
+	if (_partKey == "blackwater_body") ::Wuxia.BossDuels.endTide(_master);
 	if ("CraftBridge" in ::Wuxia && "markBossPartBroken" in ::Wuxia.CraftBridge)
 	{
 		::Wuxia.CraftBridge.markBossPartBroken(_master, _partKey == "tail_seg" ? "tail" : "shell");
@@ -358,6 +361,7 @@
 
 	local rec = ::Wuxia.ShanHaiMultiBody.getOrCreateRecord(master, "appendages");
 	local pKey = _part.m.WX_PartKey;
+	if (!(pKey in rec.Appendages) || rec.Appendages[pKey] != _part || (pKey in rec.SeveredParts)) return false;
 	local lockedSkill = _part.m.WX_LockedSkillID;
 	local cauterized = ::Wuxia.ShanHaiMultiBody.isFireOrYangAttack(_killer, _skill);
 
@@ -428,30 +432,28 @@
 	local pKey = _spec.Key;
 	if (!(pKey in rec.SeveredParts) || (pKey in rec.CauterizedParts)) return false;
 
-	delete rec.SeveredParts[pKey];
-	if ("LockedSkillID" in _spec && _spec.LockedSkillID != null && (_spec.LockedSkillID in rec.LockedSkills))
-		delete rec.LockedSkills[_spec.LockedSkillID];
-
+	// Live arenas can be completely surrounded. Keep both the severed neck
+	// and its skill lock until a real replacement has been placed.
 	if (::Wuxia.ShanHaiMultiBody.isLiveMap(_master))
 	{
 		local emptyList = ::Wuxia.ShanHaiMultiBody.findNearbyEmptyTiles(_master.getTile(), 1, 1, 2);
-		if (emptyList.len() > 0)
-		{
-			local app = ::Tactical.spawnEntity("scripts/entity/tactical/enemies/wx_boss_part_appendage", emptyList[0].Coords);
-			if (app != null)
-			{
-				app.setFaction(_master.getFaction());
-				app.setupAppendage(_master, _spec);
-				rec.Appendages[pKey] <- app;
-			}
-		}
+		if (emptyList.len() == 0) return false;
+		local app = ::Tactical.spawnEntity("scripts/entity/tactical/enemies/wx_boss_part_appendage", emptyList[0].Coords);
+		if (app == null) return false;
+		app.setFaction(_master.getFaction());
+		app.setupAppendage(_master, _spec);
+		rec.Appendages[pKey] <- app;
 	}
+	delete rec.SeveredParts[pKey];
+	if ("LockedSkillID" in _spec && _spec.LockedSkillID != null && (_spec.LockedSkillID in rec.LockedSkills))
+		delete rec.LockedSkills[_spec.LockedSkillID];
 	return true;
 };
 
 // Clean up all sub-entities immediately when Master Boss dies so battle ends cleanly!
 ::Wuxia.ShanHaiMultiBody.onMasterDeath <- function( _master )
 {
+	::Wuxia.BossDuels.endTide(_master);
 	local rec = ::Wuxia.ShanHaiMultiBody.getRecord(_master);
 	if (rec == null) return;
 

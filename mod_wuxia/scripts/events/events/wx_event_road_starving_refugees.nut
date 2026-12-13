@@ -38,7 +38,7 @@ this.wx_event_road_starving_refugees <- this.inherit("scripts/events/event", {
 					}
 				});
 				this.Options.push({
-					Text = "花 50 银两与一顿饱饭，雇几名还有气力的青壮帮营里修鞍打铁",
+					Text = "花 50 两，雇几名青壮帮营里修鞍打铁" + ::Wuxia.Events.supplyQuote(14, 8, 0),
 					function getResult( _ev )
 					{
 						if (::World.Assets.getMoney() < 50) return "NoMoney";

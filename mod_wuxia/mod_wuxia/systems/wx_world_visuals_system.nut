@@ -605,7 +605,7 @@
 		p = ::World.State.getPlayer();
 	if (p == null || !p.hasSprite("body")) return;
 
-	local wmSubLayers = ["wx_wm_hat_back", "wx_wm_head", "wx_wm_beard", "wx_wm_hair", "wx_wm_hat_front"];
+	local wmSubLayers = ["wx_wm_silk", "wx_wm_hat_back", "wx_wm_head", "wx_wm_beard", "wx_wm_hair", "wx_wm_hat_front"];
 	foreach (sn in wmSubLayers)
 	{
 		if (!p.hasSprite(sn))
@@ -653,7 +653,8 @@
 	local baseBody = (bodyItem != null && ("WX_BodyBrush" in bodyItem.m) && bodyItem.m.WX_BodyBrush != null && bodyCond > 0)
 		? bodyItem.m.WX_BodyBrush
 		: ::Wuxia.Appearance.resolveUnarmoredBodyBrush(lead);
-	local wmBody = "wm_" + baseBody;
+	local coat = ::Wuxia.Appearance.travelCoat(lead, baseBody);
+	local wmBody = coat > 0 ? "wx_travel_map_" + coat : "wm_" + baseBody;
 	if (!::Wuxia.Appearance.brushExists(wmBody))
 		wmBody = "wx_fig_player_01";
 
@@ -662,7 +663,7 @@
 		p.getSprite("base").Visible = true;
 	p.m.WX_LastBodyBrush <- wmBody;
 
-	if (wmBody.find("wm_") != 0 || st == null)
+	if ((wmBody.find("wm_") != 0 && wmBody.find("wx_travel_map_") != 0) || st == null)
 	{
 		foreach (sn in wmSubLayers)
 			p.getSprite(sn).Visible = false;
@@ -670,6 +671,14 @@
 	}
 
 	local flip = bodySpr.isFlippedHorizontally();
+	local silk = ::Wuxia.Regalia.brush(lead,true);
+	local ribbon = p.getSprite("wx_wm_silk");
+	ribbon.Visible = silk != "" && ::Wuxia.Appearance.brushExists(silk);
+	if (ribbon.Visible)
+	{
+		ribbon.setBrush(silk);
+		ribbon.setHorizontalFlipping(flip);
+	}
 	local setWM = function( _sprName, _baseBrush )
 	{
 		local sp = p.getSprite(_sprName);
@@ -695,11 +704,11 @@
 		: null;
 	local hatFront = hasHat ? headItem.m.WX_HatFrontBrush : null;
 
-	local fi = ::Math.max(1, ::Math.min(48, st.FaceIdx));
+	local fi = ::Math.max(1, ::Math.min(::Wuxia.Appearance.FaceLabels.len() - 1, st.FaceIdx));
 	local ti = ("HairToneIdx" in st && st.HairToneIdx >= 0) ? ::Math.max(0, ::Math.min(3, st.HairToneIdx)) : 0;
 	local toneSuffix = ::Wuxia.Appearance.HairTones[ti].Suffix;
 
-	local hideBeard = (fi >= 33) || (st.BeardIdx <= 0 || st.BeardIdx > 24) || (hatID != null && (hatID in ::Wuxia.Appearance.HideBeardHats));
+	local hideBeard = ::Wuxia.Appearance.isFemaleFace(fi) || (st.BeardIdx <= 0 || st.BeardIdx > 24) || (hatID != null && (hatID in ::Wuxia.Appearance.HideBeardHats));
 	local beardBrush = null;
 	if (!hideBeard)
 	{
@@ -1054,8 +1063,15 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 
 		q.WX_RebuildHouseTiles <- function( _prof, _onlyLighting = false )
 		{
-			if (this.m.HousesTiles == null || !("DetailType" in ::Const.World)) return;
-			local isNight = ("getTime" in ::World && ::World.getTime() != null) ? !::World.getTime().IsDaytime : false;
+			if (this.m.HousesTiles == null || !("DetailType" in ::Const.World)) return 0;
+			// Settlement lamps come on at Evening, before IsDaytime turns
+			// false, and stay on through EarlyMorning. Keep the same window
+			// both when replacing vanilla light details and rebuilding a save.
+			local clock = "getTime" in ::World ? ::World.getTime() : null;
+			local phases = ::Const.World.TimeOfDay;
+			local lightHouses = this.m.IsActive && clock != null &&
+				clock.TimeOfDay >= phases.Evening && clock.TimeOfDay <= phases.EarlyMorning;
+			local count = 0;
 			foreach (h in this.m.HousesTiles)
 			{
 				local hTile = ::World.getTileSquare(h.X, h.Y);
@@ -1073,16 +1089,18 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 					hTile.clear(::Const.World.DetailType.Lighting);
 				}
 
-				if (this.m.IsActive && isNight)
+				if (lightHouses)
 				{
 					local dl = hTile.spawnDetail(baseBrush + "_light", ::Const.World.ZLevel.Object - 4, ::Const.World.DetailType.Lighting);
 					if (dl != null)
 					{
 						dl.IgnoreAmbientColor = true;
 						dl.Scale = 0.85;
+						++count;
 					}
 				}
 			}
+			return count;
 		};
 
 		q.WX_ApplyArchVisuals <- function( _rebuildHouses = false )
@@ -1409,8 +1427,16 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 			local ret = __original();
 			if (ret != null && typeof ret == "table")
 				ret.SubTitle <- this.WX_GetUISubTitle(prof);
-			return ret;
+			return ::Wuxia.Streets.square(this,ret,prof);
 		};
+
+		if (::Wuxia.qHas(q, "getUIPreloadInformation"))
+		{
+			q.getUIPreloadInformation = @(__original) function()
+			{
+				return ::Wuxia.Streets.square(this,__original());
+			};
+		}
 
 		if (::Wuxia.qHas(q, "getTooltip"))
 		{
@@ -1419,6 +1445,9 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 				local ret = __original();
 				if (ret != null && typeof ret == "array" && this.m.IsActive)
 				{
+					if (::Wuxia.hasMember(this, "hasBuilding") && this.hasBuilding("building.tavern")
+						&& this.isDiscovered() && ::Wuxia.Events.isWorldReady() && ::Wuxia.hasWorldField("Flags"))
+						ret.push(::Wuxia.Wayfarers.townTip(this));
 					if (::Wuxia.hasMember(this, "hasBuilding") && this.hasBuilding("building.taxidermist"))
 					{
 						ret.push({
@@ -1460,16 +1489,14 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 
 		q.onUpdate = @(__original) function()
 		{
-			local prevAlpha = this.hasSprite("lighting") ? this.getSprite("lighting").Alpha : 0;
+			local lighting = this.hasSprite("lighting") ? this.getSprite("lighting") : null;
+			local wasDark = lighting != null && lighting.Alpha == 0 && lighting.IsFadingDone;
 			__original();
-			if (this.m.IsActive && this.hasSprite("lighting"))
-			{
-				local curAlpha = this.getSprite("lighting").Alpha;
-				if (prevAlpha == 0 && curAlpha > 0)
-				{
-					this.WX_RebuildHouseTiles(this.WX_ComputeArchProfile(), true);
-				}
-			}
+			// A visible village starts fading with Alpha still at zero.
+			// Offscreen villages change immediately. Replace the details
+			// once for either transition and let vanilla handle sunrise.
+			if (wasDark && this.m.IsActive && (lighting.Alpha > 0 || !lighting.IsFadingDone))
+				this.WX_RebuildHouseTiles(this.WX_ComputeArchProfile(), true);
 		};
 	});
 
@@ -1814,23 +1841,25 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 	// =========================================================================
 	::Wuxia.HooksMod.hook("scripts/entity/world/settlements/buildings/building", function( q )
 	{
-		q.WX_ApplyBuildingVisuals <- function()
+		q.WX_ApplyBuildingVisuals <- function( _town = null )
 		{
 			if (this.m.ID in ::Wuxia.Config.WorldVisuals.BuildingMap)
 			{
 				local bCfg = ::Wuxia.Config.WorldVisuals.BuildingMap[this.m.ID];
-				this.m.UIImage = bCfg[0];
-				this.m.UIImageNight = (this.m.ID == "building.crowd") ? null : (bCfg[0] + "_night");
-				this.m.Name = bCfg[1];
-				this.m.Description = bCfg[2];
+				local front = _town != null ? ::Wuxia.Streets.front(_town, this.m.ID, bCfg)
+					: { Image = bCfg[0], Name = bCfg[1], Words = bCfg[2] };
+				this.m.UIImage = front.Image;
+				this.m.UIImageNight = (this.m.ID == "building.crowd" && _town == null) ? null : front.Image + "_night";
+				this.m.Name = front.Name;
+				this.m.Description = front.Words;
 				if (::Wuxia.hasMember(this.m, "UIImageClosed") && this.m.ID == "building.arena")
-					this.m.UIImageClosed = bCfg[0] + "_closed";
+					this.m.UIImageClosed = front.Image + "_closed";
 			}
 		};
 
 		q.getUIImage = @(__original) function()
 		{
-			this.WX_ApplyBuildingVisuals();
+			this.WX_ApplyBuildingVisuals(this.m.Settlement != null ? this.getSettlement() : null);
 			return __original();
 		};
 
@@ -1854,10 +1883,10 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 	{
 		q.getUIImage = @(__original) function()
 		{
-			this.WX_ApplyBuildingVisuals();
+			this.WX_ApplyBuildingVisuals(this.m.Settlement != null ? this.getSettlement() : null);
 			local res = __original();
 			if (res == null) return null;
-			return "ui/settlements/wx_bldg_crowd";
+			return this.m.UIImageNight != null && !::World.getTime().IsDaytime ? this.m.UIImageNight : this.m.UIImage;
 		};
 	});
 
@@ -2194,7 +2223,7 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 				if (bName == "figure_player_ship" || bName.find("figure_player_") == 0)
 					::Wuxia.WorldVisuals.syncPlayerLeadAppearance(this);
 				local fl = bs.isFlippedHorizontally();
-				foreach (sn in ["wx_wm_hat_back", "wx_wm_head", "wx_wm_beard", "wx_wm_hair", "wx_wm_hat_front"])
+				foreach (sn in ["wx_wm_silk", "wx_wm_hat_back", "wx_wm_head", "wx_wm_beard", "wx_wm_hair", "wx_wm_hat_front"])
 				{
 					if (this.hasSprite(sn))
 						this.getSprite(sn).setHorizontalFlipping(fl);

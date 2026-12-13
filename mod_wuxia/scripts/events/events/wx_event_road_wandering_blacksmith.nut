@@ -28,14 +28,17 @@ this.wx_event_road_wandering_blacksmith <- this.inherit("scripts/events/event", 
 
 				this.Text = "[img]gfx/ui/events/wx_ev_17.png[/img]官道里程碑旁叮当脆响，一位赤膊虬髯的老铁匠挑着风箱炭炉担子歇在柳荫下，正在青石水上飞快磨砺一柄缺口朴刀，火星四溅。\n\n老匠人瞥见你们马鞍上磨损的甲叶兵刃，咧嘴笑道：『老汉走南闯北专替镖局武人淬火拾掇家伙！添几文炭火钱，包教诸位刀快甲坚！』";
 
-				this.Options.push({
-					Text = "奉上 85 两纹银，请老匠人添补百炼铁料并打磨全队兵刃。",
-					function getResult( _ev )
-					{
-						if (::World.Assets.getMoney() < 85) return "ChatOnly";
-						return "BuyTools";
-					}
-				});
+				if (::World.Assets.getMoney() >= 85)
+				{
+					this.Options.push({
+						Text = "奉上 85 两，请老匠人补铁磨刃" + ::Wuxia.Events.supplyQuote(24, 0, 15),
+						function getResult( _ev )
+						{
+							if (::World.Assets.getMoney() < 85) return "ChatOnly";
+							return "BuyTools";
+						}
+					});
+				}
 				this.Options.push({
 					Text = "请教保养兵刃甲叶的诀窍，歇息片刻上路。",
 					function getResult( _ev ) { return "ChatOnly"; }

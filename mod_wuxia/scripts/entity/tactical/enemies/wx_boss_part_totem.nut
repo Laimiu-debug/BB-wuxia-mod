@@ -14,6 +14,11 @@ this.wx_boss_part_totem <- this.inherit("scripts/entity/tactical/enemies/ghost",
 	function onInit()
 	{
 		this.ghost.onInit();
+		// Inert targets are still attackable, but have no initiative slot or AI turn.
+		this.m.IsActingEachTurn = false;
+		this.m.BloodType = this.Const.BloodType.None;
+		foreach (layer in ["blur_1", "blur_2", "body_blood", "head"])
+			if (this.hasSprite(layer)) this.getSprite(layer).Visible = false;
 		this.m.XP = 0;
 		local b = this.m.BaseProperties;
 		b.ActionPoints = 0;
@@ -25,6 +30,7 @@ this.wx_boss_part_totem <- this.inherit("scripts/entity/tactical/enemies/ghost",
 		b.IsRooted = true;
 		b.IsImmuneToKnockBackAndGrab = true;
 		b.IsImmuneToBleeding = true;
+		b.IsAffectedByInjuries = false;
 		b.IsImmuneToPoison = true;
 		b.IsImmuneToStun = true;
 		// Override ghost 90% physical immunity so archers & melee warriors can cleanly shatter totems!
@@ -42,7 +48,6 @@ this.wx_boss_part_totem <- this.inherit("scripts/entity/tactical/enemies/ghost",
 		if ("RoleHint" in _spec) this.m.WX_RoleHint = _spec.RoleHint;
 		local hp = ("Hitpoints" in _spec) ? _spec.Hitpoints : (("HP" in _spec) ? _spec.HP : 85);
 		this.m.BaseProperties.Hitpoints = hp;
-		this.m.Hitpoints = hp;
 		if ("RangedDef" in _spec) this.m.BaseProperties.RangedDefense = _spec.RangedDef;
 		if ("MeleeDef" in _spec) this.m.BaseProperties.MeleeDefense = _spec.MeleeDef;
 
@@ -59,6 +64,8 @@ this.wx_boss_part_totem <- this.inherit("scripts/entity/tactical/enemies/ghost",
 			this.getSkills().removeByID("actives.ghastly_touch");
 			this.getSkills().update();
 		}
+		// Set the current value after the native update preserves its old HP ratio.
+		this.setHitpoints(this.getHitpointsMax());
 	}
 
 	function onDamageReceived( _attacker, _skill, _hitInfo )

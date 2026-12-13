@@ -10,8 +10,8 @@ this.wx_status_frost_chill <- this.inherit("scripts/skills/skill", {
 		this.m.ID = "effects.wx_status_frost_chill";
 		this.m.Name = "寒凝封穴";
 		this.m.Description = "北溟寒渊弱水寒劲侵入奇经八脉，动作迟滞凝涩：行动点 -2，身法 -25。";
-		this.m.Icon = "skills/wx_neigong_hanbing.png";
-		this.m.IconMini = "status_effect_87_mini";
+		this.m.Icon = "skills/wx_seal_frost_chill.png";
+		this.m.IconMini = "wx_seal_frost_chill_mini";
 		this.m.Type = this.Const.SkillType.StatusEffect;
 		this.m.IsActive = false;
 		this.m.IsStacking = false;

@@ -241,16 +241,18 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 	{
 		local bestID = -1;
 		local bestMS = -999;
+		local preyName = "";
 		foreach (u in ::Tactical.Entities.getAllInstancesAsArray())
 		{
 			if (u == null || !u.isAlive() || _actor.isAlliedWith(u)) continue;
 			if (::Wuxia.hasMember(u, "getCurrentProperties"))
 			{
 				local ms = u.getCurrentProperties().MeleeSkill;
-				if (ms > bestMS) { bestMS = ms; bestID = u.getID(); }
+				if (ms > bestMS) { bestMS = ms; bestID = u.getID(); preyName = u.getName(); }
 			}
 		}
 		_trait.m.NamedPreyID = bestID;
+		_trait.m.WX_PreyName <- preyName;
 	}
 	// 2. Jiuying《水火九首》: Odd round frost mist, Even round drought scorch -> overlap triggers steam shock!
 	else if (key == "jiuying" && ::Wuxia.isOnMap(_actor))
@@ -684,10 +686,13 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 		}
 	}
 	// 2. Baize《通万物情·识破复读旧招》
-	else if (key == "baize" && sid != "" && _attacker != null)
+	else if (key == "baize" && sid != "" && _attacker != null && !_actor.isAlliedWith(_attacker)
+		&& ::Wuxia.hasMember(_skill, "isAttack") && _skill.isAttack() && _hitInfo != null
+		&& (_hitInfo.DamageRegular > 0 || _hitInfo.DamageArmor > 0))
 	{
 		if (_trait.m.LastEnemySkills.find(sid) != null)
 		{
+			::Wuxia.BossDuels.cue(_actor, "wx_empty_page", "wx_vfx_07");
 			_properties.DamageReceivedRegularMult *= 0.45;
 			if (!::Wuxia.CombatRules.isUndeadOrConstruct(_attacker) && ::Wuxia.hasMember(_attacker, "getFatigue"))
 				_attacker.setFatigue(::Math.min(_attacker.getFatigueMax(), _attacker.getFatigue() + 10));
@@ -882,7 +887,9 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 		&& _hitInfo != null && (_hitInfo.DamageRegular > 0 || _hitInfo.DamageArmor > 0)
 		&& ::Wuxia.isOnMap(_attacker) && !_actor.isAlliedWith(_attacker))
 	{
-		_trait.m.SwapUsedThisTurn = ::Wuxia.ShanHaiMultiBody.swapWithAnchor(_actor, true);
+		// Swap after the native hit, once any lethal sacrifice has removed
+		// its lamp. A single remaining lamp cannot both move and die.
+		if ("WX_FoxHit" in _actor.m) _actor.m.WX_FoxHit.Swap <- _trait;
 	}
 	// 23. Jingwei《灵体度化》: Pure Yang neigong pierces her drowned spirit veil!
 	else if (key == "jingwei" && _attacker != null && ::Wuxia.TileField.getPrimaryNeigongElement(_attacker) == "yang")
@@ -913,13 +920,8 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 		local sealed = (bsk2 != null && bsk2.hasSkill("effects.wx_status_regen_seal"));
 		if (!sealed)
 		{
-			if (key == "jiuwei" && ::Wuxia.ShanHaiMultiBody.sacrificeAnchor(_actor))
-			{
-				_trait.m.NirvanaUsed = true;
-				_hitInfo.DamageRegular = 0;
-				_actor.setHitpoints(::Math.min(_actor.getHitpointsMax(), ::Math.max(95, ::Math.floor(_actor.getHitpointsMax() * 0.40))));
-			}
-			else if (key == "yuanchu" && (!::Wuxia.isOnMap(_actor) || ::Wuxia.TileField.hasField(_actor.getTile(), "drought_scorch")))
+			// Fox revival uses final damage, after armour and all multipliers.
+			if (key == "yuanchu" && (!::Wuxia.isOnMap(_actor) || ::Wuxia.TileField.hasField(_actor.getTile(), "drought_scorch")))
 			{
 				_trait.m.NirvanaUsed = true;
 				_hitInfo.DamageRegular = 0;
@@ -945,10 +947,8 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 	local key = _trait.m.BossKey;
 	local sid = (_skill != null && ::Wuxia.hasMember(_skill, "getID") && _skill.getID() != null) ? _skill.getID() : "";
 
-	// Xingtian whirl & Paoxiaowang heavy claw expose 1-turn weakspot (`乳目脐口 / 双腋邪瞳`)!
-	if (key == "xingtian" && sid == "actives.wx_boss_xingtian_ganqi_whirl")
-		_trait.m.BellyExposed = true;
-	else if (key == "paoxiaowang" && sid == "actives.wx_boss_paoxiaowang_tiger_fang")
+	// Only the tiger needs a hit. Xingtian recovers after every full swing.
+	if (key == "paoxiaowang" && sid == "actives.wx_boss_paoxiaowang_tiger_fang")
 		_trait.m.BellyExposed = true;
 
 	// Zhuyan《见则大兵》: Splashes blood_pool & builds war-frenzy stacks!
@@ -1045,6 +1045,10 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 	local g = _move.m.GeoKind;
 	local anyHit = false;
 
+	if (_uTile != null && _targetTile != null && ::Wuxia.hasMember(_move.m, "MoveKey")
+		&& _move.m.MoveKey == "wx_boss_jiuwei_foxfire_fan")
+		::Wuxia.BossDuels.cue(_user, "wx_fox_veil", "wx_vfx_29");
+
 	// 1. Cone 3-hex sweep (`cone_3` / `tail_sweep_arc`)
 	if (g == "cone_3" || g == "tail_sweep_arc")
 	{
@@ -1132,6 +1136,8 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 	if (g == "ring_quake_6" || g == "sonic_roar")
 	{
 		if (_uTile == null) return true;
+		if (::Wuxia.hasMember(_move.m, "MoveKey") && _move.m.MoveKey == "wx_boss_xingtian_ganqi_whirl")
+			::Wuxia.BossDuels.cue(_user, "wx_shield_roll", "wx_vfx_07");
 		if (_move.m.FieldKind != "") ::Wuxia.TileField.setField(_uTile, _move.m.FieldKind, _move.m.FieldTurns, _user);
 		for (local d = 0; d < 6; d = ++d)
 		{
@@ -1144,13 +1150,25 @@ if (!("ShanHaiBossMoves" in ::Wuxia)) ::Wuxia.ShanHaiBossMoves <- {};
 				local ne = nt.getEntity();
 				if (g == "ring_quake_6")
 				{
-					if (_move.attackEntity(_user, ne)) anyHit = true;
+					if (!_move.attackEntity(_user, ne)) continue;
+					anyHit = true;
 				}
 				else
 				{
 					anyHit = true;
 				}
 				_move.wxInflictPostEffects(_user, ne, nt);
+			}
+		}
+		// Dodging the sweep must leave the same opening as surviving it.
+		if (::Wuxia.hasMember(_move.m, "MoveKey") && _move.m.MoveKey == "wx_boss_xingtian_ganqi_whirl" && _user.isAlive())
+		{
+			local tr = _user.getSkills().getSkillByID("special.wx_boss_trait_xingtian");
+			if (tr != null)
+			{
+				tr.m.BellyExposed = true;
+				::Wuxia.BossDuels.note("【舞戚收势】刑天露出脐口，趁他再动前出招。");
+				if ("BossGuide" in ::Wuxia) ::Wuxia.BossGuide.update(_user);
 			}
 		}
 		return true;

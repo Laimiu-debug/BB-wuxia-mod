@@ -1,0 +1,49 @@
+/* Same etched tray and action buttons as the character's breathing page. */
+.wx-mcol .wx-disc button.wx-silk-knot {
+	right: -1.15rem; bottom: -.05rem; width: 4.1rem; height: 2.95rem;
+	background: url("coui://gfx/ui/skin/button_03_default.png") center / 100% 100% no-repeat;
+}
+.wx-mcol .wx-disc button.wx-silk-knot:hover { width: 4.1rem; height: 2.95rem; background-image: url("coui://gfx/ui/skin/button_03_hovered.png"); }
+.wx-disc .wx-silk-knot img { width: 3.45rem; height: 1.76rem; margin: 0 auto; }
+.wx-insp .wx-silk-entry img { width: 4.8rem; height: 2.45rem; margin: 0 .82rem 0 .22rem; }
+.wx-popup.wx-wash-dialog.wx-silk-dialog { width: 83rem; height: 60.8rem; }
+.wx-silk-dialog .wx-pb { padding: 0 .35rem; left: 2.8rem; right: 2.8rem; top: 6.1rem; bottom: 7.35rem; }
+.wx-silk-dialog .wx-silk-nav { position: relative; white-space: nowrap; text-align: center; height: 4.66rem; }
+.wx-silk-dialog .wx-silk-nav .wx-vb2 {
+	display: inline-block; height: 3.95rem; width: 10.4rem; line-height: 3.95rem;
+	padding: 0; border: 0; background-size: 100% 100%; background-color: transparent; vertical-align: middle;
+}
+.wx-silk-title {
+	display: inline-block; width: 69%; margin: 0 .5rem; color: #ebc984; font: 600 1.88rem/4rem 'SimSun','Microsoft YaHei',serif;
+	overflow: hidden; vertical-align: middle; text-align: center; text-overflow: ellipsis;
+}
+.wx-silk-scenery {
+	position: relative; height: 22.6rem; border: .15rem solid #876333; text-align: center; white-space: nowrap;
+	background: #a6855e url("coui://gfx/ui/wx_regalia/wx_silk_mirror.jpg") center / cover no-repeat;
+	box-shadow: 0 .2rem .73rem #100901, inset 0 0 1.34rem #4c250c; overflow: hidden;
+}
+.wx-silk-fit, .wx-silk-step { display: inline-block; vertical-align: top; width: 33.2%; position: relative; }
+.wx-silk-fit { height: 100%; }
+.wx-silk-bust {
+	position: absolute; left: 50%; top: 50%; margin: -7.6rem 0 0 -6.4rem; height: 15.2rem; width: 12.8rem;
+	-webkit-transform: scale(1.53); transform: scale(1.53); pointer-events: none;
+}
+.wx-silk-bust > i {
+	position: absolute; display: block; pointer-events: none; background-repeat: no-repeat;
+	-webkit-transform: scaleY(-1); transform: scaleY(-1); -webkit-transform-origin: center; transform-origin: center;
+}
+.wx-silk-samples { margin: .55rem 0; text-align: center; padding: .25rem 0; white-space: nowrap; }
+.wx-silk-step { padding: .39rem 0 .49rem; vertical-align: top; background: url("coui://gfx/ui/skin/dialog_panel_01.png") center / 100% 100% no-repeat; }
+.wx-silk-step > img { display: block; margin: .35rem auto 0; width: 13rem; height: 6.4rem; }
+.wx-silk-fit .wx-silk-alone { position: relative; top: 28%; width: 89%; }
+.wx-silk-rank { font: 600 1.7rem/2.8rem 'SimSun','Microsoft YaHei',serif; color: #d6ab66; }
+.wx-silk-state { font: 1.41rem/2.24rem 'Microsoft YaHei',serif; margin-bottom: .28rem; color: #c2a57b; }
+.wx-silk-step.is-current {
+	background-image: url("coui://gfx/ui/skin/dialog_panel_01.png");
+	box-shadow: inset 0 0 0 .2rem #af7434, inset 0 0 2.7rem #8e4218;
+}
+.wx-silk-step.is-current .wx-silk-rank { color: #ffe296; }
+.wx-silk-step.is-current .wx-silk-state { color: #ffe9b1; }
+.wx-silk-detail { font-size: 1.52rem; line-height: 2.32rem; text-align: center; }
+.wx-silk-verse { font: 600 1.68rem/2.67rem 'SimSun','Microsoft YaHei',serif; color: #e7c389; }
+.wx-silk-mode { color: #bfa880; font-size: 1.47rem; }

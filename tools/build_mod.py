@@ -121,6 +121,15 @@ def validate_all() -> tuple[int, int, list[str]]:
     js_count = 0
     errors: list[str] = []
 
+    if __package__:
+        from .add_injured_brush_aliases import traveler_frames
+    else:
+        from add_injured_brush_aliases import traveler_frames
+    try:
+        traveler_frames()
+    except (AssertionError, OSError, ValueError) as exc:
+        errors.append(f"Traveler sheets: {exc}")
+
     for p in sorted(MOD_DIR.rglob("*")):
         if not p.is_file():
             continue
@@ -148,16 +157,20 @@ def build_zip(release: bool = False) -> int:
                 # so top-level ZIP roots strictly match BBMOD's allowed ROOTS (scripts, ui, gfx, music, brushes).
                 arcname = f"scripts/{rel_posix}" if rel_posix.startswith("mod_wuxia/") else rel_posix
 
+                # Preserve source timestamps on patched files too. Repeated builds of
+                # the same checkout then have the same bytes across test scenarios.
                 if rel_posix == "scripts/!mods_preload/mod_wuxia.nut":
                     src = p.read_text(encoding="utf-8")
                     patched = re.sub(r"\bDebug\s*=\s*(true|false)\b", f"Debug = {target_val}", src, count=1)
                     patched = re.sub(r"\bRunSelfTest\s*=\s*(true|false)\b", f"RunSelfTest = {target_val}", patched, count=1)
                     patched = patched.replace('::include("mod_wuxia/', '::include("scripts/mod_wuxia/')
-                    zf.writestr(arcname, patched.encode("utf-8"))
+                    zf.writestr(zipfile.ZipInfo.from_file(p, arcname), patched.encode("utf-8"),
+                                compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
                 elif rel_posix == "mod_wuxia/load.nut":
                     src = p.read_text(encoding="utf-8")
                     patched = src.replace('::include("mod_wuxia/', '::include("scripts/mod_wuxia/')
-                    zf.writestr(arcname, patched.encode("utf-8"))
+                    zf.writestr(zipfile.ZipInfo.from_file(p, arcname), patched.encode("utf-8"),
+                                compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
                 else:
                     zf.write(p, arcname)
                 file_count += 1

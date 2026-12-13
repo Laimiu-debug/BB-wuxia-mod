@@ -45,9 +45,10 @@ this.wx_boss_trait_nvchou <- this.inherit("scripts/skills/skill", {
 
 	function onCombatStarted()
 	{
+		local actor = this.getContainer() != null ? this.getContainer().getActor() : null;
+		if (!::Wuxia.ShanHai.claimDeployment(actor)) return;
 		this.m.IsChargingApocalypse = false;
 		this.m.SunsShotDown = 0;
-		local actor = this.getContainer() != null ? this.getContainer().getActor() : null;
 		if (actor != null)
 			::Wuxia.ShanHaiMultiBody.spawnDomainTotems(actor, this.getTotemSpecs(), 2, 4);
 	}

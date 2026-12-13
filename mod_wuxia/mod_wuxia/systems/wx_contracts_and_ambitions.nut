@@ -783,6 +783,23 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 		};
 	});
 
+	// Illustrations only. Keep the native contract flow, decisions and pay.
+	local wx_illustrations = {};
+	foreach (kind in ["deliver_item","return_item"])
+		wx_illustrations["contract." + kind] <- "box";
+	foreach (kind in ["escort_caravan","escort_envoy","patrol"])
+		wx_illustrations["contract." + kind] <- "cart";
+	foreach (kind in ["drive_away_bandits","drive_away_nomads","drive_away_barbarians","destroy_goblin_camp","destroy_orc_camp","root_out_undead"])
+		wx_illustrations["contract." + kind] <- "mill";
+	foreach (kind in ["hunting_webknechts","hunting_unholds","hunting_lindwurms","hunting_schrats","hunting_hexen","hunting_alps",
+			"hunting_serpents","hunting_sand_golems","roaming_beasts","roaming_beasts_desert","big_game_hunt"])
+		wx_illustrations["contract." + kind] <- "trail";
+	foreach (kind in ["discover_location","obtain_item","find_artifact","investigate_cemetery"])
+		wx_illustrations["contract." + kind] <- "rubbing";
+	foreach (kind in ["defend_settlement_bandits","defend_settlement_greenskins","marauding_greenskins","break_greenskin_siege",
+			"free_greenskin_prisoners","hold_chokepoint","restore_location","intercept_raiding_parties","last_stand"])
+		wx_illustrations["contract." + kind] <- "gate";
+
 	// A. Contracts Overhaul (`scripts/contracts/contract` + subclasses)
 	::Wuxia.HooksMod.hook("scripts/contracts/contract", function( q )
 	{
@@ -813,6 +830,13 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 				// Replace Task / Success1 / Negotiation with authentic Wuxia contract prose where matched,
 				// while preserving variable interpolation (`buildText`) and mid-quest branching twists!
 				local sidLow = sid.tolower();
+				if (spec != null && this.getType() in wx_illustrations)
+				{
+					local image = "gfx/ui/events/wx_job_" + wx_illustrations[this.getType()];
+					if (sidLow == "task" || sidLow.find("negotiat") != null) evImg = image + ".png";
+					else if (sidLow == "success" || sidLow == "success1" || sidLow == "success2" || sidLow == "payment")
+						evImg = image + "_end.png";
+				}
 				if (spec != null && (sid == "Task" || sidLow == "task"))
 				{
 					_scr.Text = "[img]" + evImg + "[/img]" + this.buildText(spec[2]);

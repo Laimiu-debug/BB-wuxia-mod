@@ -1,5 +1,5 @@
 // Wuxia Equipment Forging Range, Quality Tiers & Masterwork Reforge System (百工铸造品相 · 随机属性范围 · 神兵重锻台)
-// Strictly adheres to AGENTS.md D100 anti-inflation rules & 100% 0-byte backward-compatible save serialization!
+// Rolls use Variant. Per-item quench and fittings use the engine tag collection (no custom stream fields).
 // - 4 Forging Tiers: 凡锻 (0..34%) -> 良工 (35..69%) -> 百炼 (70..91%) -> 神工 (92..100%)
 // - Blueprint Previews in 百工丹坊 display exact [最低 ~ 最高] stat ranges & smithing probabilities
 // - Non-Named items (`wx_beast_*`, `wx_up_*`, `wx_acc_*`) persist exact rolled stats via U8-safe `Variant` (100..255)
@@ -9,7 +9,7 @@
 ::Wuxia.Forge <- {
 	BasePerfectionPct = 52,
 	FallbackPity     = 0,
-	FallbackExtMeta  = {},
+	MetaTag         = "wx_forge_meta_v1",
 	LastCraftBanner  = "",
 	LastCraftItems   = [],
 	RelicCleanCache  = {},
@@ -60,47 +60,50 @@
 	return "wx_fmeta_" + _item.getID() + "_" + v;
 };
 
+// A blueprint and one of 156 roll seeds do not identify a physical item.
+// Only migrate the old world key while reading a pre-tag item. A newly made
+// twin must never consult that key in its tooltip, equip hook or workbench.
 ::Wuxia.Forge.saveExtendedMeta <- function( _item )
 {
-	if (_item == null || !("m" in _item) || _item.m == null) return;
+	if (_item == null || !("m" in _item) || _item.m == null || !::Wuxia.hasMember(_item, "getFlags")) return;
+	local flags = _item.getFlags();
+	if (flags == null) return;
 	local qid  = ("WX_QuenchID" in _item.m && _item.m.WX_QuenchID != null) ? _item.m.WX_QuenchID : "none";
 	local wmod = ("WX_WeaponModID" in _item.m && _item.m.WX_WeaponModID != null) ? _item.m.WX_WeaponModID : "";
-	local fk   = ::Wuxia.Forge.buildExtMetaFlagKey(_item);
-	if (fk == "") return;
-	local packed = qid + "|" + wmod;
-	if (packed == "none|")
-	{
-		if (fk in ::Wuxia.Forge.FallbackExtMeta) delete ::Wuxia.Forge.FallbackExtMeta[fk];
-		return;
-	}
-	::Wuxia.Forge.FallbackExtMeta[fk] <- packed;
-	if (::Wuxia.hasWorldField("Flags"))
-		::World.Flags.set(fk, packed);
+	// An explicit empty value overrides any old world flag after a replacement.
+	flags.set(::Wuxia.Forge.MetaTag, qid + "|" + wmod);
 };
 
-::Wuxia.Forge.syncExtendedMeta <- function( _item )
+::Wuxia.Forge.syncExtendedMeta <- function( _item, _loading = false )
 {
-	if (_item == null || !("m" in _item) || _item.m == null) return;
-	if (("WX_QuenchID" in _item.m) && ("WX_WeaponModID" in _item.m)) return;
-	local fk = ::Wuxia.Forge.buildExtMetaFlagKey(_item);
-	if (fk == "") return;
-	local raw = "";
-	if (::Wuxia.hasWorldField("Flags") && ::World.Flags.has(fk))
-		raw = ::World.Flags.get(fk);
-	else if (fk in ::Wuxia.Forge.FallbackExtMeta)
-		raw = ::Wuxia.Forge.FallbackExtMeta[fk];
-	if (raw == null || typeof raw != "string" || raw == "") return;
+	if (_item == null || !("m" in _item) || _item.m == null || !::Wuxia.hasMember(_item, "getFlags")) return;
+	if (!_loading && ("WX_QuenchID" in _item.m) && ("WX_WeaponModID" in _item.m)) return;
+	local flags = _item.getFlags();
+	if (flags == null) return;
+	local tag = ::Wuxia.Forge.MetaTag;
+	local raw = null;
+	if (flags.has(tag)) raw = flags.get(tag);
+	else if (_loading && ::Wuxia.hasWorldField("Flags"))
+	{
+		local fk = ::Wuxia.Forge.buildExtMetaFlagKey(_item);
+		if (fk != "" && ::World.Flags.has(fk)) raw = ::World.Flags.get(fk);
+	}
+	if (typeof raw != "string" || raw == "") return;
 	local bar = raw.find("|");
-	if (bar == null)
-	{
-		_item.m.WX_QuenchID <- raw;
-		_item.m.WX_WeaponModID <- "";
-	}
-	else
-	{
-		_item.m.WX_QuenchID <- raw.slice(0, bar);
-		_item.m.WX_WeaponModID <- raw.slice(bar + 1);
-	}
+	_item.m.WX_QuenchID <- bar == null ? raw : raw.slice(0, bar);
+	_item.m.WX_WeaponModID <- bar == null ? "" : raw.slice(bar + 1);
+	if (!flags.has(tag)) ::Wuxia.Forge.saveExtendedMeta(_item);
+};
+
+::Wuxia.Forge.beforeSaveMeta <- function( _item )
+{
+	// A plain, unrolled item may also have received a native paint number.
+	if ("WX_FixedForgeLook" in _item.m)
+		_item.m.Variant = ("WX_ForgeSeed" in _item.m) ? _item.m.WX_ForgeSeed : 0;
+	// Protect a new *unmodified* twin in a campaign that still has old keys.
+	if (!::Wuxia.hasWorldField("Flags") || _item.getFlags() == null || _item.getFlags().has(::Wuxia.Forge.MetaTag)) return;
+	local fk = ::Wuxia.Forge.buildExtMetaFlagKey(_item);
+	if (fk != "" && ::World.Flags.has(fk)) ::Wuxia.Forge.saveExtendedMeta(_item);
 };
 
 ::Wuxia.Forge.applyWeaponAttachment <- function( _weapon, _wmodID, _stash = null )
@@ -184,29 +187,11 @@
 			foreach (mk in qspec.MatchKeys)
 			{
 				if (m.Key == mk && !(reserveAll && (it.getID().find("misc.wx_mat_") == 0 || it.getID().find("misc.wx_pmat_") == 0)))
-					return { Found = true, Source = "stash", StashIdx = j, Name = it.getName(), Available = 1 };
+					return { Found = true, Source = "stash", Key = m.Key, StashIdx = j, Name = it.getName(), Available = 1 };
 			}
 		}
 	}
 	return { Found = false, Source = "", Name = qspec.Name + "对应奇材/灵草", Available = 0 };
-};
-
-::Wuxia.Forge.consumeQuenchIngredient <- function( _quenchID, _stash, _choice = null )
-{
-	if (_quenchID == null || _quenchID == "" || _quenchID == "none") return "";
-	local qi = _choice != null ? _choice : ::Wuxia.Forge.findQuenchIngredient(_quenchID, _stash);
-	if (!qi.Found || qi.Source == "none") return "";
-	if (qi.Source == "cabinet")
-	{
-		::Wuxia.Alchemy.Cabinet.addCount(qi.Key, -1);
-		return qi.Name;
-	}
-	if (qi.Source == "stash" && _stash != null)
-	{
-		_stash.removeByIndex(qi.StashIdx);
-		return qi.Name;
-	}
-	return "";
 };
 
 ::Wuxia.Forge.lerpInt <- function( _minVal, _maxVal, _t )
@@ -719,6 +704,7 @@
 			_item.m.RegularDamageMax  = ::Math.max(_item.m.RegularDamage + 5, ::Wuxia.Forge.lerpInt(rMaxLo, rMaxHi, _dec.F1));
 			_item.m.ArmorDamageMult   = ::Wuxia.Forge.lerpStep(clean.ArmorDamageMult + 0.04, clean.ArmorDamageMult + 0.28, _dec.F2, 0.01);
 			_item.m.DirectDamageMult  = ::Wuxia.Forge.lerpStep(clean.DirectDamageMult, ::Math.minf(0.62, clean.DirectDamageMult + 0.14), _dec.F3, 0.01);
+			_item.getFlags().set("wx_forge_direct_v1", _item.m.DirectDamageMult);
 			_item.m.StaminaModifier   = ::Math.min(0, ::Wuxia.Forge.lerpInt(clean.StaminaModifier, clean.StaminaModifier + 4, _dec.F2));
 			_item.m.FatigueOnSkillUse = clean.FatigueOnSkillUse + ((_dec.Grade >= 3) ? -2 : ((_dec.Grade == 2) ? -1 : 0));
 			_item.m.ConditionMax      = ::Wuxia.Forge.lerpInt(clean.ConditionMax.tointeger(), ::Math.round(clean.ConditionMax * 1.22).tointeger(), _dec.F3).tofloat();
@@ -753,6 +739,16 @@
 		local bnd = ::Wuxia.Forge.computeArmorBounds(cfg, info.Domain == "beast");
 		_item.m.ConditionMax    = ::Wuxia.Forge.lerpInt(bnd.MinCond, bnd.MaxCond, _dec.F1);
 		_item.m.StaminaModifier = ::Wuxia.Forge.lerpInt(bnd.WorstStam, bnd.BestStam, _dec.F2);
+		// Store the *new* bare armor under the existing fitting. Otherwise
+		// the next removal silently restores the pre-reforge armor.
+		if (info.SubKind == "armor" && ::Wuxia.hasMember(_item, "getUpgrade") && _item.getUpgrade() != null)
+		{
+			local up = _item.getUpgrade().m;
+			up.PreviousCondition = _item.m.ConditionMax;
+			up.PreviousStamina = _item.m.StaminaModifier;
+			_item.m.ConditionMax += up.ConditionModifier;
+			_item.m.StaminaModifier -= up.StaminaModifier;
+		}
 		if (!_preserveConditionPct) _item.m.Condition = _item.m.ConditionMax;
 		else _item.m.Condition = ::Math.min(_item.m.ConditionMax, ::Math.max(1, ::Math.round(_item.m.ConditionMax * condRatio)));
 		_item.m.Value = ::Math.round(cfg.Value * _dec.ValueMult).tointeger();
@@ -844,7 +840,13 @@
 	if (_item == null) return;
 	local dec = ::Wuxia.Forge.decodeVariantSeed(_item.getVariant());
 	if (dec == null) return;
-	::Wuxia.Forge.applySeedToItem(_item, dec, true);
+	// The native stream stores an absolute condition with the NEW maximum.
+	// On load the object still has the template maximum, so a ratio here
+	// would repair (or damage) it again on every reload.
+	local saved = "WX_LoadedCondition" in _item.m ? _item.m.WX_LoadedCondition : _item.m.Condition;
+	if ("WX_LoadedCondition" in _item.m) delete _item.m.WX_LoadedCondition;
+	if (::Wuxia.Forge.applySeedToItem(_item, dec, false) && _item.m.ConditionMax > 0)
+		_item.m.Condition = ::Math.maxf(0.0, ::Math.minf(_item.getConditionMax().tofloat(), saved.tofloat()));
 };
 
 // Sync Forging Grade metadata onto deserialized Named items (`wx_relic_*`, `wx_armor_*`, `wx_helm_*`, `wx_shd_*`)
@@ -860,8 +862,29 @@
 		_item.m.WX_ForgeColor      <- dec.GradeColor;
 		_item.m.WX_PerfectionPct   <- dec.PerfectionPct;
 		local info = ::Wuxia.Forge.classifyForgeableItem(_item);
-		if (info != null && _item.m.Name.find("【") != 0)
+		if (info == null) return;
+		if (_item.m.Name.find("【") != 0)
 			_item.m.Name = ::Wuxia.Forge.formatGradedName(info.BaseName, dec.Grade);
+		if ("WX_LoadedCondition" in _item.m)
+		{
+			_item.m.Condition = ::Math.maxf(0.0, ::Math.minf(_item.m.ConditionMax.tofloat(), _item.m.WX_LoadedCondition.tofloat()));
+			delete _item.m.WX_LoadedCondition;
+		}
+		// Named classes serialize the rolled damage range and DirectDamageAdd,
+		// but not DirectDamageMult or Value. Preserve every native rolled field.
+		local baseValue = info.Domain == "relic" ? info.Cfg.MinValue : info.Cfg.Value;
+		_item.m.Value = ::Math.round(baseValue * dec.ValueMult).tointeger();
+		if (info.Domain == "relic" && info.SubKind == "weapon")
+		{
+			local flags = _item.getFlags();
+			if (!flags.has("wx_forge_direct_v1"))
+			{
+				// Older rolls had only the seed. Use the native, unmodified base once.
+				local baseMult = _item.m.DirectDamageMult;
+				flags.set("wx_forge_direct_v1", this.lerpStep(baseMult, ::Math.minf(0.62, baseMult + 0.14), dec.F3, 0.01));
+			}
+			_item.m.DirectDamageMult = flags.get("wx_forge_direct_v1");
+		}
 	}
 };
 
@@ -1137,47 +1160,6 @@
 // -----------------------------------------------------------------------------
 // 5. Masterwork Reforge Workbench Engine (`神兵重锻` — 0 Boss Cores Required!)
 // -----------------------------------------------------------------------------
-::Wuxia.Forge.findReforgeCatalyst <- function( _stash = null )
-{
-	// Priority 1: `wx_mat_*` in Zero-Slot Cabinet
-	if ("Alchemy" in ::Wuxia && "Cabinet" in ::Wuxia.Alchemy && "BeastMaterials" in ::Wuxia.Config)
-	{
-		local mkeys = ["wx_mat_renjin", "wx_mat_chiling", "wx_mat_xiongjiao", "wx_mat_gujing", "wx_mat_xuanlin", "wx_mat_shagu"];
-		for (local i = 0; i < mkeys.len(); i = ++i)
-		{
-			local ck = "trophy:" + mkeys[i];
-			local cnt = ::Wuxia.Alchemy.Cabinet.getCount(ck);
-			if (cnt > 0)
-			{
-				local mcfg = ::Wuxia.Config.BeastMaterials[mkeys[i]];
-				return { Found = true, Source = "cabinet", Key = ck, Name = mcfg.Name, Available = cnt };
-			}
-		}
-		foreach (pmk, pmcfg in ::Wuxia.Config.BeastMaterials)
-		{
-			local pck = "trophy:" + pmk;
-			local pcnt = ::Wuxia.Alchemy.Cabinet.getCount(pck);
-			if (pcnt > 0)
-				return { Found = true, Source = "cabinet", Key = pck, Name = pmcfg.Name, Available = pcnt };
-		}
-	}
-	// Priority 2: `misc.wx_mat_*` in Stash
-	local stashRef = _stash;
-	if (stashRef == null && ::Wuxia.hasWorldField("Assets"))
-		stashRef = ::World.Assets.getStash();
-	if (stashRef != null)
-	{
-		local items = stashRef.getItems();
-		for (local j = 0; j < items.len(); j = ++j)
-		{
-			local it = items[j];
-			if (it != null && (it.getID().find("misc.wx_mat_") == 0 || it.getID().find("misc.wx_pmat_") == 0))
-				return { Found = true, Source = "stash", StashIdx = j, Name = it.getName(), Available = 1 };
-		}
-	}
-	return { Found = false, Source = "", Name = "任意异兽百工奇材（赤炎翎/真龙逆鳞/太古凶角/战神煞骨/天妖蛟筋/蚀骨毒晶）", Available = 0 };
-};
-
 ::Wuxia.Forge.countTotalBeastMats <- function( _stash = null )
 {
 	local total = 0;
@@ -1200,21 +1182,124 @@
 	return total;
 };
 
-::Wuxia.Forge.consumeOneCatalyst <- function( _stash )
+// One plan supplies the preview, the stale-quote check and the exact payment.
+// The independent quench is reserved before assigning the one or two materials.
+::Wuxia.Forge.planReforge <- function( _stash, _quenchID, _need )
 {
-	local cat = ::Wuxia.Forge.findReforgeCatalyst(_stash);
-	if (!cat.Found) return null;
-	if (cat.Source == "cabinet")
+	local plan = { Ok = false, Reason = "", Text = "", Signature = "", Quench = "", Rare = false,
+		Cabinet = {}, Stash = [], Removed = [], Debited = {} };
+	if ((_need != 1 && _need != 2) || typeof _quenchID != "string" || !(_quenchID in this.QuenchCatalysts))
 	{
-		::Wuxia.Alchemy.Cabinet.addCount(cat.Key, -1);
-		return cat.Name;
+		plan.Reason = "淬火或锁词选项无效，请重新选择。";
+		return plan;
 	}
-	if (cat.Source == "stash" && _stash != null)
+	local c = ::Wuxia.Alchemy.Cabinet, cfg = ::Wuxia.Config.BeastMaterials;
+	local items = _stash == null ? [] : _stash.getItems();
+	local reserve = function( key, name, idx, isQuench )
 	{
-		_stash.removeByIndex(cat.StashIdx);
-		return cat.Name;
+		if (idx == null)
+		{
+			if (!(key in plan.Cabinet)) plan.Cabinet[key] <- 0;
+			++plan.Cabinet[key];
+			plan.Signature += "c:" + key + "/";
+		}
+		else
+		{
+			local it = items[idx];
+			plan.Stash.push({ Idx = idx, Item = it });
+			plan.Signature += "s:" + idx + ":" + it.getInstanceID() + "/";
+		}
+		if (key.find("trophy:wx_pmat_") == 0) plan.Rare = true;
+		if (isQuench) plan.Quench = name;
+		else plan.Text += (plan.Text == "" ? "" : "、") + name;
+	};
+	local q = this.findQuenchIngredient(_quenchID, _stash, _need);
+	if (!q.Found)
+	{
+		plan.Reason = "缺少【" + this.QuenchCatalysts[_quenchID].Name + "】的独立引子。同一份奇材只能用一次。";
+		return plan;
 	}
-	return null;
+	local skip = q.Source == "stash" ? q.StashIdx : null;
+	if (q.Source != "none") reserve(q.Key, q.Name, skip, true);
+	local left = _need;
+	// Use common stock from either source before spending a rare broken-part essence.
+	foreach (rare in [false, true])
+	{
+		foreach (mk, spec in cfg)
+		{
+			if (!left) break;
+			if ((mk.find("wx_pmat_") == 0) != rare) continue;
+			local key = "trophy:" + mk;
+			local n = c.getCount(key) - (key in plan.Cabinet ? plan.Cabinet[key] : 0);
+			for (local j = 0; j < n && left; ++j) { reserve(key, spec.Name, null, false); --left; }
+		}
+		for (local i = 0; i < items.len() && left; ++i)
+		{
+			local it = items[i];
+			if (it == null || i == skip) continue;
+			local id = it.getID();
+			if (id.find(rare ? "misc.wx_pmat_" : "misc.wx_mat_") != 0 || !(id.slice(5) in cfg)) continue;
+			reserve("trophy:" + id.slice(5), it.getName(), i, false);
+			--left;
+		}
+	}
+	plan.Ok = left == 0;
+	if (!plan.Ok) plan.Reason = "本次需 " + _need + " 份百工奇材，淬火引子另计。尚缺 " + left + " 份。";
+	plan.Stash.sort(@(a,b) b.Idx <=> a.Idx);
+	return plan;
+};
+
+::Wuxia.Forge.refundReforge <- function( _stash, _plan )
+{
+	foreach (key, count in _plan.Debited) ::Wuxia.Alchemy.Cabinet.setCount(key, count);
+	for (local i = _plan.Removed.len() - 1; i >= 0; --i)
+	{
+		local r = _plan.Removed[i];
+		// A resizable stash closes the gap on removal. Reopen it first.
+		if (_stash.isResizable()) _stash.getItems().insert(r.Idx, null);
+		_stash.insert(r.Item, r.Idx);
+	}
+	_plan.Debited.clear();
+	_plan.Removed.clear();
+};
+
+::Wuxia.Forge.payReforge <- function( _stash, _plan )
+{
+	if (!_plan.Ok || _plan.Removed.len() || _plan.Debited.len()) return false;
+	local c = ::Wuxia.Alchemy.Cabinet, items = _stash.getItems();
+	foreach (key, n in _plan.Cabinet) if (c.getCount(key) < n) return false;
+	foreach (r in _plan.Stash) if (r.Idx >= items.len() || items[r.Idx] != r.Item) return false;
+	try
+	{
+		foreach (r in _plan.Stash)
+		{
+			if (_stash.removeByIndex(r.Idx) != r.Item) throw "material changed";
+			_plan.Removed.push(r);
+		}
+		foreach (key, n in _plan.Cabinet)
+		{
+			local amount = c.getCount(key);
+			_plan.Debited[key] <- amount;
+			if (amount < n || c.addCount(key, -n) != amount - n) throw "cabinet changed";
+		}
+	}
+	catch (e)
+	{
+		this.refundReforge(_stash, _plan);
+		return false;
+	}
+	return true;
+};
+
+::Wuxia.Forge.reforgeCost <- function( _domain, _mastery, _lock )
+{
+	return ::Math.max(100, ::Math.floor((_domain == "beast" ? 350 : 850) * _mastery.CostMult * (_lock ? 1.50 : 1.00))).tointeger();
+};
+
+::Wuxia.Forge.reforgeTicket <- function( _item, _cost )
+{
+	local rev = "WX_ReforgeRevision" in _item.m ? _item.m.WX_ReforgeRevision : 0;
+	return _item.getInstanceID() + "/" + _item.getVariant() + "/" + rev + "/" + _cost + "/" + this.getPity();
 };
 
 ::Wuxia.Forge.buildReforgeEntry <- function( _item, _uid, _ownerLabel, _isEquipped, _mastery = null )
@@ -1222,8 +1307,7 @@
 	local rng = ::Wuxia.Forge.describeGearRanges(_item);
 	if (rng == null) return null;
 	local mst = (_mastery != null) ? _mastery : ::Wuxia.Forge.getSmithMastery();
-	local baseSilver = (rng.Info.Domain == "beast") ? 350 : 850;
-	local silverCost = ::Math.max(100, ::Math.floor(baseSilver * mst.CostMult));
+	local silverCost = this.reforgeCost(rng.Info.Domain, mst, false);
 
 	local grade = ("WX_ForgeGrade" in _item.m && _item.m.WX_ForgeGrade != null) ? _item.m.WX_ForgeGrade : 1;
 	local gSpec = ::Wuxia.Forge.Grades[::Math.max(0, ::Math.min(3, grade))];
@@ -1254,6 +1338,8 @@
 		quenchColor   = qSpec.Color,
 		weaponModName = wmodName,
 		silverCost    = silverCost,
+		lockCost      = this.reforgeCost(rng.Info.Domain, mst, true),
+		ticket        = this.reforgeTicket(_item, silverCost),
 		summaryStr    = rng.SummaryStr,
 		statRows      = rng.Rows,
 		description   = _item.getDescription()
@@ -1391,13 +1477,14 @@
 	return best;
 };
 
-::Wuxia.Forge.executeReforge <- function( _uid, _quenchID = "none", _lockSlot = "" )
+::Wuxia.Forge.executeReforge <- function( _uid, _quenchID, _lockSlot, _ticket, _signature )
 {
 	if (!::Wuxia.hasWorldField("Assets"))
 		return { Ok = false, Reason = "当前无法启用百工重锻炉。" };
 
 	local stash = ::World.Assets.getStash();
-	local resolved = ::Wuxia.Forge.resolveTargetByUid(_uid, stash);
+	local resolved = null;
+	try { resolved = this.resolveTargetByUid(_uid, stash); } catch (e) { resolved = null; }
 	if (resolved == null || resolved.Item == null)
 		return { Ok = false, Reason = "未找到目标兵甲器物（可能已被移动或售出）。" };
 
@@ -1406,36 +1493,18 @@
 	if (info == null)
 		return { Ok = false, Reason = "该件装备不支持百工炉火重锻。" };
 
-	local useQuench = (_quenchID != null && _quenchID != "" && (_quenchID in ::Wuxia.Forge.QuenchCatalysts)) ? _quenchID : "none";
-	local useLock   = (_lockSlot == "f1" || _lockSlot == "f2") ? _lockSlot : "";
-	local needMats  = (useLock != "") ? 2 : 1;
-
-	local mst = ::Wuxia.Forge.getSmithMastery();
-	local baseSilver = (info.Domain == "beast") ? 350 : 850;
-	local lockSilverMult = (useLock != "") ? 1.50 : 1.00;
-	local silverCost = ::Math.max(100, ::Math.floor(baseSilver * mst.CostMult * lockSilverMult));
+	if (_lockSlot != "" && _lockSlot != "f1" && _lockSlot != "f2")
+		return { Ok = false, Reason = "锁词选项无效，请刷新重锻台。" };
+	local useQuench = _quenchID, useLock = _lockSlot;
+	local mst = this.getSmithMastery();
+	local silverCost = this.reforgeCost(info.Domain, mst, useLock != "");
+	local plan = this.planReforge(stash, useQuench, useLock == "" ? 1 : 2);
+	if (!plan.Ok) return { Ok = false, Reason = plan.Reason };
+	if (_ticket != this.reforgeTicket(item, this.reforgeCost(info.Domain, mst, false)) || _signature != plan.Signature)
+		return { Ok = false, Reason = "器物、材料或炉温已变化，请重新查看重锻报价。未扣除材料和纹银。" };
 	local money = ::World.Assets.getMoney();
 	if (money < silverCost)
 		return { Ok = false, Reason = "纹银不足（本次重锻需 " + silverCost + " 两，现存 " + money + " 两）。" };
-
-	local totalMats = ::Wuxia.Forge.countTotalBeastMats(stash);
-	if (totalMats < needMats)
-	{
-		return {
-			Ok     = false,
-			Reason = (needMats >= 2)
-				? "开启【百炼锁词精铸】共需消耗 2 份百工奇材（当前仅存 " + totalMats + " 份）。"
-				: "缺少百工奇材辅料（讨伐野外山泽异兽或秘境大妖可获赤炎翎、真龙逆鳞、太古凶角、战神煞骨、天妖蛟筋或破部精粹）。"
-		};
-	}
-
-	local qChk = null;
-	if (useQuench != "none")
-	{
-		qChk = ::Wuxia.Forge.findQuenchIngredient(useQuench, stash, needMats);
-		if (!qChk.Found)
-			return { Ok = false, Reason = "缺少所选【" + ::Wuxia.Forge.QuenchCatalysts[useQuench].Name + "】对应的独立引子。重锻奇材与淬火引子不能共用一份。" };
-	}
 
 	::Wuxia.Forge.syncExtendedMeta(item);
 	local prevWmod = ("WX_WeaponModID" in item.m && item.m.WX_WeaponModID != null) ? item.m.WX_WeaponModID : "";
@@ -1448,18 +1517,24 @@
 	local oldSpec  = ::Wuxia.Forge.Grades[::Math.max(0, ::Math.min(3, oldGrade))];
 	local oldTitle = ("WX_ForgeGradeTitle" in item.m && item.m.WX_ForgeGradeTitle != null) ? item.m.WX_ForgeGradeTitle : oldSpec.Title;
 
-	// Spend the exact reserved ingredient first. The stash may compact on removal.
-	local spentQuenchName = qChk != null ? this.consumeQuenchIngredient(useQuench, stash, qChk) : "";
-	if (qChk != null && spentQuenchName == "") return { Ok = false, Reason = "引子不足，未开始重锻。" };
-	local spentMatName = this.consumeOneCatalyst(stash);
-	if (useLock != "") spentMatName += "、" + this.consumeOneCatalyst(stash);
+	local spentMatName = plan.Text, spentQuenchName = plan.Quench;
+	local pity = this.getPity(), dec = null;
+	if (!this.payReforge(stash, plan))
+		return { Ok = false, Reason = "材料有变，未开始重锻。" };
+	try
+	{
+		dec = this.resolveReforgeRoll(this.rollNewSeed(true, 0), prevDec, useQuench, useLock);
+		if (!this.applySeedToItem(item, dec, false)) throw "cannot apply roll";
+	}
+	catch (e)
+	{
+		this.refundReforge(stash, plan);
+		this.setPity(pity);
+		::logError("[mod_wuxia] reforge failed: " + e);
+		return { Ok = false, Reason = "重锻未完成。已退还材料，未扣纹银。" };
+	}
+	item.m.WX_ReforgeRevision <- ("WX_ReforgeRevision" in item.m ? item.m.WX_ReforgeRevision : 0) + 1;
 	::World.Assets.addMoney(-silverCost);
-
-	local dec = ::Wuxia.Forge.rollNewSeed(true, 0);
-
-	dec = this.resolveReforgeRoll(dec, prevDec, useQuench, useLock);
-
-	::Wuxia.Forge.applySeedToItem(item, dec, false); // Repairs to full durability on reforge!
 	item.m.WX_WeaponModID <- prevWmod;
 	if (useQuench != "none")
 		item.m.WX_QuenchID <- useQuench;
@@ -1546,6 +1621,25 @@
 
 if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 {
+	::Wuxia.HooksMod.hook("scripts/items/item", function( q )
+	{
+		q.onSerialize = @(__original) function( _out )
+		{
+			::Wuxia.Forge.beforeSaveMeta(this);
+			return __original(_out);
+		};
+		q.onDeserialize = @(__original) function( _in )
+		{
+			local ret = __original(_in);
+			// Shield/armor/weapon base classes clamp to their *template*
+			// maximum immediately after item.onDeserialize returns.
+			if (this.m.Variant >= 100 && this.m.Variant <= 255 && ::Wuxia.Forge.classifyForgeableItem(this) != null)
+				this.m.WX_LoadedCondition <- this.m.Condition;
+			::Wuxia.Forge.syncExtendedMeta(this, true);
+			return ret;
+		};
+	});
+
 	::Wuxia.HooksMod.hook("scripts/crafting/blueprint", function( q )
 	{
 		q.init = @(__original) function( _comps )

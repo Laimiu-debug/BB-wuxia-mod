@@ -32,14 +32,17 @@ this.wx_event_road_escort_campfire <- this.inherit("scripts/events/event", {
 					Text = "欣然应允，派精干弟兄与镖局趟子手并肩值夜并互通消息。",
 					function getResult( _ev ) { return "ShareCamp"; }
 				});
-				this.Options.push({
-					Text = "拿多余银两向镖局匀购一些随车干粮与箭矢补给（60 银两）。",
-					function getResult( _ev )
-					{
-						if (::World.Assets.getMoney() < 60) return "ShareCamp";
-						return "TradeSupplies";
-					}
-				});
+				if (::World.Assets.getMoney() >= 60)
+				{
+					this.Options.push({
+						Text = "花 60 两向镖局匀一袋粟米和随车军资" + ::Wuxia.Events.supplyQuote(8, 0, 25),
+						function getResult( _ev )
+						{
+							if (::World.Assets.getMoney() < 60) return "ShareCamp";
+							return "TradeSupplies";
+						}
+					});
+				}
 			}
 		});
 

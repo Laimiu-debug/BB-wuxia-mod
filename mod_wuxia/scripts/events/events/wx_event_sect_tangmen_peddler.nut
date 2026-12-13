@@ -34,7 +34,7 @@ this.wx_event_sect_tangmen_peddler <- this.inherit("scripts/events/event", {
 				this.Text = "[img]gfx/ui/events/wx_ev_16.png[/img]" + regionLabel + "野渡口破草棚下，一名戴牛皮指套、十指沾满铁锈与松香油的清瘦匠人正慢条斯理地擦拭一口包铜楠木行匣。见你们兵甲齐整，他啪嗒一声弹开铜扣——格子里码着泛蓝光的淬火钢弩矢、修甲钢锉、细机簧，角落里还立着两只弥漫冰片与朱砂苦香的青瓷小瓶。\n\n匠人压低眉眼亮出一块暗纹铜牌，示意自己替【" + sect.Name + "】跑外活：『工坊余料，绝不记官账。买箭买药都好说，只收现银，莫问来路。』";
 
 				this.Options.push({
-					Text = "花 240 银两购入精制弩箭与修甲机簧箱（+35 箭矢弹药、+14 修甲器械）",
+					Text = "花 240 两买下【" + sect.Name + "】机簧箱" + ::Wuxia.Events.supplyQuote(14, 0, 35),
 					function getResult( _ev )
 					{
 						if (::World.Assets.getMoney() < 240) return "NoMoney";

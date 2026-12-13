@@ -30,7 +30,7 @@ this.wx_event_camp_tailor_lining <- this.inherit("scripts/events/event", {
 
 				this.Options = [
 					{
-						Text = "拨 120 银两买齐马尾鬃与油绢，请师傅连夜替全队衬甲！",
+						Text = "拨 120 两买鬃绢，请师傅连夜衬甲" + ::Wuxia.Events.supplyQuote(18, 0, 0),
 						function getResult( _event )
 						{
 							if (::World.Assets.getMoney() < 120) return "NoMoney";

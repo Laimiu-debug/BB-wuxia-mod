@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>风尘故交 · 山海武侠</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#462c18;--gold:#eec57a;--white:#ecd6a9;--red:#923417;--scribe:"STZhongsong","STSong","SimSun",serif;--text:"Microsoft YaHei","SimSun",serif}
+body{margin:0;color:var(--white);background:radial-gradient(ellipse at 50% -16%,#584130,#241b13 54%,#0f0d09);min-height:100vh;font:16px/1.58 var(--text);padding:18px 16px 12px}
+body:before{content:"";position:fixed;inset:0;background:var(--grain) repeat;opacity:.08;mix-blend-mode:luminosity;pointer-events:none}
+header,main,footer{position:relative;margin:auto;width:min(1170px,100%)}
+header,nav,.row,footer,.bar,.tools{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;padding:0 12px 13px;border-bottom:1px solid #9e763f80}
+h1,h2,h3,h4,figure,p{margin:0}
+h1,h2,h3,button,b,blockquote{font-family:var(--scribe)}
+h1{color:#f6d699;text-shadow:1px 2px 4px #080400;line-height:1.22;font-size:36px;letter-spacing:.14em}
+h1 img{width:47px;height:47px;vertical-align:middle;margin-right:14px}
+h1 small{font-size:15px;color:#d0ae76;letter-spacing:.15em;font-weight:400}
+h2{font-size:27px;line-height:1.35;letter-spacing:.07em;color:var(--gold)}
+h3{font-size:21px;line-height:1.5;letter-spacing:.05em;font-weight:500}
+button{padding:0;color:inherit;background:none;border:0;cursor:pointer;line-height:1.3;font-size:17px;position:relative}
+button:focus-visible{outline:2px solid #ffd274;outline-offset:1px}
+button:disabled{cursor:default;opacity:.54}
+.wood{background:var(--btn) center/100% 100% no-repeat;min-width:128px;height:44px;padding:1px 24px 0;color:#ebc787;text-shadow:0 2px 2px #1e0800}
+.wood:hover,.wood.on{background-image:var(--over);color:#ffecbd}
+.wood.sub{height:37px;min-width:92px;padding:0 15px;font-size:16px}
+nav button.on:after{content:"";position:absolute;left:50%;bottom:-6px;background:#deae5d;transform:rotate(45deg);width:6px;height:6px}
+main{background:#24170f var(--timber) center/100% 100%;margin-top:13px;box-shadow:0 10px 40px #0009,inset 0 0 0 1px #876137;border:1px solid #201408;padding:18px}
+section[hidden],[hidden]{display:none!important}
+footer{justify-content:space-between;font-size:13px;color:#ba9d71;letter-spacing:.04em;padding:13px 8px 0}
+footer button{font-size:15px;color:var(--gold)}
+.bar{justify-content:space-between;padding:0 8px 13px;min-height:56px;gap:9px}
+.bar small{font-size:14px;color:#c3ac80;letter-spacing:0;font-weight:400;margin-left:12px}
+.tools{gap:4px}
+.rim{outline:1px solid #1c110b;background:#1d140e;box-shadow:inset 0 0 0 1px #604021,0 1px 9px #06020099;border:1px solid #836238}
+.paper{background:#e0c694 var(--grain) repeat;color:var(--ink);box-shadow:inset 0 0 33px #7750238f;padding:20px}
+.paper h2,.paper h3{color:#602911;text-align:center;font-weight:600}
+.paper hr{height:1px;border:0;background:#92653577;margin:13px 0}
+.paper b{color:var(--red);font-size:18px}
+.paper p+p{margin-top:9px}
+.small{font-size:14px}
+.mid{font-size:15px}
+.fine{font-size:14px;color:#ba9e6d}
+.dusk{--field:var(--dark)}
+.stage{background:#4f4a32 var(--field,var(--ridge)) center/cover;position:relative;isolation:isolate;overflow:hidden}
+.stage:before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 40px 8px #0007;background:linear-gradient(#170f0533,#1a100446);pointer-events:none;z-index:-1}
+.spr{position:absolute;display:block;pointer-events:none;background-repeat:no-repeat;transform:scaleY(-1);transform-origin:center}
+.model{position:absolute;width:128px;height:164px;bottom:0;left:50%;margin-left:-64px;transform:scale(var(--sz,1));transform-origin:50% 100%;filter:drop-shadow(0 4px 3px #0a0503a8)}
+.person,.layer{position:absolute;inset:0}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 294px;gap:15px}
+#company{position:relative;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(3,158px);gap:3px;padding:5px;align-content:center}
+#company button{position:relative;min-width:0;background:radial-gradient(ellipse at 50% 54%,#a98b5626 25%,#23170969 85%);border:1px solid #d3a64e53;--sz:1.05}
+#company button.on,#company button:hover{box-shadow:inset 0 0 28px #ffc55066;border-color:#ffc465}
+#company button.on:after{content:"◆";color:#f4c869;font-size:13px;position:absolute;top:0;right:6px}
+#company button .model{bottom:9px;pointer-events:none}
+#company button img{position:absolute;left:3px;bottom:3px;width:36px;height:36px;filter:drop-shadow(1px 2px 2px #150c01)}
+#company button span.label{position:absolute;right:7px;font-size:14px;bottom:4px;color:#ffdfa5;text-shadow:0 1px 4px #120600,0 1px 2px #120600}
+#company button:not(.on) span.label{opacity:.88}
+#type{position:relative;text-align:center;min-height:244px;background:radial-gradient(ellipse at center,#685235,#251910);overflow:hidden}
+#type .model{--sz:1.93;bottom:-9px}
+#type .tag{position:absolute;right:8px;top:7px;font-size:13px;color:#cba876}
+#sign{padding:15px 20px 18px;min-height:243px}
+#kind{text-align:center;margin-bottom:5px}
+#sign h2{display:flex;align-items:center;justify-content:center;gap:7px}
+#sign img{width:47px;height:47px;vertical-align:middle}
+.menu{display:flex;flex-wrap:wrap;align-items:center;gap:4px;justify-content:center}
+.menu .wood{min-width:115px;padding:0 17px}
+.endline{font-size:15px;padding:13px 6px 0;text-align:center;color:#dab982}
+#street{position:relative;aspect-ratio:1024/588;isolation:isolate;overflow:hidden}
+#alley{position:absolute;width:1024px;height:588px;left:0;top:0;transform-origin:0 0}
+#alley>.land{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stall{position:absolute;line-height:0;display:block;max-height:176px}
+.stall img{display:block;height:auto;width:auto;max-height:inherit;filter:drop-shadow(1px 3px 2px #32170955)}
+.stall .placard{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);line-height:28px;width:116px;height:28px;background:var(--btn) center/100% 100%;text-shadow:1px 1px 2px black;color:#efd091;font-size:15px;white-space:nowrap}
+.stall:hover .placard,.stall.on .placard{background-image:var(--over)}
+.stall.s0{right:175px;bottom:268px}.stall.s0 img{transform:scale(-.7,.7)}
+.stall.s0 .placard{bottom:calc(15% - 11px)}.stall.s1 .placard{bottom:calc(10% - 11px)}
+.stall.s1{left:135px;bottom:268px}.stall.s1 img{transform:scale(.8)}
+.stall.s2{left:50%;transform:translateX(-50%);top:232px;max-height:152px}
+.stall.s3{left:112px;bottom:36px;max-height:166px}
+.stall.s4{right:112px;bottom:36px;max-height:166px}.stall.s4 img{transform:scaleX(-1)}
+.stall.s3.ferry{left:48px;bottom:20px}
+.stall.s5{left:50%;transform:translateX(-50%);bottom:20px;max-height:118px}
+#trade{padding:15px 17px;display:flex;flex-direction:column;gap:8px}
+#trade h2{font-size:24px}
+#trade .row{justify-content:flex-start}
+#trade .good{width:84px;height:84px;object-fit:contain;display:block;margin:auto}
+#trade .story{text-align:center;font-family:var(--scribe);color:#5d3218;min-height:44px;font-size:15px}
+#trade .to{color:#855218;text-decoration:underline;text-underline-offset:3px;font-size:17px}
+#trade .to:hover{color:#bb340d}
+#trade .tiny{font-weight:bold;color:#214a35}
+#trade .rule{border-top:1px solid #92653560;margin-top:auto;padding-top:10px}
+#trade .wood{margin:2px auto 0}
+#shops .split{grid-template-columns:minmax(0,1fr) 302px}
+#town-name{background:#21150bd9;color:var(--gold);font-family:var(--scribe);font-size:18px;line-height:1.5;text-align:center;padding:9px 8px 2px}
+#voice{background:#21150bd9;color:#cfb58c;text-align:center;font-size:14px;min-height:38px;padding:1px 8px 10px}
+#tales .wrap,#pals .wrap{display:grid;grid-template-columns:40% minmax(0,1fr);gap:14px}
+#tales .menu .wood{min-width:120px}
+.paint{position:relative;min-width:0;align-self:start}
+.paint>img{width:100%;height:auto;display:block;aspect-ratio:1}
+.paint .caption{text-align:center;padding:11px 9px 15px;font:18px/1.55 var(--scribe);color:var(--gold)}
+.paint .caption .fine{display:block;font-family:var(--text);font-size:14px;margin-bottom:4px}
+#post{padding:24px 29px;display:flex;flex-direction:column;min-height:100%}
+#post article{font:18px/1.72 var(--scribe);white-space:pre-line}
+#post .question{margin-top:auto;padding-top:9px;border-top:1px solid #92653555}
+#post .question .wood{font-size:16px;min-width:156px;flex:1;padding:0 12px}
+#post .hint{font-size:15px;margin:7px 0 12px}
+#post .stamp{text-align:right;color:var(--red);font-size:16px}
+#pals .paper{padding:14px 20px;display:flex;flex-direction:column}
+#paired{height:230px;position:relative;overflow:hidden;background:linear-gradient(#21130935,#21140922),var(--camp) center/cover}
+#paired .model{--sz:1.66;bottom:0;left:32%}
+#paired .model:nth-child(2){left:68%}
+#paired .label{position:absolute;bottom:5px;left:50%;width:48%;transform:translateX(-50%);text-align:center;background:linear-gradient(90deg,transparent,#281708e0 25%,#281708e0 75%,transparent);color:#f4d898;font-family:var(--scribe);font-size:18px;padding:1px 0}
+#vows{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}
+#vows.wishes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#vows.wishes b{display:block}
+#vows.wishes img{width:min(35%,50px);margin:0 2px}
+@media(max-width:720px){#vows.wishes b{font-size:14px}}
+#vows button{border:1px solid #855c363f;padding:6px;background:#8951170a}
+#vows button.on,#vows button:hover{background:#a0762e21;border-color:#8f55264f;box-shadow:inset 0 0 16px #8d5d353b}
+#vows b{font-size:20px;vertical-align:middle;display:inline-block;padding:2px 0}
+#vows img{width:46px;vertical-align:middle;margin-right:9px}
+#vows span{display:block;font:15px/1.55 var(--text);text-align:left;padding:0 7px 6px}
+#listening{margin:13px 4px 3px;font:18px/1.6 var(--scribe);min-height:66px}
+#pals .caption{font-size:19px;min-height:79px}
+#tianfeng{font-size:15px;font-variant-numeric:tabular-nums;color:#e4bf7c;letter-spacing:.04em;min-width:215px}
+#tianfeng:hover{color:#fff2bc}
+.passer{position:absolute;pointer-events:none}
+.stall.merchant{top:267px;left:55px;width:118px;height:113px}
+.stall.merchant img{width:93px;height:93px;margin:0 auto 20px}
+.stall.merchant .placard{bottom:0}
+.stall.merchant:hover img,.stall.merchant:focus img{filter:drop-shadow(0 1px 4px #ffe39d)}
+#trade .swap,#trade .cash{min-width:195px}
+#trade .tiny{text-align:center;font-size:14px}
+#feast{text-align:center;padding:5px 5px 12px}
+#feast img{display:block;width:min(100%,1000px);margin:0 auto 9px}
+#circuit{padding-top:10px}
+@media(max-width:1090px){
+ #company{grid-template-rows:repeat(3,152px)}#company button{--sz:.95}
+ .menu .wood,#tales .menu .wood{min-width:0;padding:0 13px;font-size:16px}
+ header{justify-content:center}
+ #trade{gap:5px}
+ #post article{font-size:17px}
+}
+@media(max-width:930px){
+ .split,#shops .split{grid-template-columns:1fr}
+ #lines .split>aside{display:grid;grid-template-columns:37% 1fr}
+ #company{grid-template-rows:repeat(3,146px)}
+ #trade .good{float:left}
+ #trade{display:grid;grid-template-columns:120px 1fr;align-items:center}
+ #trade .story,#trade .rule{grid-column:1/-1;min-height:auto}
+ #tales .wrap,#pals .wrap{grid-template-columns:36% 1fr}
+ #post{padding:15px}#paired .model{--sz:1.4}
+ .bar{justify-content:center}
+}
+@media(max-width:720px){
+ body{padding:8px}header{padding:4px 0 12px}
+ main{padding:10px}
+ h1{font-size:28px}h1 small{font-size:12px}h1 img{width:35px;height:35px}
+ .wood,.menu .wood,#tales .menu .wood{min-width:0;padding:0 12px;font-size:16px}
+ .bar small{display:block;margin:4px 0 0}.bar h2{text-align:center;font-size:22px}
+ #company{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(6,117px);gap:1px}
+ #company button{--sz:.81}#company button img{width:28px;height:28px}
+ #company button span.label{font-size:12px}
+ #lines .split>aside,#tales .wrap,#pals .wrap{display:block}
+ #lines .split>aside{grid-row:1}
+ #sign{min-height:auto}#type{min-height:180px}#type .model{--sz:1.48}
+ .paint{margin-bottom:9px}.paint>img{max-width:380px;margin:auto}
+ #vows span{font-size:14px;padding:0 0 4px}
+ #paired{height:190px}#paired .model{--sz:1.2}
+ #paired .model:first-child{left:26%}#paired .model:nth-child(2){left:74%}
+ #trade{grid-template-columns:93px 1fr}#trade .row{grid-column:1/-1}
+ #post article{font-size:17px}#post .question .wood{min-width:140px}
+ footer{justify-content:center;text-align:center}
+}
+@media(max-width:440px){
+ nav{gap:3px}nav .wood{padding:0 8px;font-size:15px;height:37px}
+ .menu .wood,#tales .menu .wood{min-width:88px;height:36px;padding:0 7px;font-size:15px}
+ #trade{display:flex;flex-direction:column;gap:9px}
+ #vows img{width:36px}#pals .paper{padding:10px}
+ #company button{--sz:.74}
+}
+</style>
+</head>
+<body>
+<header>
+<h1><img id="seal" alt="">风尘故交 <small>山海武侠</small></h1>
+<button id="tianfeng" type="button">试听行旅曲</button>
+<nav aria-label="画册篇章">
+<button type="button" class="wood on" data-tab="lines">六路人马</button>
+<button type="button" class="wood" data-tab="shops">六地街市</button>
+<button type="button" class="wood" data-tab="tales">驿站相逢</button>
+<button type="button" class="wood" data-tab="pals">并肩故交</button>
+</nav>
+</header>
+<main>
+<section id="lines">
+ <div class="bar"><h2>认人先认肩头 <small>点选人物，看看他的习惯和破法</small></h2>
+  <div class="tools" id="opts"></div></div>
+ <div class="split">
+  <div class="stage rim" id="company"></div>
+  <aside class="rim"><div id="type"></div><div class="paper" id="sign" aria-live="polite"></div></aside>
+ </div>
+ <div class="endline">战场上悬停查看路数。用单体兵器普攻伤人或伤甲，每个对手可识破一次，留给同伴接招。</div>
+</section>
+<section id="shops" hidden>
+ <div class="bar" id="shoptools"><div class="menu" id="regions"></div><div class="row"><button id="climate" class="wood sub"></button><button id="night" class="wood sub">入夜</button></div></div>
+ <div class="split" id="stalls">
+  <div class="rim">
+   <div id="street"><div id="alley"></div></div>
+   <div id="town-name"></div><div id="voice"></div>
+  </div>
+  <aside class="rim paper" id="trade"></aside>
+ </div>
+ <div id="feast" class="rim" hidden></div>
+ <div id="circuit" class="endline row" aria-live="polite"></div>
+</section>
+<section id="tales" hidden>
+ <div class="bar"><div class="menu" id="stories"></div><button class="wood sub" id="taleSound">听一听</button></div>
+ <div class="wrap">
+  <figure class="rim paint" id="leaf"></figure>
+  <div class="rim paper" id="post" aria-live="polite"></div>
+ </div>
+ <div class="endline">城镇下方进驿站，选「萍水相逢」打听。出城沿官道行走，有缘才会碰上。事情过后，次日再往驿站听回音。</div>
+</section>
+<section id="pals" hidden>
+ <div class="bar"><h2>一桌旧酒 <small>周云渡与林听雨的同行往事</small></h2><div class="menu" id="seasons"></div></div>
+ <div class="wrap">
+  <figure class="rim paint" id="pledge"></figure>
+  <div class="rim paper">
+   <div id="paired" class="rim"></div>
+   <div id="vows"></div>
+   <div id="listening"></div>
+   <div id="pactTools" class="row"></div>
+  </div>
+ </div>
+ <div class="endline">战斗中接招、换位或叫阵救援，同一对每战记一次。去酒肆的「并肩故交」结伴。相知后点「同心愿」，可试穿两人的成对信物。</div>
+</section>
+</main>
+<footer>
+ <span>风尘故交　·　离线画册　　游戏素材分层预览，人物与城镇组合为示例。选择只在本页生效。</span>
+ <button id="mute" type="button">关闭音效</button>
+</footer>
+<script>
+'use strict';
+const D=/*wx_assets*/null, $=id=>document.getElementById(id), root=document.documentElement;
+const make=(tag,cls='',text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n};
+function btn(text,fn,style='wood'){
+ const n=make('button',style,text);n.type='button';n.onclick=fn;return n;
+}
+function art(key,alt='',style=''){
+ if(!D.img[key])throw Error('Missing '+key);
+ const im=new Image();im.src=D.img[key];im.alt=alt;im.className=style;im.draggable=false;return im;
+}
+function active(b,on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}
+function choose(box,i){[...box.children].forEach((b,n)=>active(b,i===n))}
+function paper(id,tag,caption,blurb){
+ const c=make('figcaption','caption');c.append(make('span','fine',caption),document.createTextNode(blurb));$(id).replaceChildren(art(tag,caption),c)
+}
+for(const [k,src] of Object.entries(D.img)){
+ const [kind,b64]=src.split(','),raw=atob(b64),bytes=new Uint8Array(raw.length);
+ for(let j=0;j<raw.length;j++)bytes[j]=raw.charCodeAt(j);
+ D.img[k]=URL.createObjectURL(new Blob([bytes],{type:kind.slice(5,-7)}));
+}
+for(const [key,value] of Object.entries({grain:'wx_xuan_paper_bg',btn:'wx_btn_04_default',over:'wx_btn_04_hover',timber:'wx_dialog_ebony_800x720',ridge:'ridge',dark:'ridge_night',camp:'camp'}))root.style.setProperty('--'+key,'url('+D.img[value]+')');
+$('seal').src=D.img.seal;
+const music=new Audio(),listen=$('tianfeng');
+music.volume=.63;
+const timecode=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function cue(){
+ const shown=!music.paused;
+ listen.textContent=(shown?'Ⅱ　':'▶　')+'天风过九州　'+timecode(music.currentTime)+' / 2:32';
+ listen.setAttribute('aria-pressed',shown?'true':'false');
+ listen.title=shown?'暂停行旅曲':'试听大地图行旅曲'
+}
+music.ontimeupdate=music.onplay=music.onpause=music.onended=cue;
+listen.onclick=()=>{
+ if(!music.paused){music.pause();return}
+ if(!music.src)music.src=D.sound.wind;
+ music.play().catch(()=>listen.textContent='此浏览器无法播放，见同目录试听版')
+};
+cue();
+let mute=false;
+const sound=new Audio();sound.volume=.76;
+function play(tone){
+ if(mute)return;
+ sound.pause();sound.src=D.sound[tone];sound.play().catch(()=>{});
+}
+$('mute').onclick=()=>{mute=!mute;sound.pause();$('mute').textContent=mute?'打开音效':'关闭音效'};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+ sound.pause();
+ document.querySelectorAll('nav button').forEach(k=>active(k,k===b));
+ document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==b.dataset.tab);
+ fit();
+});
+const pad=n=>String(n).padStart(2,'0');
+function brush(body,id){
+ const record=D.sprites[id];if(!record)throw Error('Missing '+id);
+ const [s,x,y,x0,y1,w,h]=record,n=make('i','spr');
+ Object.assign(n.style,{backgroundImage:'url('+D.img['s'+s]+')',backgroundPosition:(-x)+'px '+(-y)+'px',left:(64+x0)+'px',top:(82-y1)+'px',width:w+'px',height:h+'px'});
+ body.append(n);
+}
+function pawn(d,mark,reverse=false,worn=false,bare=false,regular=false){
+ const [f,hair,beard,hat,coat]=d,hatID='wx_hat_'+pad(hat),cover=bare?0:hat;
+ const root=make('span','model'),body=make('i','person');
+ root.append(body);if(reverse)body.style.transform='scaleX(-1)';
+ brush(body,'wx_waycoat_'+pad(coat)+(worn?'_worn':''));
+ if(mark)brush(body,'wx_'+mark);
+ if(cover)brush(body,hatID+'_back');
+ brush(body,(regular?'wx_head_':'wx_roadface_')+pad(f));
+ if(beard&&![8,17,18,23,29].includes(cover))brush(body,'wx_beard_'+pad(beard));
+ if(hair&&![18,23,29,32].includes(cover))brush(body,'wx_hair_'+pad(hair)+(cover&&![12,13,14,15,16,17,21,22].includes(cover)?'_tucked':''));
+ if(cover)brush(body,hatID+'_front');
+ return root;
+}
+const cast=D.rows.flatMap(r=>r.people.map(look=>({look,r})));
+let selected=0,reverse=true,worn=false,bare=false,dark=false;
+function display(){
+ const {look,r}=cast[selected],livery='livery_'+r.key;
+ choose($('company'),selected);
+ $('type').replaceChildren(pawn(look,livery,reverse,worn,bare),make('span','tag','相貌　'+pad(look[0])+' / 18'));
+ const h=make('h2');h.append(art(livery,r.Name),document.createTextNode(r.Name));
+ const who=make('p','mid',r.crew);who.id='kind';
+ const sub=make('p'),how=make('p');
+ sub.append(make('b','','习惯　'),document.createTextNode(r.Habit+'。'));
+ how.append(make('b','','破法　'),document.createTextNode(r.Reply+'。'));
+ $('sign').replaceChildren(h,who,make('hr'),sub,how);
+}
+function lineup(){
+ $('company').replaceChildren();
+ for(const [index,{look,r}] of cast.entries()){
+  const n=btn('',()=>{selected=index;display()},'');
+  n.setAttribute('aria-label',r.Name+'，相貌'+look[0]);
+  n.append(pawn(look,'livery_'+r.key,reverse,worn,bare),art('livery_'+r.key),make('span','label',r.Name));
+  $('company').append(n);
+ }
+ $('company').classList.toggle('dusk',dark);
+ $('opts').replaceChildren();
+ const options=[['转身',!reverse,()=>reverse=!reverse],['卸帽',bare,()=>bare=!bare],['破衣',worn,()=>worn=!worn],['夜战',dark,()=>dark=!dark]];
+ for(const [t,on,call] of options){
+  const b=btn(t,()=>{call();lineup();$('opts').children[options.findIndex(row=>row[0]===t)].focus({preventScroll:true})},'wood sub');active(b,on);$('opts').append(b)
+ }
+ display();
+}
+lineup();
+let town=1,night=false,alternate=false;
+const city=k=>D.places.find(p=>p.key===k);
+function fit(){if($('street').clientWidth)$('alley').style.transform='scale('+$('street').clientWidth/1024+')'}
+window.addEventListener('resize',fit);
+// Preview only. Use the game's regional prices, goods and letters, with six
+// introductions already made. No save file or external service is involved.
+let trip=null;
+const memories={};
+function walkers(kind,e){
+ const groups={hamlet:['hamlet','donkey','peak'],river:['river','city','donkey'],fort:['fort','donkey','hamlet'],
+ peak:['peak','hamlet','donkey'],oasis:['oasis','fort','donkey'],city:['city','fort','hamlet'],
+ harbor:['river','oasis','city'],snow:['fort','peak','donkey']};
+ const place=(key,x,y,sz)=>{
+  const a=art('walker_'+key,'','passer');
+  Object.assign(a.style,{left:x+'px',top:(y-sz)+'px',width:sz+'px',height:sz+'px'});
+  e.append(a)
+ };
+ if(night){place('watch',830,350,66);place('lantern',280,410,55)}
+ else{const g=groups[kind];place(g[0],274,407,76);place(g[1],835,355,62);place(g[2],460,214,47)}
+}
+function nextGuest(d){
+ return D.books.find(k=>k.Want===d.Street);
+}
+function conduct(c,holder,suffix){
+ const local=D.books.find(b=>b.Street===c.key);
+ function resume(){
+  if(!trip){
+   const first=city(local.Want).goods;
+   trip={count:0,guest:local,rest:0,net:-first.Cost,again:false,receipt:'在'+city(local.Want).name+'花 '+first.Cost+' 两买了一包'+first.Name+'。'};
+  }
+  visit(D.places.indexOf(city(trip.guest.Street)),trip.guest.Street===c.key);
+ }
+ const caller=btn('',resume,'stall merchant');
+ caller.append(art('caller_'+local.Key+suffix),make('span','placard',local.Face+' · '+(trip&&trip.guest!==local?'带路':'托付')));
+ if(trip&&trip.guest!==local)caller.title='去找'+trip.guest.Face;
+ holder.append(caller);
+ const desk=$('trade'),foot=$('circuit');
+ foot.replaceChildren();
+ if(!trip){
+  foot.append(make('span','','画册试走　假定已结识六位故人，拿一包行货，能走多远？'),btn('替'+local.Face+'捎货',resume,'wood sub'));
+  return
+ }
+ const log=trip,who=log.guest,goods=city(who.Want).goods,after=nextGuest(who),here=c.goods;
+ const count=log.count+' / 6　　银两'+(log.net>0?' +':' ')+log.net+'　　额外休整 '+log.rest+' 次';
+ const reset=()=>{trip=null;visit(town,true)};
+ if(log.count===6){
+  $('feast').hidden=false;
+  $('feast').replaceChildren(art('hundred_tables','灯下六位故人摆好饭菜，等你入席。'),
+   make('h2','','六路故人　·　百家饭'),make('p','mid',log.receipt+(log.again?'':' 行囊还留了一包'+here.Name+'。')+' 大伙吃了顿热乎饭，全队心情好转。'));
+  $('stalls').hidden=true;$('shoptools').hidden=true;
+  foot.append(make('span','',count),btn('再走一回',reset,'wood sub'));
+  return
+ }
+ foot.append(make('span','',count));
+ if(c.key!==who.Street){
+  foot.append(btn('回到'+who.Face+'身边',resume,'wood sub'),btn('结束试走',reset,'wood sub'));
+  return
+ }
+ foot.append(btn('结束试走',reset,'wood sub'));
+ const portrait=art('goods_'+(log.again?c.key:who.Want),'','good');
+ const mood=make('p','mid',log.again?who.Last:(memories[who.Key]==='wage'?who.Again:who.Reunion));
+ $('town-name').textContent=c.name+'　·　'+who.Face;
+ $('voice').textContent=log.receipt;
+ desk.replaceChildren(portrait,make('h2','',log.again?'再备行货':who.Face+'的托付'),mood);
+ if(log.again){
+  desk.append(make('p','rule mid','手上已无货。'+city(after.Street).name+'的'+after.Face+'正在找一包'+here.Name+'。'),
+   btn('花 '+here.Cost+' 两进货',()=>{
+    log.net-=here.Cost;log.again=false;log.guest=after;
+    log.receipt='在'+c.name+'花 '+here.Cost+' 两买了一包'+here.Name+'。';
+    play('open_pack');resume()
+   },'wood sub buy'));
+  return
+ }
+ const silver=goods.Cost+goods.Margin+18;
+ function deliver(cash){
+  log.count++;
+  log.again=cash;
+  if(cash)log.net+=silver;else log.rest++;
+  log.receipt=who.Face+'收下'+goods.Name+'，'+(cash?'付了 '+silver+' 两。':'回赠'+here.Name+'，多一次手艺休整。');
+  if(!cash) log.guest=after;
+  play('tales_'+who.Key);
+  if(cash||log.count===6)visit(town,true);else resume()
+ }
+ desk.append(make('p','rule mid','交出一包'+goods.Name+'。取银比集市多得 18 两，换货可多休整一次，仍需备料。'),
+  btn('收下 '+silver+' 两',()=>deliver(true),'wood sub cash'),
+  btn('换'+here.Name,()=>deliver(false),'wood sub swap'),
+  make('p','tiny mid',log.count===5?'送完这一包，大家就能开席。':'下一站　'+city(after.Street).name+'的'+after.Face+'需要'+here.Name+'。'))
+}
+function visit(pos,keep=false){
+ $('feast').hidden=true;$('stalls').hidden=false;$('shoptools').hidden=false;
+ if(!keep)alternate=false;
+ town=pos;choose($('regions'),pos);
+ const c=D.places[pos],suffix=night?'_night':'',e=$('alley'),g=c.goods;
+ const coastal=c.key==='river'||c.key==='oasis',kind=alternate?(coastal?'harbor':'snow'):c.key;
+ const slots=c.slots.slice();
+ if(alternate&&coastal)slots[3]=['wx_bldg_port_sea','海船码头'];
+ if(night&&c.key==='oasis')slots[1]=['wx_bldg_arena_gate_closed','擂台休场'];
+ $('climate').textContent=alternate?'返回原景':(coastal?'去海港':'看雪景');
+ e.replaceChildren(art('square_'+kind+suffix,'','land'));
+ walkers(kind,e);
+ function show(i){
+  $('town-name').textContent=c.name+'　·　'+slots[i][1];
+  $('voice').textContent=['上香祈福，延医治伤。','进城看看当地的营生。',g.Story,'有这门营生的城镇才会开门。','四海来客在这里歇脚。能换货，能结交，也能找老朋友喝上一碗。','找一位合适的同伴。各人有各人的旧行当，路上用得着。'][i];
+  e.querySelectorAll('button:not(.merchant)').forEach((b,j)=>active(b,i===j))
+ }
+ for(const [i,[stem,name]] of slots.entries()){
+  const key=stem+(D.img[stem+suffix]?suffix:'');
+  const b=btn('',()=>show(i),'stall s'+i),a=art(key);
+  if(stem.includes('_port_'))b.classList.add('ferry');
+  b.append(a,make('span','placard',name));
+  b.onmouseenter=b.onfocus=()=>a.src=D.img[key+'_b'];
+  b.onmouseleave=b.onblur=()=>a.src=D.img[key];
+  e.append(b)
+ }
+ show(2);
+ const buyer=make('div','row');buyer.append(make('b','','销路'));
+ for(const k of g.To){
+  const loc=city(k),n=btn(loc.name,()=>visit(D.places.indexOf(loc)),'to');
+  n.title='去'+loc.name+'看看';buyer.append(n)
+ }
+ const profit=make('p','mid');
+ profit.append(document.createTextNode(c.name+'买入 '+g.Cost+' 两　异地好价 '+(g.Cost+g.Margin)+' 两'),make('br'),make('span','tiny','每包可赚 '+g.Margin+' 两'));
+ const use=make('p','rule mid');
+ use.append(make('b','','拆用　'),document.createTextNode(g.Use));
+ const next=btn('去看当地奇遇',()=>{document.querySelector('[data-tab=tales]').click();book(D.books.findIndex(b=>b.Street===c.key));},'wood sub');
+ $('trade').replaceChildren(art('goods_'+c.key,g.Name,'good'),make('h2','',g.Name),make('p','story',c.voice),profit,buyer,use,
+ btn('听拆包声',()=>play('open_pack'),'wood sub'),next);
+ conduct(c,e,suffix);
+ $('night').textContent=night?'天明':'入夜';
+ fit()
+}
+D.places.forEach((p,i)=>$('regions').append(btn(p.name,()=>visit(i))));
+$('night').onclick=()=>{night=!night;visit(town,true)};
+$('climate').onclick=()=>{alternate=!alternate;visit(town,true)};
+visit(1);
+let page=0;
+function book(index,choice='',end=''){
+ page=index;choose($('stories'),index);
+ const d=D.books[index],help=choice==='help',post=$('post'),pick=make('div','question'),actions=make('div','row');
+ if(choice)memories[d.Key]=choice;
+ const cost=d.Cost.map((n,j)=>n?n+[' 两银子',' 份器械',' 份伤药'][j]:'').filter(Boolean).join('、');
+ const t=choice?(help?'出手相助':'收下工钱'):'路上初遇';
+ paper('leaf','tale_'+d.Key+(choice?'_home':'_road'),city(d.Street).name+'　·　'+d.Face+'　·　'+(choice?'驿站后话':'路上初遇'),choice?d.Name:d.Say);
+ post.replaceChildren(make('h2','',d.Name),make('hr'));
+ if(!choice){
+  post.append(make('article','',d.Intro));
+  pick.append(make('div','hint',d.Help+'，需'+cost+'。若有'+d.Skill+'同行，可'+d.Clever+'，省下钱物。'));
+  actions.append(btn('出手相助',()=>book(index,'help')),btn('领工钱 '+d.Pay+' 两',()=>book(index,'wage')));
+  const alt=make('p','stamp',d.Work+'，当场领钱。');alt.style.marginBottom='10px';pick.prepend(alt)
+ }else{
+  post.append(make('article','',help?d.Good:d.Wage),make('hr'),make('h3','','翌日　·　驿站来信'),make('article','',help?d.Next:d.After));
+  if(!help){pick.append(make('p','hint','此事记在册上。昨日已收工钱 '+d.Pay+' 两。'))}
+  else if(!end){
+   pick.append(make('p','hint','可收'+d.Prize+'也可换一封引荐信，结交当地门派，寻访同道。'));
+   actions.append(btn(d.Take,()=>book(index,choice,'take')),btn('托人引见',()=>book(index,choice,'name')));
+  }else{
+   pick.append(make('p','hint',end==='take'?d.End+d.Prize:'门派交情加三。若有可引荐的同道，去酒肆会一会。'));
+   pick.append(make('p','stamp',end==='take'?d.Seal:'引为同道'));
+  }
+  actions.append(btn('重读初遇',()=>book(index)));
+ }
+ pick.append(actions);post.append(pick);
+}
+D.books.forEach((d,i)=>$('stories').append(btn(d.Name,()=>book(i))));
+$('taleSound').onclick=()=>play('tales_'+D.books[page].Key);
+book(0);
+let rank=2,vow='wing',prior='wing';
+const levels=['初识','相知','过命之交'],passages=['“你怎么知道我还留着一手？”“你没收脚。”','桌上落了两粒棋子，第二粒几乎追上了第一粒。两人相视一笑，谁也没再摆第三粒。','头回是你先动，这一回换了我。两人争了半天谁欠谁一碗酒，末了各自多摆了一只碗。'];
+let seeing=0;
+function hopes(pos,done=false){
+ seeing=pos;
+ const w=D.wishes[pos],flag='wish_'+w.ID;
+ const buttons=$('vows');
+ buttons.classList.add('wishes');
+ paper('pledge',flag,w.Thread,done?w.Name+'　·　如愿':w.Line);
+ $('paired').replaceChildren(pawn([49,3,3,0,2],flag+'1',false,false,false,true),
+  pawn([41,21,0,0,4],flag+'2',true,false,false,true),make('span','label','周云渡　·　林听雨'));
+ buttons.replaceChildren();
+ D.wishes.forEach((e,i)=>{
+  const n=btn('',()=>hopes(i),'');
+  n.append(art('wish_'+e.ID+'1'),art('wish_'+e.ID+'2'),make('b','',e.Name));
+  active(n,i===pos);
+  buttons.append(n)
+ });
+ $('listening').textContent=done?w.Ending:w.Task;
+ $('pactTools').replaceChildren(btn('回看约定',bond,'wood sub'),btn(done?'如何如愿':'看后话',()=>{if(!done)play('pact_'+(pos===1?'wing':'jade'));hopes(pos,!done)},'wood sub'),
+  btn('三愿俱了',()=>{
+   paper('pledge','wish_cups','三愿俱了','一道走的路，比说好的还长。');
+   $('listening').textContent='两人把三对信物摆了一桌。伙计笑问，该添几双筷子？“就两双。那几位，都是从前的我们。”';
+   $('pactTools').replaceChildren(btn('回看约定',bond,'wood sub'),btn('再看信物',()=>hopes(pos),'wood sub'))
+  },'wood sub'))
+}
+function bond(){
+ $('vows').classList.remove('wishes');
+ choose($('seasons'),rank);
+ const flag=vow?'friend_'+vow+(rank+1):'',p=D.pacts[vow];
+ paper('pledge','friend_'+(vow||(!rank?'stone':'cover')),'酒肆　·　'+levels[rank],vow?p.Line:'这桌酒还没散。');
+ $('paired').replaceChildren(pawn([49,3,3,0,2],flag,false,false,false,true),pawn([41,21,0,0,4],flag,true,false,false,true),make('span','label','周云渡　·　林听雨'));
+ $('vows').replaceChildren();
+ for(const [key,obj] of Object.entries(D.pacts)){
+  const n=btn('',()=>{vow=key;prior=key;play('pact_'+key);bond()},'');
+  n.append(art('friend_'+key+(rank+1)),make('b','',obj.Name),make('span','',obj.Rule));active(n,key===vow);$('vows').append(n);
+ }
+ $('listening').textContent=passages[rank];
+ $('pactTools').replaceChildren(btn(vow?'各自带人':'重结旧约',()=>{vow=vow?'':prior;bond()},'wood sub'),btn('听信物声',()=>play('pact_'+(vow||prior)),'wood sub'),
+  btn('同心愿',()=>hopes(seeing),'wood sub'));
+ const wishes=$('pactTools').lastChild;
+ if(!rank||!vow){wishes.disabled=true;wishes.textContent=rank?'结伴后立愿':'相知后立愿';}
+}
+levels.forEach((s,n)=>$('seasons').append(btn(['一战','两战','四战'][n]+' · '+s,()=>{rank=n;bond()})));
+bond();
+</script>
+</body>
+</html>

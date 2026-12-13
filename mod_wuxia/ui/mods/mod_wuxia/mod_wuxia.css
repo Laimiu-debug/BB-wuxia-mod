@@ -612,16 +612,31 @@
 	margin: 0 0.55rem;
 }
 
-.wx-head .wx-warn
-{
-	color: #CD2626;
+.wx-head .wx-condition {
+	display: inline-block;
+	vertical-align: middle;
+	line-height: 2.05rem;
+}
+.wx-head .wx-r .wx-vb, .wx-head .wx-warn, .wx-review-move {
+	font-family: inherit;
+	border: 0;
+	padding: 0;
+	background-color: transparent;
 	cursor: pointer;
 }
-
-.wx-head .wx-warn:hover
-{
-	text-decoration: underline;
+.wx-head .wx-r .wx-vb { width: 5.5rem; margin: 0 0 0 0.15rem; }
+.wx-head .wx-r [data-wx="open-alc"], .wx-head .wx-r [data-wx="open-sects"] { width: 7rem; }
+.wx-head .wx-r [data-wx="open-wash"] { width: 10.6rem; }
+.wx-head .wx-r img { width: 2.2rem; height: 2.2rem; margin: -0.2rem 0.1rem 0 0; vertical-align: middle; }
+.wx-head .wx-warn {
+	font-size: 1.35rem;
+	line-height: 1.9rem;
+	color: #ffa076;
+	margin: 0 1rem 0 0;
+	text-shadow: 1px 1px #140904;
 }
+.wx-head .wx-scars { color: #d8ae89; font-size: 1.35rem; }
+.wx-head .wx-warn:hover, .wx-head .wx-warn:focus { text-decoration: underline; color: #ffd19d; }
 
 /* 七穴经络排 */
 .wx-meridian
@@ -827,56 +842,21 @@
 	overflow: hidden;
 }
 
-.wx-pas .wx-lab
-{
-	color: #bd9d71;
-	font-style: italic;
-	margin-right: 0.5rem;
-}
-
-.wx-pas .wx-pit
-{
+.wx-pas .wx-lab { color: #bd9d71; margin-right: 0.5rem; }
+.wx-pas .wx-pas-brief {
 	display: inline-block;
-	margin-right: 0.7rem;
-	font-size: 1.35rem;
+	width: 32rem;
 	color: #dda21f;
+	text-overflow: ellipsis;
+	overflow: hidden;
 }
-
-.wx-pas .wx-diag-warn
-{
-	display: inline-block;
-	margin-right: 0.5rem;
-	padding: 0 0.45rem;
-	line-height: 2.1rem;
-	font-size: 1.2rem;
-	color: #ffd08a;
-	background: rgba(145, 52, 24, 0.55);
-	border: 0.1rem solid rgba(224, 128, 66, 0.75);
-	border-radius: 0.25rem;
-	cursor: help;
-}
-
-.wx-pas .wx-diag-info
-{
-	display: inline-block;
-	margin-right: 0.5rem;
-	padding: 0 0.45rem;
-	line-height: 2.1rem;
-	font-size: 1.2rem;
-	color: #b7d7ec;
-	background: rgba(34, 72, 104, 0.48);
-	border: 0.1rem solid rgba(118, 174, 214, 0.55);
-	border-radius: 0.25rem;
-	cursor: help;
-}
-
 .wx-pas .wx-mv-ico
 {
 	display: inline-block;
 	vertical-align: middle;
-	width: 2.8rem;
-	height: 2.8rem;
-	margin: -0.25rem 0.25rem 0 0;
+	width: 2.4rem;
+	height: 2.4rem;
+	margin: -0.15rem 0.18rem 0 0;
 	cursor: pointer;
 }
 
@@ -1336,3 +1316,239 @@
 	font-size: 1.45rem;
 	line-height: 2.2rem;
 }
+
+/* Readiness and reserves share the existing character modal. */
+.wx-pas .wx-ready-toggle, .wx-pas .wx-review-toggle {
+	display: inline-block; margin: 0 .65rem 0 0; height: 2.9rem; padding: 0 .8rem;
+	color: #dda21f; text-shadow: 1px 1px 1px #000; border: 0; cursor: pointer;
+	background: url("coui://gfx/ui/skin/button_02_default.png") center no-repeat; background-size: 100% 100%;
+	font: inherit; font-size: 1.38rem; line-height: 2.6rem; vertical-align: middle;
+}
+.wx-pas .wx-ready-toggle { width: 8.5rem; margin-right: .45rem; padding: 0; }
+.wx-pas .wx-review-toggle { position: absolute; right: 0; top: .3rem; width: 6.3rem; margin: 0; padding: 0; }
+.wx-pas .wx-review-toggle.has-warning { color: #ffc095; }
+.wx-pas .wx-ready-toggle:hover, .wx-pas .wx-review-toggle:hover {
+	color: #ffe28a; background-image: url("coui://gfx/ui/skin/button_02_hovered.png");
+}
+.wx-insp .wx-insp-foot .wx-review-jump {
+	width: 7.7rem;
+	border: 0;
+	background-color: transparent;
+	font-family: inherit;
+	padding: 0;
+}
+.wx-insp .wx-review-heading { font-weight: bold; margin: 0.5rem 0 0.25rem; color: #ffca6d; }
+.wx-insp .wx-review-heading:first-child { margin-top: 0; }
+.wx-insp .wx-review-line { color: #e3c393; font-size: 1.35rem; line-height: 1.9rem; white-space: normal; }
+.wx-insp .wx-review-line.has-warning { color: #ffb48b; }
+.wx-insp .wx-review-move { display: block; color: #e9c381; font-size: 1.4rem; line-height: 2.4rem; text-shadow: 1px 1px #140904; }
+.wx-insp .wx-review-move:hover, .wx-insp .wx-review-move:focus { color: #ffdd96; text-decoration: underline; }
+/* The same leather tray, status gold and native buttons as the inventory. */
+.wx-popup.wx-ready-dialog {
+	color: #d7b174;
+	background: url("coui://gfx/ui/skin/dialog_panel_01.png") center no-repeat;
+	background-size: 100% 100%;
+	box-shadow: 0 .8rem 3rem #0d0c09;
+}
+.wx-ready-dialog .wx-ph {
+	font: 600 2.22rem/3.2rem 'BBMOD Map','STSong','SimSun','Microsoft YaHei',serif;
+	height: 3.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+	background: url("coui://gfx/ui/skin/line_gold.png") center bottom no-repeat; background-size: 100% .28rem;
+	color: #dda21f; text-shadow: 1px 1px 1px #000, -1px -1px #000;
+}
+.wx-ready-summary { color: #d7b174; text-align: center; font-size: 1.46rem; }
+.wx-ready-help { color: #bd9d71; text-align: center; line-height: 2.37rem; margin: .35rem 0 .7rem; }
+.wx-ready-strip { text-align: center; margin: .7rem 0 .55rem; white-space: nowrap; }
+.wx-ready-dialog .wx-ready-tile {
+	-webkit-appearance: none; display: inline-block; position: relative; height: 5.65rem; width: 5.65rem; vertical-align: top;
+	margin: 0 .26rem; padding: 0; cursor: pointer; outline: 0; border: 0; color: #ffe28a;
+	background: url("coui://gfx/ui/skin/inventory_slot.png") center no-repeat; background-size: 100% 100%;
+}
+.wx-ready-tile img { position: absolute; top: .59rem; left: .59rem; width: 4.46rem; height: 4.46rem; }
+.wx-ready-tile span {
+	position: absolute; left: .34rem; bottom: .18rem; min-width: 1.68rem; color: #ffe28a; background-color: rgba(15,10,7,.84);
+	text-shadow: 1px 1px 1px #000; font-size: 1.45rem; line-height: 1.8rem; text-align: center;
+}
+.wx-ready-tile.is-fixed { cursor: help; }
+.wx-ready-tile.is-fixed span { color: #d7b174; font-size: 1.18rem; }
+.wx-ready-dialog .wx-ready-tile:hover, .wx-ready-dialog .wx-ready-tile.is-picked { box-shadow: inset 0 0 0 .15rem #dda21f; }
+.wx-ready-note {
+	height: 7.25rem; box-sizing: border-box; padding: .56rem 1.15rem; margin: 0 .4rem .85rem; overflow-y: auto;
+	background: rgba(9,5,3,.45); box-shadow: inset 0 .1rem .6rem #100a06; color: #d7b174; text-align: left;
+	font-size: 1.41rem; line-height: 2rem; white-space: normal;
+}
+.wx-ready-subject { color: #dda21f; font-weight: 600; }
+.wx-ready-dialog .wx-ready-row, .wx-ready-dialog .wx-preset-row, .wx-ready-dialog .wx-infuse-row, .wx-ready-dialog .wx-bind-row {
+	border: 0; background: url("coui://gfx/ui/skin/list_item_01.png") center no-repeat; background-size: 100% 100%;
+	color: #d7b174; text-shadow: 1px 1px 1px #000;
+}
+.wx-ready-dialog .wx-ready-row {
+	position: relative; display: inline-block; vertical-align: top; text-align: left; cursor: pointer;
+	width: 48.5%; margin: 0 .7% .5rem .7%; height: 5.55rem; padding: 0; box-sizing: border-box;
+}
+.wx-ready-dialog .wx-ready-row.is-ready, .wx-ready-dialog .wx-ready-row:enabled:hover, .wx-ready-dialog .wx-infuse-row:hover,
+.wx-ready-dialog .wx-bind-row.is-used { color: #ffe28a; background-image: url("coui://gfx/ui/skin/list_item_01_hovered.png"); }
+.wx-ready-dialog .wx-ready-row.is-picked, .wx-ready-dialog .wx-ready-row:focus { box-shadow: inset 0 0 0 .15rem #dda21f; }
+.wx-ready-dialog .wx-ready-row:disabled { opacity: 1; cursor: default; }
+.wx-ready-row img { position: absolute; left: .67rem; top: .76rem; width: 4rem; height: 4rem; }
+.wx-ready-name, .wx-ready-cost, .wx-ready-status { position: absolute; display: block; }
+.wx-ready-name, .wx-ready-cost { left: 5.2rem; right: 5.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-ready-name { top: .58rem; line-height: 2.3rem; font-size: 1.55rem; }
+.wx-ready-cost { top: 2.88rem; line-height: 1.8rem; font-size: 1.3rem; color: #bd9d71; }
+.wx-ready-row.is-incompatible .wx-ready-cost, .wx-ready-mismatch { color: #ef9e76; }
+.wx-ready-status { right: 1rem; top: 1.67rem; font-size: 1.4rem; line-height: 2.2rem; color: #bd9d71; }
+.wx-ready-row.is-ready .wx-ready-status { color: #a8c480; }
+.wx-ready-row.is-picked .wx-ready-status { color: #ffe28a; }
+.wx-ready-dialog .wx-pf button.wx-vb, .wx-ready-dialog .wx-preset-row button, .wx-ready-dialog .wx-bind-actions button {
+	-webkit-appearance: none; color: #dda21f; border: 0; padding: 0; font-size: 1.6rem;
+	text-shadow: 1px 1px 1px #000, -1px -1px #000; cursor: pointer; background-color: transparent;
+	background-repeat: no-repeat; background-size: 100% 100%;
+}
+.wx-ready-dialog .wx-pf button.wx-vb { height: 4.2rem; line-height: 4.2rem; }
+.wx-ready-dialog .wx-pf button.wx-vb1 { width: 17.5rem; }
+.wx-ready-dialog .wx-pf button.wx-vb2 { width: 10.1rem; }
+.wx-ready-dialog .wx-pf button:disabled { opacity: .53; cursor: default; }
+.wx-ready-dialog .wx-pf button.wx-vb1:active { background-image: url("coui://gfx/ui/skin/button_01_pressed.png"); }
+.wx-ready-dialog .wx-pf button.wx-vb1:disabled { background-image: url("coui://gfx/ui/skin/button_01_inactive.png"); }
+
+.wx-preset-dialog .wx-preset-help { margin: 0.2rem 0 1.2rem; text-align: center; }
+.wx-preset-dialog .wx-preset-help.is-warning {
+	margin: 1rem;
+	padding: 2rem;
+	background: url("coui://gfx/ui/skin/dialog_panel_02.png") center no-repeat;
+	background-size: 100% 100%;
+	font-size: 1.65rem;
+	line-height: 2.65rem;
+	text-align: left;
+}
+.wx-preset-dialog .is-warning { color: #ffbd8d; }
+.wx-preset-row {
+	position: relative;
+	margin: 0 0 1rem;
+	padding: 1.1rem 12.5rem 1.1rem 1.4rem;
+	min-height: 9.5rem;
+	word-wrap: break-word;
+}
+.wx-preset-row .wx-preset-title { color: #dda21f; font-size: 1.85rem; line-height: 2.7rem; margin-bottom: 0.35rem; }
+.wx-preset-row .wx-preset-note { color: #abca8a; margin-top: 0.45rem; font-size: 1.4rem; }
+.wx-ready-dialog .wx-preset-row button {
+	position: absolute; right: 1.35rem; width: 9.65rem; height: 3.75rem; font-size: 1.45rem;
+	background-image: url("coui://gfx/ui/skin/button_02_default.png");
+}
+.wx-preset-row .wx-store-plan { top: 1.05rem; }
+.wx-preset-row .wx-apply-plan { top: 5rem; }
+.wx-ready-dialog .wx-preset-row button:hover, .wx-ready-dialog .wx-preset-row button:focus {
+	background-image: url("coui://gfx/ui/skin/button_02_hovered.png"); color: #ffe28a;
+}
+.wx-popup.wx-infuse-dialog.is-short { height: 43rem; }
+.wx-popup.wx-ready-dialog.is-review { height: 32rem; }
+.wx-infuse-tip { text-align: center; line-height: 2.25rem; padding-bottom: 1.1rem; }
+.wx-infuse-dialog.is-review .wx-infuse-tip {
+	text-align: left;
+	background: url("coui://gfx/ui/skin/dialog_panel_02.png") center no-repeat;
+	background-size: 100% 100%;
+	font-size: 1.62rem;
+	margin: 0.75rem 0;
+	padding: 1.4rem 1.8rem;
+	line-height: 2.55rem;
+}
+.wx-infuse-target { color: #dda21f; margin-bottom: 0.5rem; }
+.wx-infuse-risk { color: #ffc582; }
+.wx-infuse-row {
+	display: block;
+	width: 100%;
+	min-height: 6.4rem;
+	position: relative;
+	box-sizing: border-box;
+	text-align: left;
+	font-size: 1.4rem;
+	line-height: 2.1rem;
+	padding: 0.8rem 10.2rem 0.8rem 6.5rem;
+	margin-bottom: 0.7rem;
+	cursor: pointer;
+	white-space: normal;
+}
+.wx-infuse-row img { position: absolute; top: 0.75rem; left: 0.9rem; width: 4.7rem; height: 4.7rem; }
+.wx-infuse-name { display: block; font-size: 1.65rem; line-height: 2.5rem; color: #dda21f; }
+.wx-infuse-gain { position: absolute; top: 1rem; right: 1rem; color: #abca8a; font-size: 1.6rem; }
+.wx-ready-dialog .wx-infuse-row:focus { box-shadow: inset 0 0 0 1px #dda21f; }
+.wx-bind-dialog .wx-bind-help { font-size: 1.5rem; margin-bottom: 1.1rem; color: #f0deb9; }
+.wx-bind-row {
+	position: relative;
+	box-sizing: border-box;
+	padding: 0.85rem 16rem 0.85rem 1.2rem;
+	margin: 0 0 0.7rem;
+	color: #cdb99b;
+	font-size: 1.4rem;
+}
+.wx-ready-dialog .wx-bind-row.is-used { box-shadow: inset 0 0 0 1px #dda21f; }
+.wx-bind-actions { position: absolute; top: 1.25rem; right: 1.15rem; white-space: nowrap; }
+.wx-ready-dialog .wx-bind-actions button { width: 4rem; height: 3.65rem; background-image: url("coui://gfx/ui/skin/button_03_default.png"); }
+.wx-ready-dialog .wx-bind-actions button:enabled:hover, .wx-ready-dialog .wx-bind-actions button:focus {
+	color: #ffe28a; background-image: url("coui://gfx/ui/skin/button_03_hovered.png");
+}
+.wx-bind-actions span, .wx-bind-meter { display: inline-block; text-align: center; color: #abca8a; font-size: 1.6rem; }
+.wx-bind-actions span { min-width: 4.5rem; line-height: 3.6rem; }
+.wx-bind-meter { min-width: 12rem; }
+
+/* The selected lead stays on the lower leaf while the upper list scrolls. */
+.wx-popup.wx-study-dialog .wx-pb { overflow: hidden; }
+.wx-study-dialog .wx-ready-summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-study-dialog .wx-study-tabs { text-align: center; margin: .35rem 0; }
+.wx-study-dialog .wx-study-tabs button { padding: 0; border: none; background-color: transparent; margin: 0 .2rem; }
+.wx-study-dialog .wx-study-list {
+	position: absolute; top: 7.25rem; bottom: 8.7rem; left: 0; right: 0; overflow-x: hidden; overflow-y: auto;
+}
+.wx-study-dialog .wx-study-list::-webkit-scrollbar { width: .7rem; background-color: #2d1d14; }
+.wx-study-dialog .wx-study-list::-webkit-scrollbar-thumb { background-color: #835e36; }
+.wx-study-dialog .wx-ready-row { width: 98%; margin: .14rem .8%; height: 5.4rem; }
+.wx-study-dialog .wx-ready-row.is-picked { background-image: url("coui://gfx/ui/skin/list_item_01_hovered.png"); color: #ffe28a; }
+.wx-study-dialog .wx-ready-note { position: absolute; bottom: 0; margin: 0; left: 0; right: 0; height: 8rem; }
+.wx-insp .wx-insp-foot [data-sact="open-infuse"], .wx-insp .wx-insp-foot [data-sact="unequip"] { width: 7.7rem; }
+.wx-insp .wx-study-open img { vertical-align: middle; margin: -.2rem .32rem 0 0; width: 2.15rem; height: 2.15rem; }
+
+/* The same carved frame, book rows and foot buttons as the move picker. */
+.wx-mcol .wx-disc .wx-breath-knot {
+	position: absolute; z-index: 4; right: -1rem; bottom: -.18rem; width: 3.2rem; height: 3.2rem;
+	padding: 0; border: 0; background: transparent; cursor: pointer; overflow: visible;
+}
+.wx-disc .wx-breath-knot img { width: 100%; height: 100%; display: block; }
+.wx-mcol .wx-disc .wx-breath-knot:hover { width: 3.55rem; height: 3.55rem; }
+.wx-breath-knot span {
+	position: absolute; right: -.3rem; top: -.65rem; font: bold 1.25rem/1.6rem 'STSong','SimSun',serif;
+	width: 1.6rem; background: #812f1e; border: 1px solid #cca057; color: #ffe4a3; text-shadow: 1px 1px #321806;
+}
+.wx-insp .wx-breath-entry {
+	display: block; width: 100%; margin: .5rem 0; padding: 0 .9rem; border: 0;
+	background: url("coui://gfx/ui/skin/list_item_01.png") center no-repeat; background-size: 100% 100%;
+	height: 4.6rem; text-align: left; color: #efc376; font: inherit; font-size: 1.55rem; line-height: 4.6rem;
+	cursor: pointer; text-shadow: 1px 1px #100a06;
+}
+.wx-insp .wx-breath-entry:hover { background-image: url("coui://gfx/ui/skin/list_item_01_hovered.png"); }
+.wx-breath-entry img { width: 3.6rem; height: 3.6rem; vertical-align: middle; margin: -.2rem .72rem 0 0; }
+.wx-breath-entry small { float: right; font-size: 1.33rem; color: #e9cc8e; }
+.wx-breath-dialog .wx-ready-summary { line-height: 2.65rem; white-space: nowrap; }
+.wx-breath-page { margin: .48rem 0 .35rem; }
+.wx-breath-dialog .wx-ready-row { height: 7.32rem; margin-bottom: .39rem; }
+.wx-breath-dialog .wx-ready-row img { width: 5.45rem; height: 5.45rem; left: .84rem; top: .91rem; }
+.wx-breath-dialog .wx-ready-name { top: 1rem; left: 7rem; font-size: 1.85rem; }
+.wx-breath-dialog .wx-ready-cost { left: 7rem; right: .8rem; top: 3.97rem; font-size: 1.42rem; }
+.wx-breath-dialog .wx-ready-status { top: 1.14rem; right: 1.54rem; }
+.wx-breath-dialog .is-future img { opacity: .48; }
+.wx-breath-dialog .is-future .wx-ready-name { color: #b89a72; }
+.wx-breath-dialog .wx-ready-row.is-picked { background-image: url("coui://gfx/ui/skin/list_item_01_hovered.png"); }
+.wx-breath-dialog .wx-ready-note { height: 9rem; margin-bottom: 0; line-height: 2.2rem; font-size: 1.5rem; }
+.wx-breath-dialog .wx-breath-hint { color: #a8c480; margin-top: .3rem; }
+
+.wx-lesson-memory {
+	position: relative;
+	min-height: 14rem;
+	padding: 0.65rem 1.1rem 0.5rem 15.2rem;
+	background: url("coui://gfx/ui/events/wx_apprentice.png") 0.25rem 0.3rem / 13.6rem 13.6rem no-repeat;
+	color: #d7b174;
+	line-height: 1.92rem;
+	font-size: 1.4rem;
+}
+.wx-lesson-memory .wx-c-title { font-size: 1.6rem; margin-bottom: .55rem; }
+.wx-lesson-memory .wx-c-desc { font-size: 1.27rem; margin-top: .6rem; }
+.wx-popup.wx-lesson-confirm .wx-c-neg { color: #eca06d; }

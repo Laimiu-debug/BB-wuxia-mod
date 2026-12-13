@@ -35,7 +35,7 @@
 		boss_taowu = { Title = "折傲回锋", Start = "wounded", Follow = "shield", Move = "actives.wx_boss_taowu_unruly_frenzy" },
 		boss_hujiao = { Title = "登岸避瘴", Start = "healthy", Follow = "reach", Move = "actives.wx_boss_hujiao_venom_fang" },
 		boss_zhuhuai = { Title = "不见血腥", Start = "clean", Follow = "clean", Move = "actives.wx_boss_zhuhuai_man_eater" },
-		boss_shebishi = { Title = "斩蛇逐尸", Start = "sever", Follow = "fire", Move = "actives.wx_boss_shebishi_corpse_claw" },
+		boss_shebishi = { Title = "斩蛇逐尸", Start = "serpent", Follow = "fire", Move = "actives.wx_boss_shebishi_corpse_claw" },
 		boss_jingwei = { Title = "衔石归潮", Start = "anchor", Follow = "fire", Move = "actives.wx_boss_jingwei_drowned_wail" },
 		boss_jiuying = { Title = "水火易位", Start = "frost", Follow = "fire", Move = "actives.wx_boss_jiuying_nine_neck_bite" },
 		boss_feilian = { Title = "逆风掩进", Start = "close", Follow = "paired", Move = "actives.wx_boss_feilian_cyclone_blade" },
@@ -105,6 +105,7 @@
 		healthy = "自身未中毒时命中",
 		clean = "自身未流血时命中",
 		sever = "斩落一首",
+		serpent = "斩断一条耳蛇",
 		unseen = "以白泽未记住的招式命中",
 		cautery = "用阳功或烈火断首",
 		rear = "侧后贴身命中",
@@ -136,8 +137,7 @@
 	try
 	{
 		if ("VFX" in ::Wuxia) ::Wuxia.VFX.playTriggerVfx(_actor, _brush, null, 0, 0, 0.82);
-		if ("Sound" in getroottable() && "VFX" in ::Wuxia && ::Wuxia.VFX.Config.EnableWuxiaSfx)
-			::Sound.play("sounds/wx_combat/" + _sound + ".wav", 0.55);
+		if ("BattleSound" in ::Wuxia) ::Wuxia.BattleSound.at(_actor.getTile(), _sound, 0.70, true);
 	}
 	catch (err)
 	{
@@ -145,9 +145,147 @@
 	}
 };
 
+// The native skill callback sees final HP damage immediately before the
+// actor applies it. Guard only that lethal subtraction. The actor hook restores
+// mortality before any other effect, including on exceptions and nested hits.
+::Wuxia.BossDuels.foxSealed <- function( _boss )
+{
+	return (("WX_Duel" in _boss.m) && ("KnotOpen" in _boss.m.WX_Duel) && _boss.m.WX_Duel.KnotOpen)
+		|| _boss.getSkills().hasSkill("effects.wx_status_regen_seal");
+};
+
+::Wuxia.BossDuels.breakLight <- function( _boss, _trait, _key )
+{
+	if (!("WX_Duel" in _boss.m) || _boss.m.WX_Duel.ID != "boss_jiuwei") return "";
+	switch (_key)
+	{
+	case "foxlamp_1":
+		_trait.m.SwapUsedThisTurn = true;
+		return "月灯熄，九尾下次行动前，近击不再换影。";
+	case "foxlamp_2":
+		local fog = ::Wuxia.TileField.getFieldsByKind("mirage_mist", _boss.getID());
+		foreach (mark in fog) ::Wuxia.TileField.removeField(mark.TileRef);
+		return "檐灯熄，九尾布下的 " + fog.len() + " 处迷障已散。";
+	case "foxlamp_3":
+		if (_trait.m.NirvanaUsed) return "结灯熄，九尾已耗去替命。";
+		_boss.m.WX_Duel.KnotOpen <- true;
+		return "结灯熄，九尾下次行动前无法替命。";
+	}
+	return "";
+};
+
+::Wuxia.BossDuels.guardFox <- function( _actor, _trait, _hpLoss )
+{
+	if (_actor == null || !("WX_FoxHit" in _actor.m) || _actor.m.WX_FoxHit == null
+		|| _hpLoss < _actor.getHitpoints() || _hpLoss <= 0 || _trait.m.NirvanaUsed
+		|| !_actor.isAbleToDie() || this.foxSealed(_actor)) return;
+	if (!::Wuxia.ShanHaiMultiBody.sacrificeAnchor(_actor)) return;
+	_trait.m.NirvanaUsed = true;
+	_actor.m.WX_FoxHit.Life = true;
+	_actor.setIsAbleToDie(false);
+};
+
+::Wuxia.BossDuels.closeFoxHit <- function( _actor, _frame, _success )
+{
+	if (_frame.Prior == null) delete _actor.m.WX_FoxHit;
+	else _actor.m.WX_FoxHit = _frame.Prior;
+	if (_frame.Life)
+	{
+		_actor.setIsAbleToDie(true);
+		if (_success && _actor.isAlive())
+			_actor.setHitpoints(::Math.min(_actor.getHitpointsMax(), ::Math.max(95, ::Math.floor(_actor.getHitpointsMax() * 0.40))));
+		return;
+	}
+	if (_success && _frame.Swap != null && !_frame.Swap.m.SwapUsedThisTurn
+		&& _actor.isAlive() && ::Wuxia.isOnMap(_actor))
+		_frame.Swap.m.SwapUsedThisTurn = ::Wuxia.ShanHaiMultiBody.swapWithAnchor(_actor, true);
+};
+
+// Telegraph a fixed fan before the water reaches it. The origin and bearing
+// stay put even if Gonggong moves. A wave never erases an existing field.
+::Wuxia.BossDuels.tideFront <- function( _origin, _dir, _radius )
+{
+	local front = [];
+	if (_origin == null || _dir < 0 || _dir >= 6 || _radius < 2 || _radius > 4) return front;
+	for (local lane = -2; lane <= 2; ++lane)
+	{
+		local t = _origin;
+		for (local j = 0; j < _radius; ++j)
+		{
+			local step = j < _radius - ::Math.abs(lane) ? _dir : (_dir + (lane < 0 ? 5 : 1)) % 6;
+			if (!t.hasNextTile(step)) { t = null; break; }
+			t = t.getNextTile(step);
+			if (t == null || t.Level > _origin.Level) { t = null; break; }
+		}
+		if (t != null && front.find(t) == null) front.push(t);
+	}
+	return front;
+};
+
+::Wuxia.BossDuels.endTide <- function( _boss )
+{
+	if (_boss == null || !("WX_Duel" in _boss.m) || _boss.m.WX_Duel.ID != "boss_gonggong") return;
+	local d = _boss.m.WX_Duel;
+	if ("Tide" in d && d.Tide != null)
+	{
+		local fields = ::Wuxia.TileField;
+		foreach (f in fields.getFieldsByKind("wx_tide_mark", _boss.getID())) fields.removeField(f.TileRef);
+	}
+	d.Tide <- null;
+};
+
+::Wuxia.BossDuels.advanceTide <- function( _boss )
+{
+	if (!("WX_Duel" in _boss.m) || !::Wuxia.ShanHaiMultiBody.isLiveMap(_boss)) return;
+	local d = _boss.m.WX_Duel, fields = ::Wuxia.TileField;
+	if (d.ID != "boss_gonggong" || ("Tide" in d && d.Tide == null)) return;
+	if (d.Won || ::Wuxia.ShanHaiMultiBody.isSegmentArmorBroken(_boss, "blackwater_body")) return this.endTide(_boss);
+	if (!("Tide" in d))
+	{
+		local from = _boss.getTile(), to = null, best = 999;
+		foreach (group in ::Tactical.Entities.getAllInstances()) foreach (a in group)
+		{
+			if (a == null || !a.isAlive() || _boss.isAlliedWith(a) || !::Wuxia.isOnMap(a)) continue;
+			local dist = from.getDistanceTo(a.getTile());
+			if (dist > 0 && dist < best) { to = a.getTile(); best = dist; }
+		}
+		if (to == null) return;
+		d.Tide <- { Origin = from, Dir = from.getDirectionTo(to), Next = 0 };
+	}
+	local t = d.Tide;
+	local count = 0;
+	foreach (mark in fields.getFieldsByKind("wx_tide_mark", _boss.getID()))
+	{
+		local tile = mark.TileRef;
+		fields.removeField(tile);
+		if (tile.Level > t.Origin.Level) continue;
+		fields.setField(tile, "abyss_frost", 2, _boss);
+		++count;
+	}
+	if (count > 0) this.cue(_boss, "wx_river", "wx_vfx_07");
+	while (t.Next < 3)
+	{
+		++t.Next;
+		local n = 0;
+		foreach (tile in this.tideFront(t.Origin, t.Dir, 1 + t.Next))
+		{
+			if (fields.hasField(tile)) continue;
+			if (fields.setField(tile, "wx_tide_mark", 2, _boss).outcome == "placed") ++n;
+		}
+		if (n > 0)
+		{
+			this.note("【黑水东倾】第" + t.Next + "道浪，" + n + "处水纹将在共工下次行动时结冰。登高避浪，破躯止水。");
+			return;
+		}
+	}
+	this.endTide(_boss);
+	this.note("【黑水退去】三道浪头已过，余冰仍在。");
+};
+
 ::Wuxia.BossDuels.onTurnStart <- function( _boss )
 {
 	local d = _boss.m.WX_Duel;
+	if ("KnotOpen" in d) d.KnotOpen = false;
 	if (d.Won || d.Lead == -1) return;
 	d.Lead = -1;
 	d.Side = -1;
@@ -172,7 +310,8 @@
 {
 	if (!("WX_Duel" in _boss.m) || _who == null || !::Wuxia.hasMember(_who, "getID") || _boss.isAlliedWith(_who)) return;
 	local cue = this.Rules[_boss.m.WX_Duel.ID].Start;
-	if (cue == _event || (cue == "sever" && _event == "cautery"))
+	if (cue == _event || (cue == "sever" && _event == "cautery")
+		|| (cue == "serpent" && (_event == "sever" || _event == "cautery")))
 		this.arm(_boss, _who);
 };
 
@@ -253,11 +392,12 @@
 {
 	local d = _boss.m.WX_Duel;
 	if (d.Won || _who == null || _info == null || _sk == null || !::Wuxia.hasMember(_sk, "isAttack") || !_sk.isAttack()
+		|| (_info.DamageRegular <= 0 && _info.DamageArmor <= 0) || !_who.isAlive() || !_boss.isAlive()
 		|| !::Wuxia.isOnMap(_boss) || !::Wuxia.isOnMap(_who) || _boss.isAlliedWith(_who)
 		|| _who.getID() == d.Lead || (d.Lead != -1 && d.Side != _who.getFaction())) return null;
 	local r = this.Rules[d.ID];
 	local cue = d.Lead == -1 ? r.Start : r.Follow;
-	if (cue == "anchor" || cue == "sever" || cue == "cautery") return null;
+	if (cue == "anchor" || cue == "sever" || cue == "serpent" || cue == "cautery") return null;
 	local tr = _boss.getSkills().getSkillByID(::Wuxia.ShanHai.BespokeBossSpecs[d.ID].TraitID);
 	if (tr == null || !this.matches(cue, _boss, _who, _sk, _info, tr)) return null;
 	return { Lead = d.Lead, HP = _boss.getHitpoints(), Body = _boss.getArmor(::Const.BodyPart.Body), Head = _boss.getArmor(::Const.BodyPart.Head), Trait = tr };
@@ -274,7 +414,9 @@
 
 	local r = this.Rules[d.ID];
 	local move = _boss.getSkills().getSkillByID(r.Move);
-	if (move == null || !("Cooldown" in move.m)) return;
+	// Generated actives inherit the timer from wx_shanhai_bespoke_active_base.
+	// Direct table membership misses it on the game's delegated m tables.
+	if (move == null || !::Wuxia.hasMember(move.m, "Cooldown")) return;
 	// Skills tick down at the beginning of the boss turn. Never shorten an existing CD.
 	move.m.Cooldown = ::Math.max(2, move.m.Cooldown + 1);
 	d.Won = true;
@@ -286,6 +428,51 @@
 		m.SwapUsedThisTurn = true;
 		::Wuxia.TileField.dispelFieldsInRadius(_boss.getTile(), 2, ["mirage_mist"]);
 		extra = "两格内迷障消散，本次被动换影已断。";
+		break;
+	case "boss_bashe":
+		m.LawStacks = 0;
+		extra = "巴蛇吐尽腹中藏骨。";
+		break;
+	case "boss_xingxing":
+		m.NamedPreyID = -1;
+		m.WX_PreyName <- "";
+		extra = "叫名声断，被点名的同伴可以脱身。";
+		break;
+	case "boss_xingtian":
+	case "boss_paoxiaowang":
+		m.BellyExposed = true;
+		m.WX_KeepExposed <- true;
+		extra = d.ID == "boss_xingtian" ? "脐口再露一轮，可用点穴追击。" : "腋下邪瞳再露一轮。";
+		break;
+	case "boss_zhuyin":
+		m.IsInhalingWind = false;
+		m.WindCharged <- false;
+		m.WindBreakProgress <- 0;
+		extra = "朔风未成便已消散。";
+		break;
+	case "boss_gonggong":
+		this.endTide(_boss);
+		extra = "两处高地牵制了共工，余浪尽退，已结冰的地面仍要绕行。";
+		break;
+	case "boss_changyou":
+		m.DeafenedTurns = ::Math.max(m.DeafenedTurns, 2);
+		extra = "四耳失聪，下一轮仍听不清弓弦。";
+		break;
+	case "boss_feiyi":
+		::Wuxia.TileField.dispelFieldsInRadius(_who.getTile(), 2, ["drought_scorch"]);
+		extra = "接招者身边两格旱火熄灭。";
+		break;
+	case "boss_bifang":
+		::Wuxia.TileField.dispelFieldsInRadius(_boss.getTile(), 2, ["drought_scorch"]);
+		extra = "毕方身边两格焦土冷却。";
+		break;
+	case "boss_huodou":
+		::Wuxia.TileField.dispelFieldsInRadius(_boss.getTile(), 1, ["drought_scorch"]);
+		extra = "脚下及邻格余烬熄灭，无火可食。";
+		break;
+	case "boss_jiuying":
+		::Wuxia.TileField.dispelFieldsInRadius(_boss.getTile(), 2, ["abyss_frost","drought_scorch"]);
+		extra = "两格内冰火尽消。";
 		break;
 	case "boss_zhuyan":
 		m.LawStacks = 0;
@@ -306,7 +493,8 @@
 		break;
 	case "boss_jinwu":
 		m.LawStacks = 0;
-		extra = "日炎积蓄归零。";
+		::Wuxia.TileField.dispelFieldsInRadius(_who.getTile(), 1, ["drought_scorch"]);
+		extra = "日炎积蓄归零，接招者脚下和邻格的焦土冷却。";
 		break;
 	case "boss_chiyou":
 		::Wuxia.TileField.dispelFieldsInRadius(_boss.getTile(), 3, ["mirage_mist"]);
@@ -317,10 +505,52 @@
 		extra = "三格内冻土消融。";
 		break;
 	}
+	this.cue(_boss, "wx_answer", "wx_vfx_07");
 	this.note("【" + r.Title + "】" + d.Name + "与" + _who.getName() + "合力压住《" + move.getName() + "》，下次行动无法施展。" + extra);
 };
 
-::Wuxia.BossDuels.tooltip <- function( _boss, _tr, _ret )
+::Wuxia.BossDuels.lampTooltip <- function( _lamp, _master, _ret )
+{
+	if (!::Wuxia.isOnMap(_master) || !("WX_Duel" in _master.m) || _master.m.WX_Duel.ID != "boss_jiuwei") return;
+	local tr = _master.getSkills().getSkillByID(::Wuxia.ShanHai.BespokeBossSpecs.boss_jiuwei.TraitID);
+	local live = ::Wuxia.ShanHaiMultiBody.getAliveTotems(_master);
+	if (tr == null || live.len() == 0) return;
+	local glyphs = {
+		foxlamp_1 = ["月灯", "moon", "本轮阻断近击换影"],
+		foxlamp_2 = ["檐灯", "ridge", "清除九尾布下的迷障"],
+		foxlamp_3 = ["结灯", "knot", "九尾下次行动前无法替命"]
+	};
+	local key = "m" in _lamp && "WX_PartKey" in _lamp.m ? _lamp.m.WX_PartKey : "";
+	local glyph = key in glyphs ? glyphs[key] : null;
+	local icon = glyph == null ? "ui/icons/special.png" : "ui/icons/wx_fox_" + glyph[1]
+		+ (::Wuxia.hasMember(_lamp, "getHitpointsPct") && _lamp.getHitpointsPct() <= 0.55 ? "_injured" : "") + ".png";
+	local role = (glyph == null ? "" : glyph[0] + " · 击碎后" + glyph[2] + "。") + "解除一层护身，九尾反噬露隙";
+	if (live[0].getID() == _lamp.getID()) role += " · 移形落点";
+	if (live.top().getID() == _lamp.getID() && !tr.m.NirvanaUsed)
+		role += this.foxSealed(_master) ? " · 替命暂封" : " · 优先替命";
+	_ret.push({ id = 335, type = "text", icon = icon, text = role });
+};
+
+// Do not roll damage during hover. Conditional damage values are only known
+// at impact, and movement/initiative may still change before then.
+::Wuxia.BossDuels.preview <- function( _boss, _tr, _skill )
+{
+	local d = _boss.m.WX_Duel;
+	if (d.Won || _skill == null || !::Wuxia.hasMember(_skill, "getContainer")
+		|| !::Wuxia.hasMember(_skill, "isAttack") || !_skill.isAttack()) return "";
+	local cont = _skill.getContainer();
+	local who = cont == null ? null : cont.getActor();
+	if (!::Wuxia.isOnMap(who) || !::Wuxia.isOnMap(_boss) || _boss.isAlliedWith(who)) return "";
+	if (d.Lead == who.getID()) return "需换人 · ";
+	if (d.Lead != -1 && d.Side != who.getFaction()) return "";
+	local rule = this.Rules[d.ID];
+	local cue = d.Lead == -1 ? rule.Start : rule.Follow;
+	if (cue == "light") return "看实战伤害 · ";
+	if (!this.matches(cue, _boss, who, _skill, null, _tr)) return "";
+	return d.Lead == -1 ? "此招可起手 · " : "此招可接 · ";
+};
+
+::Wuxia.BossDuels.tooltip <- function( _boss, _tr, _ret, _skill = null )
 {
 	local d = _boss.m.WX_Duel, m = _tr.m;
 	local r = this.Rules[d.ID];
@@ -329,8 +559,8 @@
 	local prompt = d.Lead == -1 ? this.Cues[r.Start] + " → 换同伴" + this.Cues[r.Follow]
 		: d.Name + "已起手，换同伴" + this.Cues[r.Follow];
 	local status = d.Won ? d.Name + "已与同伴破招，本战限一次" : prompt + "（首领下次行动前）";
-	_ret.push({ id = 331, type = "text", icon = "ui/icons/special.png", text = "【" + r.Title + "】" + status });
-	local effect = d.Won ? (move.m.Cooldown > 0 ? "冷却 " + move.m.Cooldown : "冷却结束") : "合击后压住一轮";
+	_ret.push({ id = 331, type = "text", icon = "ui/icons/special.png", text = "【" + r.Title + "】" + this.preview(_boss, _tr, _skill) + status });
+	local effect = d.Won ? (move.m.Cooldown > 0 ? "冷却 " + move.m.Cooldown : "冷却结束") : "可压制一次，伤甲也算命中";
 	_ret.push({ id = 332, type = "text", icon = "ui/icons/direct_damage.png", text = "《" + move.getName() + "》" + effect });
 	local detail = "";
 	switch (d.ID)
@@ -340,12 +570,27 @@
 		local t = ::Wuxia.ShanHaiMultiBody.getAliveTotems(_boss);
 		detail = "阵眼 " + t.len() + " · 实伤减免 " + ::Math.round(t.len() * _tr.getSpec().TotemShieldPerUnit * 100) + "%";
 		if (t.len() > 0) detail += m.SwapUsedThisTurn ? " · 被动换位已用" : " · 近击换至" + t[0].getName();
+		local swapID = d.ID == "boss_jiuwei" ? "actives.wx_boss_jiuwei_mirage_swap" : "actives.wx_boss_dijiang_warp_shift";
+		local swap = _boss.getSkills().getSkillByID(swapID);
+		if (swap != null && t.len() > 0)
+			detail += swap.m.Cooldown > 0 ? " · 主动移形冷却 " + swap.m.Cooldown : " · 主动移形已就绪";
 		if (d.ID == "boss_jiuwei")
 		{
-			local seal = _boss.getSkills().getSkillByID("effects.wx_status_regen_seal");
-			detail += m.NirvanaUsed ? " · 替命已耗" : (t.len() == 0 ? " · 无灯可献" : (seal != null ? " · 替命暂封" : " · 可献" + t.top().getName() + "替命"));
+			local seal = this.foxSealed(_boss);
+			detail += m.NirvanaUsed ? " · 替命已耗" : (t.len() == 0 ? " · 无灯可献" : (seal ? " · 替命暂封" : " · 可献" + t.top().getName() + "替命"));
 		}
 		break;
+	case "boss_xingxing":
+		if (m.NamedPreyID != -1 && "WX_PreyName" in m) detail = "点名追猎 · " + m.WX_PreyName;
+		break;
+	case "boss_bashe": detail = "腹中蓄骨 " + m.LawStacks + "/3 · 双人截击可清空"; break;
+	case "boss_gonggong":
+		detail = !("Tide" in d) ? "共工行动后留水纹，高地可避浪" :
+			(d.Tide == null ? "水势已止，留意残冰" : "第" + d.Tide.Next + "道水纹下次行动结冰，击破蛇躯或高地合击可阻断");
+		break;
+	case "boss_xingtian": detail = m.BellyExposed ? "脐口外露，趁机点穴" : "干戚狂舞后露脐，挥空也有破绽"; break;
+	case "boss_paoxiaowang": detail = m.BellyExposed ? "腋下邪瞳已露" : "诱其虎齿咬中，待双腋露出"; break;
+	case "boss_changyou": detail = m.DeafenedTurns > 0 ? "四耳失聪 · 剩余 " + m.DeafenedTurns : "四耳听风 · 先用震耳招式"; break;
 	case "boss_baize":
 		detail = "白泽记得";
 		if (m.WX_MemoryNames.len() == 0) detail = "白泽尚未记招";

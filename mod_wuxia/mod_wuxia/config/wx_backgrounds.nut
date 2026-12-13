@@ -33,10 +33,10 @@
 	// =========================================================================
 	// Tier 1: 江湖行当 / 习武散人（入队自动预装 1 本契合行当的一重大路货）
 	// =========================================================================
-	["background.anatomist"] = { Tier = 1, Name = "验方医者",   Desc = "专研经络穴位、奇毒脏腑与异兽药理的游医，略通吐纳护脉之法。", CommonPool = ["wx_manual_tuna", "wx_manual_xiushou"] },
+	["background.anatomist"] = { Tier = 1, Name = "验方医者",   Desc = "专研经络穴位、奇毒脏腑与异兽药理的游医，略通吐纳护脉之法。", CommonPool = ["wx_manual_tuna", "wx_manual_xingqi"] },
 	["background.apprentice"] = { Tier = 1, Name = "武馆学徒",   Desc = "在城中武馆擦拭兵器、跟着教头蹲桩练拳的年轻弟子，底子干净扎实。", CommonPool = ["wx_manual_jichujian", "wx_manual_liuheqiang", "wx_manual_luohan"] },
 	["background.bastard"] = { Tier = 1, Name = "世家庶子",   Desc = "名门大族不入族谱的外室庶子，偷学过几手家传把式，急欲在江湖扬名。", CommonPool = ["wx_manual_jichujian", "wx_manual_wuhudao", "wx_manual_tuna"] },
-	["background.belly_dancer"] = { Tier = 1, Name = "西域舞伎",   Desc = "随丝路商帮东来的舞者，腰肢轻灵柔韧，袖中偶藏防身飞针。", CommonPool = ["wx_manual_jianbu", "wx_manual_xiushou", "wx_manual_tuna"] },
+	["background.belly_dancer"] = { Tier = 1, Name = "西域舞伎",   Desc = "随丝路商帮东来的舞者，腰肢轻灵柔韧，袖中偶藏防身飞针。", CommonPool = ["wx_manual_xingqi", "wx_manual_tuna"] },
 	["background.bowyer"] = { Tier = 1, Name = "制弓匠人",   Desc = "世代鞣木削竹制强弓硬弩，自己亦练有一手百步调息准头。", CommonPool = ["wx_manual_tuna", "wx_manual_xingqi"] },
 	["background.brawler"] = { Tier = 1, Name = "市井拳师",   Desc = "在码头野擂与酒肆打行靠双拳吃饭的硬汉，筋骨粗壮，擅长贴身肉搏。", CommonPool = ["wx_manual_luohan", "wx_manual_xingqi"], GrantWraps = true },
 	["background.butcher"] = { Tier = 1, Name = "市肆屠户",   Desc = "终日操持厚背斩骨刀庖解牛羊，下刀稳准狠辣，见血不惊。", CommonPool = ["wx_manual_wuhudao", "wx_manual_xingqi"] },

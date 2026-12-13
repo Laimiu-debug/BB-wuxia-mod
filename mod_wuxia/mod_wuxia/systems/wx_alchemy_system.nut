@@ -842,7 +842,7 @@ if (!("Alchemy" in ::Wuxia))
 		catch (_e) {}
 	}
 
-	// 1b. Origin persistent rule: Wudu Healer (`scenario.wx_origin_wudu_healer`) alchemy specialization (+15% double/grade chance, -15% charcoal cost)
+	// 1b. Origin persistent rule: Wudu Healer (`scenario.wx_origin_wudu_healer`) alchemy specialization (+15 before grade scaling and caps, -15% charcoal cost)
 	if ("World" in getroottable() && ::World != null && ("Assets" in ::World) && ::World.Assets != null && ::World.Assets.getOrigin() != null)
 	{
 		if (::World.Assets.getOrigin().getID() == "scenario.wx_origin_wudu_healer")
@@ -1082,7 +1082,6 @@ if (!("Alchemy" in ::Wuxia))
 	return bestNat;
 };
 
-// Compute Pill Quality Grade probabilities `[成丹%, 灵纹%, 丹霞极品%]` from surplus potency, harmony, mastery & fire mode!
 ::Wuxia.Alchemy.calcDoubleChance <- function( _surplus, _harmony, _mastery, _mode )
 {
 	local cap = _mode == "fierce" ? 92 : 85;
@@ -1090,6 +1089,7 @@ if (!("Alchemy" in ::Wuxia))
 	return ::Math.max(5, ::Math.min(cap, 12 + _surplus * 10 + _harmony + _mastery + fire.DoubleBonus));
 };
 
+// Compute Pill Quality Grade probabilities `[成丹%, 灵纹%, 丹霞极品%]` from surplus potency, harmony, mastery & fire mode!
 ::Wuxia.Alchemy.calcPillGradeChances <- function( _surplus, _harmonyBonus, _masteryBonusPct, _fireMode = "balanced" )
 {
 	local fSpec = ("FireModes" in ::Wuxia.Config.Alchemy && (_fireMode in ::Wuxia.Config.Alchemy.FireModes))
@@ -1104,21 +1104,24 @@ if (!("Alchemy" in ::Wuxia))
 	return [g1, g2, g3];
 };
 
+::Wuxia.Alchemy.gradeFromRoll <- function( _ch, _roll )
+{
+	return _roll <= _ch[0] ? 1 : (_roll <= _ch[0] + _ch[1] ? 2 : 3);
+};
+
+::Wuxia.Alchemy.pillPotencyRange <- function( _grade, _fireMode )
+{
+	local spec = ::Wuxia.Config.Alchemy.PillGrades[_grade];
+	local lo = (_fireMode == "gentle" && _grade == 1) ? ::Math.max(98, spec.MinPct) : spec.MinPct;
+	return [lo, spec.MaxPct];
+};
+
 ::Wuxia.Alchemy.rollPillVariant <- function( _gradeChances, _auxNature = "", _fireMode = "balanced" )
 {
 	local ch = (_gradeChances != null && _gradeChances.len() >= 3) ? _gradeChances : [60, 30, 10];
-	local r = ::Math.rand(1, 100);
-	local grade = 1;
-	if (r > ch[0] + ch[1]) grade = 3;
-	else if (r > ch[0]) grade = 2;
-
-	local gSpec = ("PillGrades" in ::Wuxia.Config.Alchemy && (grade in ::Wuxia.Config.Alchemy.PillGrades))
-		? ::Wuxia.Config.Alchemy.PillGrades[grade]
-		: { MinPct = 95, MaxPct = 105 };
-	local loPct = gSpec.MinPct;
-	if (_fireMode == "gentle" && grade == 1 && loPct < 98)
-		loPct = 98;
-	local pct = ::Math.rand(loPct, gSpec.MaxPct);
+	local grade = this.gradeFromRoll(ch, ::Math.rand(1, 100));
+	local band = this.pillPotencyRange(grade, _fireMode);
+	local pct = ::Math.rand(band[0], band[1]);
 	return {
 		Grade      = grade,
 		PotencyPct = pct,
@@ -1208,7 +1211,7 @@ if (!("Alchemy" in ::Wuxia))
 	}
 
 	local mastery = (_mastery != null) ? _mastery : ::Wuxia.Alchemy.getAlchemistMastery();
-	local silverCost = ::Math.max(45, ::Math.floor(formula.SilverCost * mastery.CostMult * fModeSpec.CostMult));
+	local silverCost = ::Math.max(45, ::Math.floor(formula.SilverCost * mastery.CostMult * fModeSpec.CostMult)).tointeger();
 	local pdef = ::Wuxia.Config.Pills[formula.PillID];
 
 	if (_slotKeys == null || _slotKeys.len() == 0 || _slotKeys[0] == null || _slotKeys[0] == "")
@@ -1268,9 +1271,7 @@ if (!("Alchemy" in ::Wuxia))
 
 	if (("IsHiddenMutation" in formula) && formula.IsHiddenMutation)
 	{
-		local pairOk = (formula.ID == "f_liangyi_niming" && syn.HasYang && syn.HasYin)
-			|| (formula.ID == "f_kurong_niepan" && syn.HasVital && syn.HasVenom)
-			|| (formula.ID == "f_shenmo_bixie" && syn.HasSpirit && syn.HasVenom);
+		local pairOk = this.mutationPairPresent(formula.ID, syn);
 		if (!syn.HasCore || !pairOk)
 			return { Ok = false, Reason = "逆命奇丹须同炉备齐【山海大妖内丹】与本方要求的两极相克药材激撞！", SilverCost = silverCost, FireMode = useFire, CurrentPotency = totalPotency, TargetPotency = formula.TargetPotency };
 		if (useFire != "fierce")
@@ -1352,129 +1353,117 @@ if (!("Alchemy" in ::Wuxia))
 	};
 };
 
-// Pre-sort ingredient list once for batch auto-pick across all 50 formulas (reduces 100 sorts -> 2 sorts!)
-::Wuxia.Alchemy.buildAutoPickSortedViews <- function( _ingList )
+::Wuxia.Alchemy.mutationPairPresent <- function( _id, _s )
 {
-	local kindCost = { trophy = 1, herb = 2, core = 3 };
-	local sorted = clone _ingList;
-	sorted.sort(function( a, b ) {
-		if (a.Potency != b.Potency) return a.Potency < b.Potency ? -1 : 1;
-		local ka = (a.Kind in kindCost) ? kindCost[a.Kind] : 2;
-		local kb = (b.Kind in kindCost) ? kindCost[b.Kind] : 2;
-		if (ka != kb) return ka < kb ? -1 : 1;
-		if (a.TotalCount != b.TotalCount) return a.TotalCount > b.TotalCount ? -1 : 1;
-		return a.Value <=> b.Value;
-	});
-	local potDesc = clone _ingList;
-	potDesc.sort(function( a, b ) { return b.Potency <=> a.Potency; });
-	return { sorted = sorted, potDesc = potDesc };
+	return (_id == "f_liangyi_niming" && _s.HasYang && _s.HasYin)
+		|| (_id == "f_kurong_niepan" && _s.HasVital && _s.HasVenom)
+		|| (_id == "f_shenmo_bixie" && _s.HasSpirit && _s.HasVenom);
 };
 
-// Smart Auto-Fill (`智能抓药`): picks abundant/economical matching ingredients without wasting top-tier unique cores unless needed!
+// Three cauldron slots can never spend more than three equivalent units. Keep
+// those in price order and index the exact named cores separately.
+::Wuxia.Alchemy.buildAutoPickSortedViews <- function( _ingList )
+{
+	local sorted = clone _ingList;
+	sorted.sort(function( a, b ) {
+		if ((a.Kind == "core") != (b.Kind == "core")) return a.Kind == "core" ? 1 : -1;
+		if (a.IsRare != b.IsRare) return a.IsRare ? 1 : -1;
+		if (a.Potency != b.Potency) return a.Potency <=> b.Potency;
+		if (a.Value != b.Value) return a.Value <=> b.Value;
+		if (a.TotalCount != b.TotalCount) return b.TotalCount <=> a.TotalCount;
+		return a.Key <=> b.Key;
+	});
+	local exact = {}, leads = [], units = [], groups = {};
+	foreach (m in sorted)
+	{
+		if (m.TotalCount <= 0) continue;
+		exact[m.Key] <- m;
+		local group = m.Nature + "/" + m.Potency + (m.IsRare ? "/rare" : "") + (m.Kind == "core" ? "/core" : "");
+		if (!(group in groups))
+		{
+			groups[group] <- 0;
+			leads.push(m);
+		}
+		for (local n = 0; n < m.TotalCount && groups[group] < 3; ++n)
+		{
+			units.push(m);
+			groups[group] += 1;
+		}
+	}
+	return { Leads = leads, Units = units, Exact = exact };
+};
+
+// Search actual recipes, not an estimate of raw potency. Prefer zero cores,
+// then one, etc. A rare core is never needed just to replace a missing herb
+// when two ordinary ingredients and their synergy will do.
 ::Wuxia.Alchemy.autoPickIngredients <- function( _formulaID, _ingList = null, _preViews = null )
 {
-	local formula = ::Wuxia.Alchemy.findFormula(_formulaID);
-	if (formula == null) return ["", "", ""];
-
-	local list = _ingList != null ? _ingList : ::Wuxia.Alchemy.getUnifiedIngredients();
-	local avail = {};
-	foreach (e in list) avail[e.Key] <- e.TotalCount;
-
-	local views = (_preViews != null) ? _preViews : ::Wuxia.Alchemy.buildAutoPickSortedViews(list);
-	local sorted  = views.sorted;
-	local potDesc = views.potDesc;
-
-	local chosenJun = null;
-	for (local i = 0; i < sorted.len(); i = ++i)
+	local f = this.findFormula(_formulaID);
+	local partial = ["", "", ""];
+	if (f == null) return partial;
+	local views = _preViews != null ? _preViews :
+		this.buildAutoPickSortedViews(_ingList != null ? _ingList : this.getUnifiedIngredients());
+	local fixed = ("RequiredCoreKey" in f) && f.RequiredCoreKey != "";
+	if (fixed && !(f.RequiredCoreKey in views.Exact)) return partial;
+	local choices = fixed ? [views.Exact[f.RequiredCoreKey]] : views.Leads;
+	local special = ("IsHiddenMutation" in f) && f.IsHiddenMutation;
+	local candidates = [];
+	foreach (jun in choices)
 	{
-		local cand = sorted[i];
-		if (avail[cand.Key] > 0 && ::Wuxia.Alchemy.doesJunMatchFormula(cand, formula))
+		if (!this.doesJunMatchFormula(jun, f)) continue;
+		if (partial[0] == "") partial[0] = jun.Key;
+		local aux = [], reserved = false;
+		foreach (m in views.Units)
 		{
-			chosenJun = cand;
-			break;
+			if (!reserved && m.Key == jun.Key) { reserved = true; continue; }
+			aux.push(m);
 		}
-	}
-	if (chosenJun == null) return ["", "", ""];
-
-	// Check if minimum-potency Jun can reach TargetPotency with best 2 auxiliaries; if not, upgrade Jun to stronger matching herb/core!
-	for (local jIdx = 0; jIdx < sorted.len(); jIdx = ++jIdx)
-	{
-		local jCand = sorted[jIdx];
-		if (!::Wuxia.Alchemy.doesJunMatchFormula(jCand, formula)) continue;
-
-		local tempAvail = clone avail;
-		tempAvail[jCand.Key] -= 1;
-		local maxReach = jCand.Potency;
-		local pickedAuxCnt = 0;
-		for (local p = 0; p < potDesc.len() && pickedAuxCnt < 2; p = ++p)
-		{
-			local pe = potDesc[p];
-			while (tempAvail[pe.Key] > 0 && pickedAuxCnt < 2)
-			{
-				maxReach += pe.Potency;
-				tempAvail[pe.Key] -= 1;
-				pickedAuxCnt += 1;
-			}
-		}
-		if (pickedAuxCnt >= formula.MinAuxCount && maxReach >= formula.TargetPotency)
-		{
-			chosenJun = jCand;
-			break;
-		}
+		if (aux.len() >= f.MinAuxCount) candidates.push({ Jun = jun, Aux = aux });
 	}
 
-	avail[chosenJun.Key] -= 1;
-	local curPot = chosenJun.Potency;
-	local auxSlots = ["", ""];
-	local filledAux = 0;
-
-	// Pick up to 2 auxiliaries to satisfy both MinAuxCount and TargetPotency
-	for (local slotPos = 0; slotPos < 2; slotPos = ++slotPos)
+	for (local budget = (special || fixed ? 1 : 0); budget <= 3; ++budget)
 	{
-		local needMoreAux = (filledAux < formula.MinAuxCount);
-		local remPot = formula.TargetPotency - curPot;
-		if (!needMoreAux && remPot <= 0) break;
-
-		local slotsLeftAfterThis = 1 - slotPos;
-		local bestSingleAuxPot = 0;
-		if (slotsLeftAfterThis > 0)
+		foreach (c in candidates)
 		{
-			for (local m = 0; m < potDesc.len(); m = ++m)
+			local j = c.Jun, list = c.Aux;
+			local left = budget - (j.Kind == "core" ? 1 : 0);
+			if (left < 0 || left > 2) continue;
+			if (f.MinAuxCount <= 1 && left <= 1)
 			{
-				if (avail[potDesc[m].Key] > 0) { bestSingleAuxPot = potDesc[m].Potency; break; }
+				foreach (a in list)
+				{
+					if ((a.Kind == "core" ? 1 : 0) != left) continue;
+					local raw = j.Potency + a.Potency;
+					if (raw >= f.TargetPotency || (raw + 1 >= f.TargetPotency &&
+						raw + this.evaluateSixMeridianSynergy(j, [a]).PotencyBonus >= f.TargetPotency))
+						return [j.Key, a.Key, ""];
+				}
 			}
-		}
-
-		local minNeededThisSlot = ::Math.max(1, remPot - bestSingleAuxPot);
-		local picked = null;
-		for (local c = 0; c < sorted.len(); c = ++c)
-		{
-			local sc = sorted[c];
-			if (avail[sc.Key] <= 0) continue;
-			if (sc.Potency >= minNeededThisSlot)
+			for (local i = 0; i + 1 < list.len(); ++i)
 			{
-				picked = sc;
-				break;
+				local a = list[i];
+				if (i > 0 && list[i-1].Key == a.Key) continue;
+				local need = left - (a.Kind == "core" ? 1 : 0);
+				if (need < 0 || need > 1) continue;
+				for (local k = i + 1; k < list.len(); ++k)
+				{
+					local b = list[k];
+					if ((b.Kind == "core" ? 1 : 0) != need) continue;
+					if (k > i + 1 && list[k-1].Key == b.Key) continue;
+					local power = j.Potency + a.Potency + b.Potency;
+					if (power + 3 < f.TargetPotency) continue;
+					if (special || power < f.TargetPotency)
+					{
+						local syn = this.evaluateSixMeridianSynergy(j, [a,b], special ? "fierce" : "balanced");
+						if (special && (!syn.HasCore || !this.mutationPairPresent(f.ID, syn))) continue;
+						if (power + syn.PotencyBonus < f.TargetPotency) continue;
+					}
+					return [j.Key, a.Key, b.Key];
+				}
 			}
-		}
-		if (picked == null)
-		{
-			// Fallback to highest potency available so player sees partial fill
-			for (local fb = 0; fb < potDesc.len(); fb = ++fb)
-			{
-				if (avail[potDesc[fb].Key] > 0) { picked = potDesc[fb]; break; }
-			}
-		}
-		if (picked != null)
-		{
-			auxSlots[slotPos] = picked.Key;
-			avail[picked.Key] -= 1;
-			curPot += picked.Potency;
-			filledAux += 1;
 		}
 	}
-
-	return [chosenJun.Key, auxSlots[0], auxSlots[1]];
+	return partial;
 };
 
 // Build uniform UI showcase card for any crafted/brewed Wuxia pill item
@@ -1525,57 +1514,171 @@ if (!("Alchemy" in ::Wuxia))
 	return inputs;
 };
 
-// Execute Bagua Cauldron Brew! Supports 3 Fire Modes (`文火温养 / 中火守正 / 武火催霞`) & Fierce Tribulation (`丹劫暴烈奇毒散`)!
+// Both the preview and the purchase resolve one physical batch. No script item
+// references survive a UI round trip. Cabinet stock is spent before loose items.
+::Wuxia.Alchemy.planBrewPayment <- function( _keys, _map, _stash )
+{
+	local plan = { Ok = false, Cabinet = {}, Stash = [], Removed = [], Debited = {} };
+	local used = {}, items = _stash.getItems();
+	foreach (key in _keys)
+	{
+		if (key == "" || key == null) continue;
+		if (!(key in _map)) return plan;
+		local meta = _map[key];
+		local n = (key in used) ? used[key] : 0;
+		used[key] <- n + 1;
+		if (n < meta.CabinetCount)
+		{
+			plan.Cabinet[key] <- n + 1;
+			continue;
+		}
+		local pos = meta.StashIndices.len() - 1 - (n - meta.CabinetCount);
+		if (pos < 0) return plan;
+		local idx = meta.StashIndices[pos];
+		if (idx < 0 || idx >= items.len() || items[idx] == null) return plan;
+		plan.Stash.push({ Idx = idx, Item = items[idx] });
+	}
+	plan.Stash.sort(@(a, b) b.Idx <=> a.Idx);
+	plan.Ok = true;
+	return plan;
+};
+
+::Wuxia.Alchemy.prepareBrew <- function( _id, _keys, _fire )
+{
+	if (!::Wuxia.hasWorldField("Assets") || ::World.Assets.getStash() == null)
+		return { Ok = false, Reason = "请先回到大地图，再进入百工丹坊。" };
+	if (typeof _id != "string" || typeof _keys != "array" || _keys.len() == 0 || _keys.len() > 3
+		|| typeof _fire != "string" || !(_fire in ::Wuxia.Config.Alchemy.FireModes))
+		return { Ok = false, Reason = "鼎位或火候有变，请重新选药。" };
+	foreach (k in _keys)
+		if (k != null && typeof k != "string") return { Ok = false, Reason = "鼎位不合，请重新选药。" };
+	local stash = ::World.Assets.getStash(), map = {};
+	foreach (e in this.getUnifiedIngredients(stash)) map[e.Key] <- e;
+	local mastery = this.getAlchemistMastery(), money = ::World.Assets.getMoney();
+	local free = _id == "free";
+	local pv = free ? this.previewFreeBrew(_keys, map, mastery, money, _fire)
+		: this.previewBrew(_id, _keys, map, mastery, money, _fire);
+	if (!pv.Ok) return pv;
+	local plan = this.planBrewPayment(_keys, map, stash);
+	if (!plan.Ok) return { Ok = false, Reason = "药柜或行囊存量有变，请重新选药。" };
+	local required = pv.BaseYield + (pv.DoubleChance > 0 ? 1 : 0);
+	if (!stash.isResizable() && stash.getNumberOfEmptySlots() + plan.Stash.len() < required)
+	{
+		pv.Ok = false;
+		pv.Reason = "扣去行囊药材后须有 " + required + " 格空位，含可能的伴生丹。请先腾出位置。";
+		return pv;
+	}
+	local resolved = free ? pv.MatchedID : _id;
+	local sig = _id + "/" + resolved + "/" + _fire + "/" + pv.SilverCost + "/" + pv.CurrentPotency
+		+ "/" + pv.BaseYield + "/" + pv.DoubleChance + "/" + pv.TribulationPct + "/" + pv.PillID;
+	foreach (g in pv.GradeChances) sig += "/" + g;
+	foreach (key in _keys)
+	{
+		sig += "|";
+		if (key != "" && key != null)
+			sig += key + "/" + map[key].CabinetCount + "/" + map[key].StashIndices.len();
+	}
+	return { Ok = true, ID = resolved, Free = free, Preview = pv, Map = map, Stash = stash,
+		Plan = plan, Keys = _keys, Signature = sig };
+};
+
+// Return only public properties. A recipe found by experimentation is recorded on
+// successful delivery, never by asking for a price or by running out of money.
+::Wuxia.Alchemy.WX_BrewSerial <- 0;
+::Wuxia.Alchemy.WX_BrewQuote <- null;
+::Wuxia.Alchemy.quoteBrew <- function( _id, _keys, _fire )
+{
+	this.WX_BrewQuote = null;
+	if (_id != "free" && !this.isFormulaDiscovered(_id))
+		return { ok = false, reason = "此方尚未收录，请先自由试丹。" };
+	local o = this.prepareBrew(_id, _keys, _fire);
+	if (!o.Ok)
+		return { ok = false, reason = o.Reason, curPot = "CurrentPotency" in o ? o.CurrentPotency : 0,
+			silverCost = "SilverCost" in o ? o.SilverCost : 0 };
+	local pv = o.Preview;
+	this.WX_BrewSerial += 1;
+	local token = "wx_brew_" + this.WX_BrewSerial;
+	this.WX_BrewQuote = { Signature = o.Signature, Ticket = token };
+	local ranges = [];
+	for (local g = 1; g <= 3; ++g) ranges.push(this.pillPotencyRange(g, _fire));
+	local remedy = o.ID == "";
+	if (remedy) ranges[0] = [96, 96];
+	local label = pv.RelationLabel;
+	if (_fire == "fierce" && label.find("逆炼") != null)
+		label = o.Free && !remedy && ("Mutation" in pv && pv.Mutation) ? "两极合道 · 奇丹待揭" : "两极相激 · 内丹镇鼎";
+	return {
+		ok = true, ticket = token, curPot = pv.CurrentPotency, silverCost = pv.SilverCost,
+		doubleChance = pv.DoubleChance, gradeChances = pv.GradeChances, tribulationPct = pv.TribulationPct,
+		baseYield = pv.BaseYield, remedy = remedy, ranges = ranges, relation = label,
+		auxTitle = pv.AuxTitle, auxColor = pv.AuxColor, auxDesc = pv.AuxDesc,
+		coreImp = pv.CoreImprintTitle != "" ? { title = pv.CoreImprintTitle, color = pv.CoreImprintColor,
+			desc = pv.CoreImprintDesc } : null
+	};
+};
+
+::Wuxia.Alchemy.redeemBrew <- function( _id, _keys, _fire, _ticket )
+{
+	local previous = this.WX_BrewQuote;
+	if (previous == null || previous.Ticket != _ticket)
+		return { Ok = false, Reason = "上次炉资已失效，请核对新报价。" };
+	this.WX_BrewQuote = null;
+	if (_id != "free" && !this.isFormulaDiscovered(_id))
+		return { Ok = false, Reason = "此方尚未收录，请先自由试丹。" };
+	local o = this.prepareBrew(_id, _keys, _fire);
+	if (!o.Ok) return o;
+	if (o.Signature != previous.Signature)
+		return { Ok = false, Reason = "药材、丹方或炉资已变，请核对新报价。" };
+	return this.finishBrew(o);
+};
+
+::Wuxia.Alchemy.deliverBrew <- function( _o, _outputs )
+{
+	local stash = _o.Stash, plan = _o.Plan, cost = _o.Preview.SilverCost;
+	if (cost > ::World.Assets.getMoney() || !::Wuxia.Forge.payReforge(stash, plan)) return false;
+	try
+	{
+		foreach (p in _outputs) if (stash.add(p) == null) throw "stash full";
+		::World.Assets.addMoney(-cost);
+	}
+	catch (err)
+	{
+		// Remove only products of this batch, even if an item hook threw mid-add.
+		foreach (p in _outputs)
+		{
+			local items = stash.getItems();
+			for (local i = items.len() - 1; i >= 0; --i)
+				if (items[i] == p) { stash.removeByIndex(i); break; }
+		}
+		::Wuxia.Forge.refundReforge(stash, plan);
+		return false;
+	}
+	return true;
+};
+
 ::Wuxia.Alchemy.executeBrew <- function( _formulaID, _slotKeys, _fireMode = "balanced" )
 {
-	if (!("World" in getroottable()) || ::World == null || !("Assets" in ::World) || ::World.Assets == null)
-		return { Ok = false, Reason = "当前仅可在大地图行军、营帐或城镇中开炉炼丹。" };
+	local o = this.prepareBrew(_formulaID, _slotKeys, _fireMode);
+	return o.Ok ? this.finishBrew(o) : o;
+};
 
-	local stash = ::World.Assets.getStash();
-	if (stash == null)
-		return { Ok = false, Reason = "无法访问战团仓库。" };
+::Wuxia.Alchemy.executeFreeBrew <- function( _slotKeys, _fireMode = "balanced" )
+{
+	return this.executeBrew("free", _slotKeys, _fireMode);
+};
 
-	local useFire = (_fireMode != null && "FireModes" in ::Wuxia.Config.Alchemy && (_fireMode in ::Wuxia.Config.Alchemy.FireModes)) ? _fireMode : "balanced";
-	local ingList = ::Wuxia.Alchemy.getUnifiedIngredients(stash);
-	local ingMap = {};
-	foreach (e in ingList) ingMap[e.Key] <- e;
-
-	local preview = ::Wuxia.Alchemy.previewBrew(_formulaID, _slotKeys, ingMap, null, -1, useFire);
-	if (!preview.Ok)
-		return preview;
-
-	local inputCards = ::Wuxia.Alchemy.collectSlotInputCards(_slotKeys, ingMap);
-	local formula = ::Wuxia.Alchemy.findFormula(_formulaID);
-	local freeSlots = stash.getNumberOfEmptySlots();
-	local cabSim = {};
-	local slotsFreed = 0;
-	for (local si = 0; si < _slotKeys.len(); si = ++si)
-	{
-		local k = _slotKeys[si];
-		if (k == null || k == "") continue;
-		if (!(k in cabSim)) cabSim[k] <- ::Wuxia.Alchemy.Cabinet.getCount(k);
-		if (cabSim[k] > 0) cabSim[k] -= 1;
-		else slotsFreed += 1;
-	}
-
-	local maxOutputPills = (preview.DoubleChance > 0) ? (formula.BaseYield + 1) : formula.BaseYield;
-	if (freeSlots + slotsFreed < maxOutputPills)
-		return { Ok = false, Reason = "战团仓库空位不足（成丹及炉韵双丹至少需预留 " + maxOutputPills + " 格空位；可先将奇草内丹收入百草药柜腾位）。" };
-
-	::World.Assets.addMoney(-preview.SilverCost);
-	for (local ci = 0; ci < _slotKeys.len(); ci = ++ci)
-	{
-		local ck = _slotKeys[ci];
-		if (ck != null && ck != "")
-			::Wuxia.Alchemy.consumeOneIngredient(ck, stash);
-	}
+::Wuxia.Alchemy.finishBrew <- function( _o )
+{
+	if (_o.ID == "") return this.finishTrialRemedy(_o);
+	local preview = _o.Preview, formula = this.findFormula(_o.ID), useFire = preview.FireMode;
+	local inputCards = this.collectSlotInputCards(_o.Keys, _o.Map);
+	local outputs = [];
 
 	// Check Fierce-Fire Tribulation (`武火催霞 · 丹劫走火` -> produces usable tactical `丹劫暴烈奇毒散`!)
 	local tribPct = ("TribulationPct" in preview) ? preview.TribulationPct : 0;
-	if (useFire == "fierce" && tribPct > 0 && ::Math.rand(1, 100) <= tribPct && !("WX_ForceNoTribulation" in ::Wuxia.Alchemy && ::Wuxia.Alchemy.WX_ForceNoTribulation))
+	if (useFire == "fierce" && tribPct > 0 && ::Math.rand(1, 100) <= tribPct)
 	{
 		local dj = ::new("scripts/items/misc/wx_tact_danjiesan");
-		stash.add(dj);
+		if (!this.deliverBrew(_o, [dj])) return { Ok = false, Reason = "行囊或药柜已变，本炉未扣款。请重新核对药材。" };
 		::Wuxia.Alchemy.recordWorkshopCraft();
 		local djCard = ("Forge" in ::Wuxia && "buildItemShowcaseCard" in ::Wuxia.Forge) ? ::Wuxia.Forge.buildItemShowcaseCard(dj) : null;
 		return {
@@ -1615,14 +1718,14 @@ if (!("Alchemy" in ::Wuxia))
 		local rVar = ::Wuxia.Alchemy.rollPillVariant(gChances, auxNat, useFire);
 		if (rVar.Grade >= 2) brewedHighGrade = true;
 		p.initPillVariant(formula.PillID, rVar.Grade, rVar.PotencyPct, rVar.AuxNature, cImpID);
-		stash.add(p);
+		outputs.push(p);
 		createdSummaries.push("「" + p.getName() + "」（药效" + rVar.PotencyPct + "%" + auxTag + "）");
 		createdCards.push(::Wuxia.Alchemy.buildPillShowcaseCard(p, false));
 	}
 
 	local bonusMsg = "";
 	local bonusDelivered = false;
-	if (isCrit && stash.getNumberOfEmptySlots() > 0)
+	if (isCrit)
 	{
 		local bonusPillID = ("BonusByproduct" in formula && formula.BonusByproduct != "")
 			? formula.BonusByproduct
@@ -1631,7 +1734,7 @@ if (!("Alchemy" in ::Wuxia))
 		local bpVar = ::Wuxia.Alchemy.rollPillVariant(gChances, auxNat, useFire);
 		if (bpVar.Grade >= 2) brewedHighGrade = true;
 		bp.initPillVariant(bonusPillID, bpVar.Grade, bpVar.PotencyPct, bpVar.AuxNature, cImpID);
-		stash.add(bp);
+		outputs.push(bp);
 		bonusDelivered = true;
 		createdCards.push(::Wuxia.Alchemy.buildPillShowcaseCard(bp, true));
 		if (bonusPillID == formula.PillID)
@@ -1640,6 +1743,7 @@ if (!("Alchemy" in ::Wuxia))
 			bonusMsg = " 鼎内余韵凝丹，额外伴生 1 枚「" + bp.getName() + "」（药效" + bpVar.PotencyPct + "%）！";
 	}
 
+	if (!this.deliverBrew(_o, outputs)) return { Ok = false, Reason = "行囊或药柜已变，本炉未扣款。请重新核对药材。" };
 	if (brewedHighGrade && ::Wuxia.Alchemy.hasWorldFlags())
 		::World.Flags.set("wx_brewed_high_pill", true);
 	::Wuxia.Alchemy.recordWorkshopCraft();
@@ -1651,6 +1755,8 @@ if (!("Alchemy" in ::Wuxia))
 	local newlyRecorded = ::Wuxia.Alchemy.discoverFormula(formula.ID);
 	local discNote = newlyRecorded ? (" 【新录丹方】《" + preview.PillName + "》配伍法度已载入《丹经手札》！") : "";
 	local firePrefix = ("FireTitle" in preview) ? ("【" + preview.FireTitle + "】") : "";
+	if (_o.Free && newlyRecorded)
+		firePrefix = (("Mutation" in preview && preview.Mutation) ? "【阴阳逆命 · 奇丹降世】" : "【新悟丹方】") + firePrefix;
 
 	return {
 		Ok                    = true,
@@ -1671,13 +1777,14 @@ if (!("Alchemy" in ::Wuxia))
 	};
 };
 
-// Match `[junKey, aux1Key, aux2Key]` against all 50 Bagua Cauldron Formulas (preferring undiscovered formulas & PreferredAuxNatures!)
+// The free cauldron prefers undiscovered recipes, then potency and affinity.
 ::Wuxia.Alchemy.matchBestFormulaForFreeBrew <- function( _slotKeys, _ingMap = null, _legacyAux2Nat = null, _legacyTotalPot = 0 )
 {
 	local jun = null;
 	local auxCount = 0;
 	local totalPot = 0;
 	local auxNatures = [];
+	local auxMetas = [];
 
 	if (typeof _slotKeys == "string")
 	{
@@ -1702,7 +1809,9 @@ if (!("Alchemy" in ::Wuxia))
 			auxCount += 1;
 			totalPot += _ingMap[ak].Potency;
 			auxNatures.push(_ingMap[ak].Nature);
+			auxMetas.push(_ingMap[ak]);
 		}
+		totalPot += this.evaluateSixMeridianSynergy(jun, auxMetas).PotencyBonus;
 	}
 	if (auxCount < 1) return null;
 
@@ -1742,25 +1851,11 @@ if (!("Alchemy" in ::Wuxia))
 	return bestF;
 };
 
-// Free-Exploration Brew (`自由投药 · 盲投试丹`):
-// - If `[jun, aux1, aux2]` matches a true formula -> brews that pill AND permanently records the formula in《丹经手札》!
-// - If no exact formula matches -> refines a basic nature-aligned remedy pill (never destroys rare materials empty-handed) + gives Wuxia Cauldron Insight!
-::Wuxia.Alchemy.executeFreeBrew <- function( _slotKeys, _fireMode = "balanced" )
+// Resolve experimentation without changing the cabinet, wallet or recipe book.
+::Wuxia.Alchemy.previewFreeBrew <- function( _slotKeys, ingMap, _mastery, _money, useFire )
 {
-	if (!("World" in getroottable()) || ::World == null || !("Assets" in ::World) || ::World.Assets == null)
-		return { Ok = false, Reason = "当前仅可在大地图行军、营帐或城镇中开炉试丹。" };
-
-	local stash = ::World.Assets.getStash();
-	if (stash == null)
-		return { Ok = false, Reason = "无法访问战团仓库。" };
-
 	if (_slotKeys == null || _slotKeys.len() == 0 || _slotKeys[0] == null || _slotKeys[0] == "")
 		return { Ok = false, Reason = "请先在【君药主引】鼎位投入 1 味主药。" };
-
-	local useFire = (_fireMode != null && "FireModes" in ::Wuxia.Config.Alchemy && (_fireMode in ::Wuxia.Config.Alchemy.FireModes)) ? _fireMode : "balanced";
-	local ingList = ::Wuxia.Alchemy.getUnifiedIngredients(stash);
-	local ingMap = {};
-	foreach (e in ingList) ingMap[e.Key] <- e;
 
 	local junKey = _slotKeys[0];
 	if (!(junKey in ingMap))
@@ -1794,62 +1889,25 @@ if (!("Alchemy" in ::Wuxia))
 	local syn = ::Wuxia.Alchemy.evaluateSixMeridianSynergy(jun, auxMetas, useFire, 0);
 	totalPot += syn.PotencyBonus;
 
-	// Priority 0: Hidden Yin-Yang Reverse-Fate Mutation (`阴阳逆命奇丹`)!
+	// Incompatible ingredients can still make a regular recipe. Lack of money
+	// or storage must never silently downgrade a valid reverse-fate recipe.
 	if (syn.MutationFormulaID != "")
 	{
-		local prevMut = ::Wuxia.Alchemy.WX_ForceNoTribulation <- true;
-		local mutRes = null;
-		try { mutRes = ::Wuxia.Alchemy.executeBrew(syn.MutationFormulaID, _slotKeys, useFire); }
-		catch (mErr) { delete ::Wuxia.Alchemy.WX_ForceNoTribulation; throw mErr; }
-		delete ::Wuxia.Alchemy.WX_ForceNoTribulation;
-		if (mutRes != null && mutRes.Ok)
+		local special = this.previewBrew(syn.MutationFormulaID, _slotKeys, ingMap, _mastery, _money, useFire);
+		if ("IngredientsReady" in special && special.IngredientsReady)
 		{
-			mutRes.Message = "【阴阳逆命 · 奇丹降世！】大妖内丹镇压水火相克、武火九转合道——竟逆炼出绝世奇丹「" + mutRes.PillName + "」并载入《丹经手札》！";
-			return mutRes;
+			special.MatchedID <- syn.MutationFormulaID;
+			special.Mutation <- true;
+			special.TribulationPct = 0;
+			return special;
 		}
 	}
-
-	// Check if an exact formula matches (including Boss Neidan signature formulas like `f_zhuyin_lunzhuan`!)
-	local matched = ::Wuxia.Alchemy.matchBestFormulaForFreeBrew(_slotKeys, ingMap);
-	if (matched != null)
+	local best = this.matchBestFormulaForFreeBrew(_slotKeys, ingMap);
+	if (best != null)
 	{
-		local wasUndiscovered = !::Wuxia.Alchemy.isFormulaDiscovered(matched.ID);
-		local res = ::Wuxia.Alchemy.executeBrew(matched.ID, _slotKeys, useFire);
-		if (res.Ok && wasUndiscovered && !("IsTribulation" in res && res.IsTribulation))
-		{
-			res.DiscoveredFormulaID <- matched.ID;
-			res.DiscoveredFormulaName <- res.PillName;
-			res.Message = "【新悟丹方！】炉生瑞霭，你自君臣药变间悟透《" + res.PillName + "》秘传古方并永久载入《丹经手札》——" + res.Message;
-		}
-		return res;
-	}
-
-	// No exact formula matched -> produce 1 basic nature remedy + Cauldron Insight hint!
-	local inputCards = ::Wuxia.Alchemy.collectSlotInputCards(_slotKeys, ingMap);
-	local mastery = ::Wuxia.Alchemy.getAlchemistMastery();
-	local trialCost = ::Math.max(80, ::Math.floor((90 + totalPot * 28) * mastery.CostMult));
-	if (::World.Assets.getMoney() < trialCost)
-		return { Ok = false, Reason = "试炉炭火纹银不足（需 " + trialCost + " 两）。" };
-
-	local cabSim = {};
-	local slotsFreed = 0;
-	for (local kIdx = 0; kIdx < _slotKeys.len(); kIdx = ++kIdx)
-	{
-		local kk = _slotKeys[kIdx];
-		if (kk == null || kk == "") continue;
-		if (!(kk in cabSim)) cabSim[kk] <- ::Wuxia.Alchemy.Cabinet.getCount(kk);
-		if (cabSim[kk] > 0) cabSim[kk] -= 1;
-		else slotsFreed += 1;
-	}
-	if (stash.getNumberOfEmptySlots() + slotsFreed < 1)
-		return { Ok = false, Reason = "战团仓库空位不足（至少需留 1 格空位盛放试炼药散）。" };
-
-	::World.Assets.addMoney(-trialCost);
-	for (local ci = 0; ci < _slotKeys.len(); ci = ++ci)
-	{
-		local ck = _slotKeys[ci];
-		if (ck != null && ck != "")
-			::Wuxia.Alchemy.consumeOneIngredient(ck, stash);
+		local chosen = this.previewBrew(best.ID, _slotKeys, ingMap, _mastery, _money, useFire);
+		chosen.MatchedID <- best.ID;
+		return chosen;
 	}
 
 	local fallbackPillID = "wx_pill_huoluo";
@@ -1857,11 +1915,30 @@ if (!("Alchemy" in ::Wuxia))
 	else if (jun.Nature == "spirit") fallbackPillID = "wx_pill_huxin";
 	else if (jun.Nature == "yang") fallbackPillID = "wx_pill_longhu";
 
-	local auxNat = ::Wuxia.Alchemy.resolveDominantAuxNature(_slotKeys, ingMap);
-	local fbCoreID = (jun.Kind == "core") ? (jun.SubID != "" ? jun.SubID : jun.Key.slice(5)) : "";
+	local auxNat = this.resolveDominantAuxNature(_slotKeys, ingMap);
+	local kind = ::Wuxia.Config.Pills[fallbackPillID].Kind;
+	local ax = this.getAuxEffectPreviewLine(auxNat, kind);
+	local imp = jun.Kind == "core" ? this.getCoreImprintPreview(jun.SubID != "" ? jun.SubID : jun.Key, kind) : null;
+	local fee = ::Math.max(80, ::Math.floor((90 + totalPot * 28) * _mastery.CostMult)).tointeger();
+	return {
+		Ok = _money >= fee, Reason = _money >= fee ? "" : "试炉纹银不足（需 " + fee + " 两）。",
+		MatchedID = "", PillID = fallbackPillID, CurrentPotency = totalPot, BaseYield = 1,
+		DoubleChance = 0, GradeChances = [100, 0, 0], TribulationPct = 0, FireMode = useFire,
+		RelationLabel = syn.RelationLabel, SilverCost = fee, AuxCount = auxCount,
+		AuxNature = auxNat, AuxTitle = ax.Title, AuxDesc = ax.Desc, AuxColor = ax.Color,
+		CoreImprintID = imp != null ? imp.CoreID : "", CoreImprintTitle = imp != null ? imp.Title : "",
+		CoreImprintDesc = imp != null ? imp.Desc : "", CoreImprintColor = imp != null ? imp.Color : ""
+	};
+};
+
+::Wuxia.Alchemy.finishTrialRemedy <- function( _o )
+{
+	local pv = _o.Preview, totalPot = pv.CurrentPotency, auxCount = pv.AuxCount;
+	local trialCost = pv.SilverCost, fallbackPillID = pv.PillID, jun = _o.Map[_o.Keys[0]];
+	local inputCards = this.collectSlotInputCards(_o.Keys, _o.Map);
 	local p = ::new("scripts/items/misc/wx_pill_item");
-	p.initPillVariant(fallbackPillID, 1, 96, auxNat, fbCoreID);
-	stash.add(p);
+	p.initPillVariant(fallbackPillID, 1, 96, pv.AuxNature, pv.CoreImprintID);
+	if (!this.deliverBrew(_o, [p])) return { Ok = false, Reason = "行囊或药柜已变，本炉未扣款。请重新核对药材。" };
 	::Wuxia.Alchemy.recordWorkshopCraft();
 
 	// Find closest undiscovered formula for `jun.Nature` to provide non-spoiler Wuxia alchemy insight

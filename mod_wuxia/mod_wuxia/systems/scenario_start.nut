@@ -35,4 +35,15 @@
 	::World.State.m.Player = ::World.spawnEntity("scripts/entity/world/player_party", spawnTile.Coords.X, spawnTile.Coords.Y);
 	::World.Assets.updateLook(1);
 	::World.getCamera().setPos(::World.State.m.Player.getPos());
+
+	// The engine starts campaigns with both pauses set. Vanilla releases the
+	// automatic one when its intro closes. These origins have no intro event.
+	// Leave manual pause intact, and never release a menu or event's pause.
+	local state = ::World.State;
+	if (state.m.CampaignSettings != null && state.m.IsGamePaused && state.m.IsGameAutoPaused
+		&& !state.getMenuStack().hasBacksteps() && !state.m.EventScreen.isVisible() && !state.m.EventScreen.isAnimating())
+	{
+		state.setAutoPause(false);
+		state.setWorldmapMusic(false);
+	}
 };

@@ -95,6 +95,21 @@ this.wx_manual_item <- this.inherit("scripts/items/item", {
 					text = "[color=#3a3052][b]适配兵刃：[/b][/color][color=#6e3400][b]" + wStr + "[/b][/color]"
 				});
 			}
+			if (def.Category == "waigong")
+			{
+				local names = "";
+				foreach (pupil in ::Wuxia.Teamwork.pupils())
+				{
+					if (!::Wuxia.Teamwork.fitsPupil(pupil, def)) continue;
+					local name = pupil.bro.getName();
+					if (name.find("[") != null || name.find("<") != null) continue;
+					if (names != "") names += "、";
+					names += name;
+					if (names.len() > 30) break;
+				}
+				if (names != "") ret.push({ id = 19, type = "text", icon = "ui/icons/melee_skill.png",
+					text = "[color=#0b4a1e][b]兵器相合，外功位空着[/b][/color]　" + names });
+			}
 			local tierCols = ["#3a3052", "#0b4a1e", "#7c1414"];
 			for (local i = 0; i < def.Levels.len(); i = ++i)
 			{

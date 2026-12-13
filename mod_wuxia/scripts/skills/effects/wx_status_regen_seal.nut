@@ -13,8 +13,8 @@ this.wx_status_regen_seal <- this.inherit("scripts/skills/skill", {
 		this.m.ID = "effects.wx_status_regen_seal";
 		this.m.Name = "断续封生";
 		this.m.Description = "钦原奇毒深入骨髓，彻底截断血肉自愈生机与血契复生，每回合初无法再生恢复气血。";
-		this.m.Icon = "skills/wx_status_poison_dart.png";
-		this.m.IconMini = "status_effect_54_mini";
+		this.m.Icon = "skills/wx_seal_regen_seal.png";
+		this.m.IconMini = "wx_seal_regen_seal_mini";
 		this.m.Type = this.Const.SkillType.StatusEffect;
 		this.m.Order = this.Const.SkillOrder.Last;
 		this.m.IsActive = false;

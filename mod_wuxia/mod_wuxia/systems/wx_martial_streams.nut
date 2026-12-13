@@ -411,12 +411,41 @@
 // Four-Meridian (`内 · 外 · 轻 · 横`) Chemical Reactions (Zero Stat Inflation!)
 // ============================================================================
 
+// The ordinary martial container exists before the first action. The combo
+// effect may be absent or awaiting insertion when somebody stands still.
+::Wuxia.Streams.restoreMeridianQi <- function( _user, _amount, _reason )
+{
+	local before = _user.getFatigue();
+	::Wuxia.CombatRules.restoreQi(_user, _amount);
+	local gained = before - _user.getFatigue();
+	if (gained > 0 && ::Wuxia.TileField.isLiveTactical() && ::Wuxia.isOnMap(_user)
+		&& _user.isPlayerControlled() && _user.getTile().IsVisibleForPlayer
+		&& "EventLog" in ::Tactical && ::Tactical.EventLog != null)
+		::Tactical.EventLog.log("【" + _reason + "】" + _user.getName() + "回气 " + gained + " 点。");
+};
+
+::Wuxia.Streams.meridianHint <- function( _user )
+{
+	local elem = ::Wuxia.TileField.getPrimaryNeigongElement(_user);
+	local text = "";
+	if (elem == "evil") text = "邪脉命中流血或身中暗器剧毒的敌人，对方存活时回气至多 5 点。";
+	else if (elem == "yang") text = "阳脉融冰回气至多 5 点，焚毒泽为焦土。平时命中可再损 10 点身甲。";
+	else if (elem == "yin") text = "阴脉灭焦土回气至多 6 点，平时命中活敌可散去 6 点内息。";
+	else if (elem == "harmony") text = "调和心法命中可回气至多 3 点。";
+	else return "";
+	local c = _user.getSkills().getSkillByID("special.wx_martial_container");
+	if (c == null) return "";
+	local left = ::Math.max(0, 2 - c.m.WX_MeridianUses);
+	return text + (left == 0 ? "本轮已用尽。" : "本轮还可触发 " + left + " 次。");
+};
+
 ::Wuxia.Streams.triggerFourMeridianReaction <- function( _user, _target, _targetTile, _hit )
 {
 	if (_user == null || !_user.isAlive()) return "";
 	local elem = ::Wuxia.TileField.getPrimaryNeigongElement(_user);
-	local st = ::Wuxia.Streams.getState(_user);
-	if (st != null && st.m.ReactionsUsed >= 2) return "";
+	if (elem != "yang" && elem != "yin" && elem != "evil" && elem != "harmony") return "";
+	local c = _user.getSkills().getSkillByID("special.wx_martial_container");
+	if (c == null || c.m.WX_MeridianUses >= 2) return "";
 
 	// 1. Yang Neigong × Strike: Melts frost, cauterizes mire, and chars +10 armor
 	if (elem == "yang" && _targetTile != null)
@@ -424,14 +453,14 @@
 		if (::Wuxia.TileField.hasField(_targetTile, "abyss_frost"))
 		{
 			::Wuxia.TileField.removeField(_targetTile);
-			::Wuxia.CombatRules.restoreQi(_user, 5);
-			if (st != null) st.m.ReactionsUsed += 1;
+			::Wuxia.Streams.restoreMeridianQi(_user, 5, "阳脉融冰");
+			++c.m.WX_MeridianUses;
 			return "yang_melt_frost";
 		}
 		if (::Wuxia.TileField.hasField(_targetTile, "bitter_mire"))
 		{
 			::Wuxia.TileField.setField(_targetTile, "drought_scorch", 2, _user);
-			if (st != null) st.m.ReactionsUsed += 1;
+			++c.m.WX_MeridianUses;
 			return "yang_cauterize_mire";
 		}
 		if (_hit && _target != null && _target.isAlive() && ::Wuxia.hasMember(_target, "getItems") && _target.getItems() != null)
@@ -440,7 +469,7 @@
 			if (bArm != null && bArm.getArmor() > 0)
 			{
 				bArm.setArmor(::Math.max(0, bArm.getArmor() - 10));
-				if (st != null) st.m.ReactionsUsed += 1;
+				++c.m.WX_MeridianUses;
 				return "yang_armor_sear";
 			}
 		}
@@ -451,14 +480,14 @@
 		if (_targetTile != null && ::Wuxia.TileField.hasField(_targetTile, "drought_scorch"))
 		{
 			::Wuxia.TileField.removeField(_targetTile);
-			::Wuxia.CombatRules.restoreQi(_user, 6);
-			if (st != null) st.m.ReactionsUsed += 1;
+			::Wuxia.Streams.restoreMeridianQi(_user, 6, "阴脉灭火");
+			++c.m.WX_MeridianUses;
 			return "yin_quench_scorch";
 		}
 		if (_hit && _target != null && _target.isAlive() && !::Wuxia.CombatRules.isUndeadOrConstruct(_target))
 		{
 			::Wuxia.CombatRules.spendQi(_target, 6);
-			if (st != null) st.m.ReactionsUsed += 1;
+			++c.m.WX_MeridianUses;
 			return "yin_chill_qi";
 		}
 	}
@@ -468,16 +497,16 @@
 		local tsk = _target.getSkills();
 		if (tsk.hasSkill("effects.bleeding") || tsk.hasSkill("effects.wx_status_poison_dart"))
 		{
-			::Wuxia.CombatRules.restoreQi(_user, 5);
-			if (st != null) st.m.ReactionsUsed += 1;
+			::Wuxia.Streams.restoreMeridianQi(_user, 5, "邪脉引气");
+			++c.m.WX_MeridianUses;
 			return "evil_siphon_qi";
 		}
 	}
 	// 4. Harmony / Balanced Neigong: Restores 3 Qi steadiness on solid hit
 	else if (elem == "harmony" && _hit)
 	{
-		::Wuxia.CombatRules.restoreQi(_user, 3);
-		if (st != null) st.m.ReactionsUsed += 1;
+		::Wuxia.Streams.restoreMeridianQi(_user, 3, "调和回气");
+		++c.m.WX_MeridianUses;
 		return "harmony_calm_qi";
 	}
 	return "";

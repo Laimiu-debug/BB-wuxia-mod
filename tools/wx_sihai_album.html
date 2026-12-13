@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>山海武侠 · 四海同行</title>
+<style>
+*{box-sizing:border-box}
+:root{--yellow:#edc26f;--line:#715438;--light:#efd8aa;--dim:#bca37a}
+body{margin:0;background:#191310;color:var(--light);font:16px/1.65 "Microsoft YaHei",sans-serif;min-height:100svh;background-image:radial-gradient(ellipse at 50% -10%,#4d3722,transparent 72%),repeating-linear-gradient(177deg,#271d1580 0,#271d1580 1px,#1c130f60 2px,#1c130f60 5px)}
+button,select{font:inherit;cursor:pointer;color:inherit;background:none;border:0}
+button:focus-visible,select:focus-visible,audio:focus-visible{outline:2px solid #f4c677;outline-offset:2px}
+button:hover{color:#fff4cb;background-color:#f6c47610}
+button[aria-pressed=true]{color:#ffdb87;background-color:#bb792829;box-shadow:inset 0 0 0 1px #a27a41}
+main{max-width:1440px;margin:auto;padding:0 clamp(14px,3vw,42px)}
+header,nav,footer,.name,.stage,.player,.people,.btab{display:flex;align-items:center}
+header{justify-content:space-between;border-bottom:3px double #886338;padding:15px 0 12px;flex-wrap:wrap;gap:9px}
+.name img{width:39px;margin-right:14px}
+.name b,h1,h2,figcaption{font-family:"STKaiti","KaiTi","STSong","SimSun",serif;font-weight:700}
+.name b{font-size:22px;color:#ffe6b4;letter-spacing:.13em}
+.name span{font-size:14px;letter-spacing:.22em;color:#d6b783;margin-left:1em;border-left:1px solid #806240;padding-left:1em}
+nav{gap:.4em}
+nav button{padding:6px 1.1em;letter-spacing:.08em;border-radius:1px}
+section{display:grid;grid-template-columns:minmax(0,1fr) clamp(285px,23vw,335px);gap:20px;align-items:stretch;margin:18px 0}
+.stage{justify-content:center;min-width:0;background:#120d09a8;border:1px solid #69482a;outline:1px solid #0c0906;box-shadow:inset 0 0 18px 6px #0c0906c9;padding:10px;position:relative}
+.shot{cursor:zoom-in;display:block;max-width:100%;width:100%;height:100%;position:relative}
+.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;margin:auto}
+aside{min-height:max(580px,calc(100svh - 209px));padding:22px 18px;box-shadow:inset 0 0 24px #190e06,0 2px 4px #0e0806;background:#251a12;border:1px solid #715130}
+h1,h2,p,figure{margin:0}
+h1{font-size:26px;letter-spacing:2px;color:var(--yellow);line-height:1.35}
+h2{font-size:22px;color:#f4bb63}
+p{font-size:14px;margin:10px 0 14px;color:#e3cda9}
+small{display:block;color:var(--dim);font-size:13px;line-height:1.6}
+.list{border-top:1px solid var(--line);margin:14px 0}
+.list button{padding:5px 8px;display:flex;align-items:center;width:100%;text-align:left;border-bottom:1px solid #513c28;gap:12px}
+.list button img{width:30px;height:30px}
+.list.cast button img{width:38px;height:38px;border:1px solid #815d36}
+.list.cast span{margin-left:auto;color:#c1a47a;font-size:13px}
+.land{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 9px}
+.land button{padding:2px;position:relative}
+.land img{display:block;width:100%}
+.land span{position:absolute;bottom:3px;left:3px;font-size:13px;background:#130c08d9;color:#fae4b5;padding:1px 11px 1px 9px}
+.btab{margin:20px 0 30px;gap:10px}
+.btab button{flex:1;border:1px solid #87603a;padding:7px;}
+.scouts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.scouts img{display:block;max-width:100%;margin:auto;width:46px}
+.people{align-items:start;gap:14px;margin:10px 8px}
+figure{flex:1;min-width:0}
+figure img{display:block;width:100%;border:2px solid #866236}
+figcaption{font-size:20px;letter-spacing:.08em;color:#efc375;text-align:center;line-height:2.6}
+.paper{background-color:#ecdbba;background-image:var(--paper);background-size:100% auto;box-shadow:inset 0 0 18px #95683b;color:#4f2d19;padding:1em 1.5em;font:18px/1.85 "STSong","SimSun",serif;margin:2px 8px 15px;text-indent:2em}
+.results{width:100%;margin:0 4px}
+.results button{display:block;width:100%;padding:5px;margin:0 0 9px}
+.outcome{overflow:hidden;display:block;position:relative;width:100%;aspect-ratio:1024/80}
+.outcome img{display:block;position:absolute;left:0;width:100%;height:auto}
+.caption{display:flex;justify-content:space-between;font-size:15px;color:#d8ba89;line-height:2.1}
+.tunes{display:flex;flex-wrap:wrap;gap:7px}
+.tunes button{font-size:14px;border:1px solid #65462d;padding:7px 12px}
+footer{padding:11px 0 20px;border-top:3px double #886338;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.player{gap:14px;flex:1;min-width:min(100%,550px)}
+label{color:var(--dim);font-size:14px}
+select{cursor:pointer;background:#281a10;color:#ffd986;border:1px solid #8f683d;padding:6px 26px 6px 12px;max-width:210px}
+audio{width:340px;max-width:100%;height:40px;accent-color:#d6a045}
+footer button,dialog button{border:1px solid #815d32;background:#51331c;padding:6px 16px;color:#ffda96;line-height:1.65}
+dialog{background:#18120d;border:1px solid #826238;max-width:98vw;max-height:98vh;padding:10px}
+dialog::backdrop{background-color:#100a07ef}
+dialog img{display:block;width:auto;height:auto;max-width:none;max-height:none}
+dialog{overflow:auto;overscroll-behavior:contain}
+dialog button{position:sticky;left:36%;bottom:0;z-index:1}
+dialog button{margin:10px auto 0;display:block}
+@media(max-width:880px){section{display:flex;flex-direction:column;gap:12px;margin:12px 0}.stage{min-height:0}.shot{height:auto}.shot img{position:static;max-height:65vh}aside{min-height:0;padding:14px}.list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.list button{font-size:14px;gap:4px}.list button img{width:24px;height:24px}.list.cast span{display:none}.scouts{grid-template-columns:repeat(8,1fr)}nav{width:100%;justify-content:space-between}nav button{font-size:14px;padding:6px}.player{flex-wrap:wrap}.land{grid-template-columns:repeat(2,1fr)}.land span{font-size:12px;padding:0 4px}.people{gap:5px;margin:0}.caption,small{font-size:12px}figcaption{font-size:16px}.paper{font-size:16px;padding:.7em}header{padding-top:8px}.name img{width:30px}.name b{font-size:18px}.name span{font-size:14px}.stage{padding:5px}}
+@media(max-width:470px){.list{grid-template-columns:1fr 1fr}.list button{font-size:13px}nav button{font-size:13px;padding:5px 3px}.player{gap:6px}audio{width:100%}select{max-width:160px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="name"><img id="seal" alt=""><b>山海武侠</b><span>四海同行</span></div>
+<nav id="tabs" aria-label="画册篇目"></nav></header>
+<section><div class="stage" id="stage"></div><aside><h1 id="heading"></h1><p id="caption"></p><div id="menu"></div><small id="hint"></small></aside></section>
+<footer>
+<div class="player"><label for="tracks">曲目</label><select id="tracks"></select><audio id="audio" controls preload="metadata"></audio><button id="sample">一分钟试听</button></div>
+<small>界面为离线排版示例，人物和战报采用示例数据。</small>
+</footer>
+</main>
+<dialog id="zoom"><img id="full" alt=""><button onclick="document.getElementById('zoom').close()">合上画页</button></dialog>
+<script>
+'use strict';
+const A=/*WX_ALBUM*/null;
+
+const id=s=>document.getElementById(s),stage=id('stage'),menu=id('menu'),audio=id('audio'),tracks=id('tracks');
+function el(host,tag,txt='',cls=''){const o=document.createElement(tag);o.textContent=txt;if(cls)o.className=cls;host.append(o);return o;}
+function img(host,src,alt=''){const node=el(host,'img');node.src=src;node.alt=alt;return node;}
+function btn(host,name,handler,on,cls){const b=el(host,'button',name,cls);b.type='button';b.onclick=handler;if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;}
+let current=-1;
+document.documentElement.style.setProperty('--paper','url("'+A.paper+'")');
+id('seal').src=A.ink;
+A.tunes.forEach((t,i)=>{el(tracks,'option',t[0]).value=i;});
+function play(i,start){
+ const carry=start===true || !audio.paused;
+ if(i!==current){audio.src=A.tunes[i][1];current=i;tracks.value=i;}
+ if(carry)audio.play().catch(e=>{if(e.name!=='AbortError')id('hint').textContent='请点下方播放键试听。';});
+ document.querySelectorAll('[data-tune]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.tune)===i)));
+}
+tracks.onchange=()=>play(Number(tracks.value),true);
+id('sample').onclick=()=>play(7,true);
+function intro(title,detail,hint){
+ id('heading').textContent=title;id('caption').textContent=detail;id('hint').textContent=hint;
+}
+function choose(list,i){Array.from(list.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));}
+function scenes(){
+ const list=el(menu,'div','','list');
+ function draw(i){
+    const [name,desc,cue,src]=A.scenes[i];
+    intro(name,desc,'点画面放大。曲目可单独换选。');
+    stage.replaceChildren();choose(list,i);
+    const b=btn(stage,'',()=>{id('full').src=src;id('full').alt=name;id('zoom').showModal();id('zoom').scrollTo(0,0);},undefined,'shot');
+    img(b,src,name);b.setAttribute('aria-label','放大'+name);play(cue);
+ }
+ A.scenes.forEach(([name],i)=>{const b=btn(list,'',()=>draw(i));img(b,A.seals[i]);b.append(name);});
+ draw(0);
+}
+function landscape(){
+ intro('昼夜山河','十八处地貌，各有日景与夜景。点一处可以单独换时辰。','下方的曲目可随时切换。');
+ const buttons=el(menu,'div','','btab'), field=el(stage,'div','','land');
+ function fill(n){
+    choose(buttons,n);field.replaceChildren();
+    A.land.forEach(t=>{
+      const b=btn(field,'',()=>{flip();choose(buttons,-1);}),art=img(b,t[1+n]);el(b,'span',t[0]);let m=n;
+      b.setAttribute('aria-label','切换'+t[0]+'的昼夜');b.setAttribute('aria-pressed',String(!!m));
+      function flip(){m=1-m;art.src=t[1+m];b.setAttribute('aria-pressed',String(!!m));}
+    });
+ }
+ btn(buttons,'日景',()=>fill(0));btn(buttons,'夜景',()=>fill(1));fill(0);
+ el(menu,'h2','哨探所见');el(menu,'p','绿林、乡勇、官军与塞外马贼的十六枚小像。');
+ const faces=el(menu,'div','','scouts');A.scouts.forEach(src=>img(faces,src));
+ play(1);
+}
+function cast(){
+ const list=el(menu,'div','','list cast');
+ function draw(i){
+    const p=A.cast[i];choose(list,i);stage.replaceChildren();
+    intro(p.name+' · '+p.title,p.group+'　'+p.role+'　'+p.cost+' 两安家银','同行一战，酒肆再叙。点姓名看其他人的来处。');
+    const book=el(stage,'div'),group=el(book,'div','','people');
+    for(const [src,title] of [[p.man,p.group],[p.art,p.story]]){
+      const f=el(group,'figure');img(f,src,title);el(f,'figcaption',title);
+    }
+    el(book,'div',p.ask,'paper');id('hint').textContent='“'+p.say+'”';
+ }
+ A.cast.forEach((p,i)=>{const b=btn(list,'',()=>draw(i));img(b,p.man);b.append(p.name);el(b,'span',p.role);});
+ draw(0);play(0);
+}
+function returns(){
+ intro('战后四景','选一幅战报听它的尾声。胜负一样，回来的人不同，渡口的灯火也就不同。','原声可在下方单独选择。最后一项是行功、换货与同袍传艺的音效。');
+ const res=el(stage,'div','','results');
+ const rows=['无损取胜','带伤归来','折损同伴','败退'];
+ rows.forEach((title,i)=>{
+    const b=btn(res,'',()=>play(3+i,true),false);
+    b.dataset.tune=i+3;
+    const cap=el(b,'span','','caption');el(cap,'span',title);el(cap,'span','《'+A.tunes[i+3][0]+'》');
+    const strip=el(b,'span','','outcome');img(strip,A.battle).style.top=(-112.5*i)+'%';
+ });
+ el(menu,'h2','江湖余音');
+ const links=el(menu,'div','','tunes');
+ for(const [t,i] of [['云海同舟',0],['风起渡头',1],['千骑过关',2],['行功与故交',8]])btn(links,t,()=>play(i,true),false).dataset.tune=i;
+ play(3);
+}
+function openPart(i){choose(id('tabs'),i);stage.replaceChildren();menu.replaceChildren();[scenes,landscape,cast,returns][i]();}
+['江湖一程','昼夜山河','六路来客','战后四景'].forEach((t,i)=>btn(id('tabs'),t,()=>openPart(i)));
+openPart(0);
+</script>
+</body>
+</html>

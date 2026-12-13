@@ -34,6 +34,36 @@
 	return false;
 };
 
+// Pre-fix anatomists and dancers could receive a mobility/misc book in
+// slot 1. Read current level only after the player is fully deserialized.
+// Keep the best learned progress, spend no grace and never displace a book.
+::Wuxia.Slots.restoreMisplacedStarter <- function( _actor, _c )
+{
+	local slots = _c.m.Slots, old = slots[1], mid = old.ManualID;
+	if (mid != "wx_manual_jianbu" && mid != "wx_manual_xiushou") return false;
+	local def = this.getManualDef(mid);
+	if (def == null || this.isCategoryAllowedInSlot(1, def.Category) || old.Tier <= 0) return false;
+	_c.ensureSlotsRegisteredInLearned();
+	local saved = _c.getLearnedEntry(mid);
+	if (saved == null) return false;
+	old.ManualID = null;
+	old.Tier = 0;
+	old.Exp = 0;
+	old.IsFragment = false;
+	local idx = def.Category == "qinggong" ? 2 : 3;
+	foreach (i, sl in slots)
+		if (sl.ManualID == mid) { idx = i; break; }
+	local to = slots[idx];
+	if (to.ManualID == mid || (to.ManualID == null && this.canEquipManual(_actor, idx, mid, saved.IsFragment).Ok))
+	{
+		to.ManualID = mid;
+		to.Tier = saved.Tier;
+		to.Exp = saved.Exp;
+		to.IsFragment = saved.IsFragment;
+	}
+	return true;
+};
+
 // Older campaigns can carry a third internal or movement manual. Keep its saved
 // mastery intact and let it reactivate when one of the earlier slots is replaced.
 ::Wuxia.Slots.getPracticedDef <- function( _container, _slot )
@@ -74,7 +104,7 @@
 	return false;
 };
 
-::Wuxia.Slots.hasNeigongConflict <- function( _actor )
+::Wuxia.Slots.hasNeigongConflict <- function( _actor, _prospective = null )
 {
 	local c = ::Wuxia.Slots.getContainer(_actor);
 	if (c == null) return false;
@@ -98,6 +128,12 @@
 		}
 	}
 
+	if (_prospective != null && _prospective.Category == "neigong")
+	{
+		if (_prospective.Element != null) elements.push(_prospective.Element);
+		local flags = _prospective.Levels[0].Flags;
+		if ("HarmonizeConflict" in flags && flags.HarmonizeConflict) hasHarmonize = true;
+	}
 	if (hasHarmonize || elements.len() <= 1) return false;
 
 	local hasYang = false;
@@ -643,49 +679,99 @@
 	return out;
 };
 
+// A missing field in a short legacy record is different from an intentional
+// empty slot. Never turn an unknown or unavailable book into an unequip.
+::Wuxia.Slots.currentLoadout <- function( _c )
+{
+	local joined = "";
+	foreach (i, slot in _c.m.Slots)
+	{
+		if (i > 0) joined += "|";
+		if (slot.ManualID != null && slot.Tier > 0) joined += slot.ManualID;
+	}
+	return joined;
+};
+
+::Wuxia.Slots.checkLoadout <- function( _actor, _c, _raw )
+{
+	local plan = { manualIDs = [null, null, null, null, null, null, null],
+		manualNames = [], warning = "", removes = [], count = 0 };
+	if (_raw == "") return plan;
+	local parts = ::Wuxia.Slots.splitPipe(_raw);
+	if (_c == null || parts.len() == 0 || parts.len() > 7 || _c.m.Slots.len() != 7)
+	{
+		plan.warning = "穴位记录不完整，请重新存入方案。";
+		return plan;
+	}
+
+	local seen = {}, ng = 0, qg = 0, present = 0;
+	foreach (i, slot in _c.m.Slots)
+	{
+		local unlocked = ::Wuxia.Slots.isSlotUnlocked(_actor, i);
+		local id = i < parts.len() ? parts[i] : null;
+		if (id != null && id != "") ++present;
+		if (!unlocked && id != null && id != "")
+		{
+			plan.warning = "需达到 " + ::Wuxia.Config.SlotLayout[i].UnlockLevel + " 级才能启用此方案。";
+			break;
+		}
+		if (!unlocked || id == null) id = slot.ManualID;
+		if (id == "") id = null;
+		plan.manualIDs[i] = id;
+		if (slot.ManualID != null && slot.ManualID != id)
+		{
+			local old = ::Wuxia.Slots.getManualDef(slot.ManualID);
+			plan.removes.push(old == null ? "旧功法" : old.Name);
+		}
+		if (id == null) continue;
+		local def = ::Wuxia.Slots.getManualDef(id);
+		if (def == null) plan.warning = "第 " + (i + 1) + " 穴的旧功法已无法识别。";
+		else if (!(id in _c.m.LearnedManuals) || _c.m.LearnedManuals[id].Tier < 1)
+			plan.warning = "尚未习得《" + def.Name + "》。";
+		else if (id in seen) plan.warning = "《" + def.Name + "》重复装配。";
+		else if (!::Wuxia.Slots.isCategoryAllowedInSlot(i, def.Category))
+			plan.warning = "《" + def.Name + "》不适合第 " + (i + 1) + " 穴。";
+		else if ((def.Category == "neigong" && ++ng > 2) || (def.Category == "qinggong" && ++qg > 2))
+			plan.warning = "一人至多兼修两门内功、两门轻功。";
+		if (plan.warning != "") break;
+		seen[id] <- true;
+		plan.manualNames.push(def.Name);
+		++plan.count;
+	}
+	if (plan.warning == "" && present == 0) plan.warning = "方案中没有功法，请先装配再存入。";
+	return plan;
+};
+
 ::Wuxia.Slots.getLoadoutPresets <- function( _actor )
 {
-	local res = [];
-	local flags = (_actor != null && ::Wuxia.hasMember(_actor, "getFlags")) ? _actor.getFlags() : null;
-	for (local p = 0; p < 3; p = ++p)
+	local res = [], S = ::Wuxia.Slots;
+	local flags = _actor != null && ::Wuxia.hasMember(_actor, "getFlags") ? _actor.getFlags() : null;
+	local c = S.getContainer(_actor);
+	if (c != null) c.ensureSlotsRegisteredInLearned();
+	local prefs = "ReadyMoves" in ::Wuxia ? ::Wuxia.ReadyMoves.preference(_actor) : "";
+	local grace = c != null && (_actor.getSkills().hasSkill("effects.wx_wangchen_grace") ||
+		(flags != null && flags.get("wx_wangchen_grace") == true));
+	local stamp = c == null ? "" : _actor.getID() + ":" + _actor.getLevel() + ":" +
+		S.currentLoadout(c) + ":" + prefs + (grace ? ":1:" : ":0:");
+	for (local p = 0; p < 3; ++p)
 	{
-		local defLbl = ::Wuxia.Slots.PresetDefaultNames[p];
-		local rawStr = (flags != null && flags.has("wx_preset_" + p)) ? flags.get("wx_preset_" + p) : "";
-		local customNm = (flags != null && flags.has("wx_preset_nm_" + p)) ? flags.get("wx_preset_nm_" + p) : "";
-		local label = (typeof customNm == "string" && customNm != "") ? customNm : defLbl;
-		local manualIDs = [null, null, null, null, null, null, null];
-		local manualNames = [];
-		local count = 0;
-		if (typeof rawStr == "string" && rawStr != "")
-		{
-			local parts = ::Wuxia.Slots.splitPipe(rawStr);
-			for (local i = 0; i < 7 && i < parts.len(); i = ++i)
-			{
-				if (parts[i] != "")
-				{
-					local def = ::Wuxia.Slots.getManualDef(parts[i]);
-					if (def != null)
-					{
-						manualIDs[i] = parts[i];
-						manualNames.push(def.Name);
-						count += 1;
-					}
-				}
-			}
-		}
-		res.push({
-			index       = p,
-			label       = label,
-			saved       = (typeof rawStr == "string" && rawStr != ""),
-			count       = count,
-			manualIDs   = manualIDs,
-			manualNames = manualNames
-		});
+		local raw = flags != null && flags.has("wx_preset_" + p) ? flags.get("wx_preset_" + p) : "";
+		local name = flags != null && flags.has("wx_preset_nm_" + p) ? flags.get("wx_preset_nm_" + p) : "";
+		local moves = flags != null && flags.has("wx_preset_moves_" + p) ? flags.get("wx_preset_moves_" + p) : null;
+		local plan = S.checkLoadout(_actor, c, raw);
+		plan.index <- p;
+		plan.label <- typeof name == "string" && name != "" ? name : S.PresetDefaultNames[p];
+		plan.saved <- raw != "";
+		plan.moveCount <- typeof moves == "string" ? S.splitPipe(moves).len() : -1;
+		plan.useGrace <- grace && plan.removes.len() > 0;
+		plan.token <- stamp + p + ":" + (typeof raw == "string" ? raw : "?") + ":" +
+			(typeof moves == "string" ? moves : "-") + ":" + plan.label;
+		res.push(plan);
 	}
 	return res;
 };
 
-::Wuxia.Slots.saveLoadoutPreset <- function( _actor, _presetIdx, _customLabel = "" )
+::Wuxia.Slots.saveLoadoutPreset <- function( _actor, _presetIdx, _customLabel = "", _token = null )
 {
 	if (_actor == null || !::Wuxia.hasMember(_actor, "getFlags") || _actor.getFlags() == null)
 		return { Ok = false, Reason = "无法读取侠客档案标记。" };
@@ -697,20 +783,18 @@
 		return { Ok = false, Reason = "无法读取侠客武学插槽。" };
 	c.ensureSlotsRegisteredInLearned();
 
-	local joined = "";
-	local cnt = 0;
-	for (local i = 0; i < 7; i = ++i)
-	{
-		if (i > 0) joined += "|";
-		local mid = (i < c.m.Slots.len() && c.m.Slots[i].ManualID != null && c.m.Slots[i].Tier > 0) ? c.m.Slots[i].ManualID : "";
-		if (mid != "") cnt += 1;
-		joined += mid;
-	}
-	if (cnt == 0)
-		return { Ok = false, Reason = "当前 7 大穴位未装备任何功法，请先装配功法再保存方案。" };
+	if ("ReadyMoves" in ::Wuxia && ::Wuxia.ReadyMoves.inBattle())
+		return { Ok = false, Reason = "交手中不能改写方案。" };
+	if (_token != null && _token != ::Wuxia.Slots.getLoadoutPresets(_actor)[_presetIdx].token)
+		return { Ok = false, Reason = "配槽已变化，请重新打开方案。" };
+	local joined = ::Wuxia.Slots.currentLoadout(c);
+	local plan = ::Wuxia.Slots.checkLoadout(_actor, c, joined);
+	if (plan.warning != "") return { Ok = false, Reason = plan.warning };
+	local cnt = plan.count;
 
 	local flags = _actor.getFlags();
 	flags.set("wx_preset_" + _presetIdx, joined);
+	if ("ReadyMoves" in ::Wuxia) flags.set("wx_preset_moves_" + _presetIdx, ::Wuxia.ReadyMoves.preference(_actor));
 	if (typeof _customLabel == "string" && _customLabel != "")
 		flags.set("wx_preset_nm_" + _presetIdx, _customLabel);
 
@@ -723,7 +807,7 @@
 	};
 };
 
-::Wuxia.Slots.applyLoadoutPreset <- function( _actor, _presetIdx, _confirmed = false )
+::Wuxia.Slots.applyLoadoutPreset <- function( _actor, _presetIdx, _confirmed = false, _token = null )
 {
 	if (_actor == null || !::Wuxia.hasMember(_actor, "getFlags") || _actor.getFlags() == null)
 		return { Ok = false, Reason = "无法读取侠客档案。" };
@@ -735,38 +819,14 @@
 	if (!preset.saved)
 		return { Ok = false, Reason = "「" + preset.label + "」尚未保存任何配槽记录。" };
 
+	if (preset.warning != "") return { Ok = false, Reason = preset.warning + "原配槽已保留。" };
+	if (_token != null && _token != preset.token)
+		return { Ok = false, Reason = "配槽或药力已变化，请重新打开方案。" };
 	local c = ::Wuxia.Slots.getContainer(_actor);
-	c.ensureSlotsRegisteredInLearned();
-
-	// Validate target 7-slot plan against unlocked level, learned pool, and AGENTS.md <=2 Neigong / <=2 Qinggong caps
-	local targetIDs = [null, null, null, null, null, null, null];
-	local seen = {};
-	local ngCnt = 0;
-	local qgCnt = 0;
-	for (local i = 0; i < 7; i = ++i)
-	{
-		if (!::Wuxia.Slots.isSlotUnlocked(_actor, i))
-		{
-			targetIDs[i] = c.m.Slots[i].ManualID;
-			continue;
-		}
-		local mid = preset.manualIDs[i];
-		if (mid == null || mid == "") continue;
-		local def = ::Wuxia.Slots.getManualDef(mid);
-		if (def == null || !(mid in c.m.LearnedManuals)) continue;
-		if (mid in seen) continue;
-		if (!::Wuxia.Slots.isCategoryAllowedInSlot(i, def.Category)) continue;
-		if (def.Category == "neigong" && ngCnt >= 2) continue;
-		if (def.Category == "qinggong" && qgCnt >= 2) continue;
-		seen[mid] <- true;
-		if (def.Category == "neigong") ngCnt += 1;
-		else if (def.Category == "qinggong") qgCnt += 1;
-		targetIDs[i] = mid;
-	}
-
+	local targetIDs = preset.manualIDs;
 	local changedCount = 0;
 	local maxPenaltyDays = 0;
-	local hasWangchen = (_actor.getSkills() != null && _actor.getSkills().hasSkill("effects.wx_wangchen_grace")) || (_actor.getFlags() != null && _actor.getFlags().get("wx_wangchen_grace"));
+	local hasWangchen = preset.useGrace;
 
 	for (local sIdx = 0; sIdx < 7; sIdx = ++sIdx)
 	{
@@ -785,6 +845,18 @@
 		}
 	}
 
+	local moveKey = "wx_preset_moves_" + _presetIdx;
+	local flags = _actor.getFlags();
+	if ("ReadyMoves" in ::Wuxia && ::Wuxia.ReadyMoves.inBattle())
+		return { Ok = false, Reason = "交手中不能换用配槽方案。" };
+	local moves = ("ReadyMoves" in ::Wuxia) && flags.has(moveKey) ? flags.get(moveKey) : null;
+	local changeMoves = typeof moves == "string" && moves != ::Wuxia.ReadyMoves.preference(_actor);
+	if (changedCount == 0 && changeMoves)
+	{
+		flags.set(::Wuxia.ReadyMoves.Flag, moves);
+		return { Ok = true, PresetIndex = _presetIdx, PresetLabel = preset.label,
+			ChangedCount = 0, PenaltyDays = 0, UsedWangchen = false };
+	}
 	if (changedCount == 0)
 		return { Ok = false, Reason = _actor.getName() + " 当前穴位已与「" + preset.label + "」完全一致。" };
 
@@ -827,6 +899,7 @@
 		}
 	}
 
+	if (changeMoves) flags.set(::Wuxia.ReadyMoves.Flag, moves);
 	if (hasWangchen)
 	{
 		if (_actor.getSkills() != null && _actor.getSkills().hasSkill("effects.wx_wangchen_grace"))

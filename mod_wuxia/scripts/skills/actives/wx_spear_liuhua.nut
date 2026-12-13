@@ -7,7 +7,7 @@ this.wx_spear_liuhua <- this.inherit("scripts/skills/actives/wx_move_base", {
 		this.wx_move_base.create();
 		this.m.ID = "actives.wx_spear_liuhua";
 		this.m.Name = "梨花暴雨枪";
-		this.m.Description = "将门快枪攒刺绝艺：消耗 5 AP 与 22 内息，枪花如梨花瑞雪笼罩两格敌身（命中 +10，必留破绽）。";
+		this.m.Description = "可刺一至两格内的敌人，武艺 +10，伤害 +10%。命中后若敌人还活着，便留下破绽。趁他回合结束前，让同伴接一招。";
 		this.m.Icon = "skills/wx_spear_liuhua.png";
 		this.m.IconDisabled = "skills/wx_spear_liuhua_sw.png";
 		this.m.Overlay = "wx_ov_wx_spear_liuhua";

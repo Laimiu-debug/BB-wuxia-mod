@@ -73,20 +73,6 @@
 		return null;
 	}
 
-	function wxResolveCoreImprint(_jun, _pillKind) {
-		if (!_jun || _jun.kind !== 'core') return null;
-		var cid = (_jun.key && _jun.key.indexOf('core:') === 0) ? _jun.key.slice(5) : (_jun.key || '');
-		var cmap = (wxAlcState.data && wxAlcState.data.coreImprints) ? wxAlcState.data.coreImprints : null;
-		if (cmap && (cid in cmap)) {
-			var sp = cmap[cid];
-			var d = sp.prepDesc || '山海大妖本命丹韵共振';
-			if (_pillKind === 'infuse_exp') d = '大妖本命精魄灌顶：拖入武学插槽额外增幅 +15% 火候！';
-			else if (_pillKind && _pillKind.indexOf('marrow_wash') === 0) d = '大妖本命精元固本：启用此丹洗经伐髓成功率额外再 +3%！';
-			return { title: sp.title || (_jun.name + '本命韵'), color: sp.color || '#f0bc42', desc: d };
-		}
-		return { title: _jun.name + '本命韵', color: '#f0bc42', desc: '山海大妖内丹坐镇君药，额外铭刻本命丹韵催化四脉武学！' };
-	}
-
 	function wxGetFireSpec(_fmode) {
 		var list = (wxAlcState.data && wxAlcState.data.fireModes) ? wxAlcState.data.fireModes : null;
 		var want = _fmode || wxAlcState.fireMode || 'balanced';
@@ -101,263 +87,6 @@
 			fierce: { id: 'fierce', title: '武火催霞', short: '武火', color: '#ff8a5c', costMult: 1.20, grade2Bonus: 4, grade3Bonus: 18, doubleBonus: 15, desc: '猛火冲霞：丹霞极品率+18%、双丹率+15%，药性冲克时易发丹劫或逆炼奇丹' }
 		};
 		return fallbacks[want] || fallbacks.balanced;
-	}
-
-	function wxEvalClientMeridian(_jun, _auxObjs, _fireMode) {
-		var genMap = wxAlcState.data.meridianGenerates;
-		var overMap = wxAlcState.data.meridianOvercomes;
-		function related(map, a, b) {
-			var left = (map && map[a]) || [];
-			var right = (map && map[b]) || [];
-			var n;
-			for (n = 0; n < left.length; n++) if (left[n] === b) return true;
-			for (n = 0; n < right.length; n++) if (right[n] === a) return true;
-			return false;
-		}
-		var rawPot = _jun ? _jun.potency : 0;
-		var delta = 0;
-		var genPairs = 0;
-		var clashPairs = 0;
-		var hasYang = (_jun && _jun.nature === 'yang');
-		var hasYin = (_jun && _jun.nature === 'yin');
-		var hasVital = (_jun && _jun.nature === 'vital');
-		var hasVenom = (_jun && _jun.nature === 'venom');
-		var hasSpirit = (_jun && _jun.nature === 'spirit');
-		var hasCore = !!(_jun && _jun.kind === 'core');
-
-		for (var i = 0; i < _auxObjs.length; i++) {
-			var ax = _auxObjs[i];
-			if (!ax) continue;
-			var an = ax.nature || '';
-			var jn = _jun ? (_jun.nature || '') : '';
-			if (ax.kind === 'core') hasCore = true;
-			if (an === 'yang') hasYang = true;
-			if (an === 'yin') hasYin = true;
-			if (an === 'vital') hasVital = true;
-			if (an === 'venom') hasVenom = true;
-			if (an === 'spirit') hasSpirit = true;
-			rawPot += ax.potency;
-			if (related(genMap, jn, an)) { genPairs++; delta += 12; }
-			else if (related(overMap, jn, an)) { clashPairs++; delta -= 10; }
-		}
-		if (_auxObjs.length >= 2 && _auxObjs[0] && _auxObjs[1]) {
-			var a0 = _auxObjs[0].nature || '';
-			var a1 = _auxObjs[1].nature || '';
-			if (related(genMap, a0, a1)) { genPairs++; delta += 8; }
-		}
-		if (((hasYang && hasYin) || (hasVital && hasVenom) || (hasSpirit && hasVenom)) && !clashPairs) {
-			clashPairs++;
-			delta -= 8;
-		}
-		var mutName = '';
-		var potency = rawPot + genPairs;
-		if (hasCore && hasYang && hasYin && potency >= 10) mutName = '《两仪逆命混元丹》';
-		else if (hasCore && hasVital && hasVenom && potency >= 11) mutName = '《枯荣生死涅槃丸》';
-		else if (hasCore && hasSpirit && hasVenom && potency >= 11) mutName = '《神魔一念辟邪丹》';
-		var reverseReady = (mutName !== '');
-		var mstBonus = (wxAlcState.data && wxAlcState.data.mastery) ? (wxAlcState.data.mastery.bonusDoublePct || 0) : 0;
-		var tribPct = 0;
-		if (_fireMode === 'fierce') {
-			if (reverseReady) {
-				tribPct = 0;
-			} else {
-				tribPct = 14 + clashPairs * 12 - genPairs * 5 - Math.floor(mstBonus * 0.30);
-				tribPct = Math.max(4, Math.min(42, tribPct));
-			}
-		}
-
-		var label = '';
-		var color = '#bd9d71';
-		if (reverseReady && _fireMode === 'fierce') {
-			label = '✦ 阴阳逆命丹象已成：大妖内丹统御两极相克，武火催霞可逆炼失传奇药' + mutName + '！';
-			color = '#ffe28a';
-		} else if (reverseReady) {
-			label = '✦ 鼎内已具【山海内丹 + 两极相克】逆命之基（切至【武火催霞】可逆炼' + mutName + '）';
-			color = '#f0bc42';
-		} else if (genPairs > 0 && clashPairs === 0) {
-			label = '六脉相生 ×' + genPairs + '：鼎内药力额外 +' + genPairs + '，双丹与上品率稳步增益' + (tribPct > 0 ? ('（武火丹劫率 ' + tribPct + '%）') : '');
-			color = '#7ee29a';
-		} else if (clashPairs > 0) {
-			label = '六脉冲克 ×' + clashPairs + (_fireMode === 'fierce' ? ('：武火激荡，有 ' + tribPct + '% 概率引动【丹劫】化为《丹劫暴烈奇毒散》！') : '：药性相激，双丹率微降（若以大妖内丹配水火再催武火可逆炼奇丹）');
-			color = (_fireMode === 'fierce') ? '#ff8a5c' : '#e6a96b';
-		} else if (tribPct > 0) {
-			label = '六脉平顺 · 武火催霞丹劫异变率 ' + tribPct + '%（换文火可免丹劫，配相生辅药可压低丹劫）';
-			color = '#d7b174';
-		} else {
-			label = '六脉调和 · 鼎火安稳无虞';
-			color = '#bd9d71';
-		}
-
-		return {
-			genPairs: genPairs,
-			clashPairs: clashPairs,
-			potencyBonus: genPairs,
-			harmonyDelta: delta,
-			pairValid: {
-				f_liangyi_niming: hasCore && hasYang && hasYin,
-				f_kurong_niepan: hasCore && hasVital && hasVenom,
-				f_shenmo_bixie: hasCore && hasSpirit && hasVenom
-			},
-			reverseReady: reverseReady,
-			tribulationPct: tribPct,
-			label: label,
-			color: color
-		};
-	}
-
-	function wxMatchFreeFormulaRule(_jun, _auxNatures, _totalPot, _costMult) {
-		var rules = null;
-		if (wxAlcState.data && wxAlcState.data.freeRules && wxAlcState.data.freeRules.length) {
-			rules = wxAlcState.data.freeRules;
-		} else if (wxAlcState.data && wxAlcState.data.formulas && wxAlcState.data.formulas.length) {
-			rules = wxAlcState.data.formulas;
-		}
-		if (!rules || !_jun || !_auxNatures || _auxNatures.length < 1) return null;
-
-		var bestF = null;
-		var bestScore = -1;
-		for (var i = 0; i < rules.length; i++) {
-			var f = rules[i];
-			if (f.isHiddenMutation) continue;
-			if (!wxClientDoesJunMatch(_jun, f)) continue;
-			if (_auxNatures.length < (f.minAuxCount || 1) || _totalPot < (f.targetPotency || 1)) continue;
-
-			var isUndisc = (f.discovered === false);
-			var coreBonus = (f.requiredCoreKey && f.requiredCoreKey === _jun.key) ? 50000 : 0;
-			var score = (isUndisc ? 100000 : 0) + coreBonus + (f.targetPotency || 0) * 200 + (f.minJunPotency || 0) * 40 + (f.requireRareJun ? 25 : 0);
-			var jn = f.junNatures || [];
-			if (jn.length > 0 && jn[0] === _jun.nature) score += 30;
-			var pref = f.preferredAuxNatures || [];
-			for (var ai = 0; ai < _auxNatures.length; ai++) {
-				var an = _auxNatures[ai];
-				for (var pi = 0; pi < pref.length; pi++) {
-					if (an === pref[pi]) { score += 45; break; }
-				}
-				for (var ji = 0; ji < jn.length; ji++) {
-					if (an === jn[ji]) { score += 12; break; }
-				}
-			}
-			if (score > bestScore) {
-				bestScore = score;
-				bestF = f;
-			}
-		}
-		if (!bestF) return null;
-		var fCost = (typeof bestF.silverCost === 'number')
-			? bestF.silverCost
-			: Math.max(50, Math.floor((bestF.SilverCost || 80) * _costMult));
-		return { rule: bestF, silverCost: fCost };
-	}
-
-	function wxComputeFreePreview() {
-		var ingMap = wxGetIngMap();
-		var sk = wxAlcState.slotKeys;
-		var fSpec = wxGetFireSpec(wxAlcState.fireMode);
-		var costMult = (wxAlcState.data && typeof wxAlcState.data.costMult === 'number') ? wxAlcState.data.costMult : 1.0;
-		var money = (wxAlcState.data && typeof wxAlcState.data.money === 'number') ? wxAlcState.data.money : 0;
-
-		if (!sk[0] || !(sk[0] in ingMap)) {
-			return {
-				ok: false,
-				reason: '请先在左侧【君药主引】鼎位投入 1 味奇草、大妖内丹或异兽奇材为主药。',
-				curPot: 0,
-				auxCnt: 0,
-				fireSpec: fSpec,
-				silverCost: Math.max(60, Math.floor(145 * costMult * fSpec.costMult))
-			};
-		}
-		var jun = ingMap[sk[0]];
-		var used = {};
-		used[sk[0]] = 1;
-		var auxCnt = 0;
-		var auxNatures = [];
-		var auxObjs = [];
-		var totalPot = jun.potency;
-		var bestAuxNat = '';
-		var bestAuxPot = -1;
-
-		for (var s = 1; s <= 2; s++) {
-			var k = sk[s];
-			if (!k) continue;
-			if (!(k in ingMap)) {
-				return { ok: false, reason: '所选辅药存量不足。', curPot: totalPot, auxCnt: auxCnt, fireSpec: fSpec, silverCost: 120 };
-			}
-			used[k] = (used[k] || 0) + 1;
-			if (used[k] > ingMap[k].totalCount) {
-				return { ok: false, reason: '「' + ingMap[k].name + '」持有数量不足以同炉重复投入。', curPot: totalPot, auxCnt: auxCnt, fireSpec: fSpec, silverCost: 120 };
-			}
-			var ax = ingMap[k];
-			auxCnt++;
-			auxObjs.push(ax);
-			auxNatures.push(ax.nature || '');
-			totalPot += ax.potency;
-			if (ax.potency > bestAuxPot) {
-				bestAuxPot = ax.potency;
-				bestAuxNat = ax.nature || '';
-			}
-		}
-		if (used[sk[0]] > jun.totalCount) {
-			return { ok: false, reason: '「' + jun.name + '」存量不足。', curPot: totalPot, auxCnt: auxCnt, fireSpec: fSpec, silverCost: 120 };
-		}
-		var syn = wxEvalClientMeridian(jun, auxObjs, wxAlcState.fireMode);
-		var effPot = totalPot + syn.potencyBonus;
-		var matchedRule = (auxCnt >= 1) ? wxMatchFreeFormulaRule(jun, auxNatures, effPot, costMult) : null;
-		var rawCost = (syn.reverseReady && wxAlcState.fireMode === 'fierce')
-			? Math.floor(620 * costMult)
-			: (matchedRule ? matchedRule.silverCost : Math.max(80, Math.floor((90 + effPot * 28) * costMult)));
-		var estCost = Math.max(50, Math.floor(rawCost * fSpec.costMult));
-		if (auxCnt < 1) {
-			return {
-				ok: false,
-				reason: '已择君药「' + jun.name + '」(' + jun.natureShort + '·力' + jun.potency + ')，请至少再投入 1 味【臣佐辅药】调和鼎火。',
-				curPot: effPot,
-				auxCnt: 0,
-				syn: syn,
-				fireSpec: fSpec,
-				silverCost: estCost
-			};
-		}
-
-		var auxTitle = '';
-		var auxColor = '#bd9d71';
-		var auxMap = (wxAlcState.data && wxAlcState.data.auxInfusions) ? wxAlcState.data.auxInfusions : null;
-		if (bestAuxNat && auxMap && (bestAuxNat in auxMap)) {
-			auxTitle = auxMap[bestAuxNat].title || '';
-			auxColor = auxMap[bestAuxNat].color || '#dda21f';
-		}
-
-		if (money < estCost) {
-			return {
-				ok: false,
-				reason: '炉火炭资纹银不足（预估需 ' + estCost + ' 两，现存 ' + money + ' 两）。',
-				curPot: effPot,
-				auxCnt: auxCnt,
-				syn: syn,
-				fireSpec: fSpec,
-				silverCost: estCost,
-				junName: jun.name,
-				junNat: jun.natureName,
-				junColor: jun.natureColor,
-				auxTitle: auxTitle,
-				auxColor: auxColor
-			};
-		}
-		var coreImpFree = wxResolveCoreImprint(jun, 'buff_');
-		return {
-			ok: true,
-			reason: '',
-			curPot: effPot,
-			auxCnt: auxCnt,
-			syn: syn,
-			fireSpec: fSpec,
-			silverCost: estCost,
-			junName: jun.name,
-			junNat: jun.natureName,
-			junColor: jun.natureColor,
-			auxTitle: auxTitle,
-			auxColor: auxColor,
-			coreImp: coreImpFree
-		};
 	}
 
 	function wxShowAlcBanner(_msg, _isErr) {
@@ -468,182 +197,50 @@
 		return false;
 	}
 
-	function wxBrewChances(sur, harmony, mstBonus, fSpec) {
-		var fierce = fSpec.id === 'fierce';
-		var dbl = 12 + sur * 10 + harmony + mstBonus + (fSpec.doubleBonus || 0);
-		var g3 = 8 + sur * 4 + Math.floor((harmony + mstBonus) * 0.40) + (fSpec.grade3Bonus || 0);
-		var g2 = 30 + sur * 5 + Math.floor((harmony + mstBonus) * 0.35) + (fSpec.grade2Bonus || 0);
-		dbl = Math.max(5, Math.min(fierce ? 92 : 85, dbl));
-		g3 = Math.max(2, Math.min(fierce ? 62 : 42, g3));
-		g2 = Math.min(92 - g3, Math.max(15, Math.min(54, g2)));
-		return { doubleChance: dbl, gradeChances: [100 - g2 - g3, g2, g3] };
-	}
-
-	function wxComputeClientPreview(_f) {
-		var ingMap = wxGetIngMap();
-		var sk = wxAlcState.slotKeys;
-		var fSpec = wxGetFireSpec(wxAlcState.fireMode);
-		if (!_f) return { ok: false, reason: '未选择丹方。', curPot: 0, reqPot: 1, doubleChance: 0, fireSpec: fSpec };
-		var baseCost = _f.baseSilverCost ? _f.baseSilverCost * (wxAlcState.data.costMult || 1) : (_f.silverCost || 80);
-		var effCost = Math.max(45, Math.floor(baseCost * fSpec.costMult));
-		if (!sk[0] || !(sk[0] in ingMap)) {
-			return {
-				ok: false,
-				reason: '请先在左侧【君药主引】鼎位放入符合药性的奇草/内丹/药材（或点击「智能抓药」）。',
-				curPot: 0,
-				reqPot: _f.targetPotency,
-				silverCost: effCost,
-				fireSpec: fSpec,
-				doubleChance: 0
-			};
-		}
-		var jun = ingMap[sk[0]];
-		if (!wxClientDoesJunMatch(jun, _f)) {
-			var coreReqTxt = (_f.requiredCoreKey && _f.requiredCoreKey !== '') ? '，且限本命大妖内丹为主引' : (_f.requireRareJun ? '，限奇草/内丹/神木灵心' : '');
-			return {
-				ok: false,
-				reason: '「' + jun.name + '」不符合本方君药要求（需 ' + _f.junNatureText + ' 药性且药力≥' + _f.minJunPotency + coreReqTxt + '）。',
-				curPot: jun.potency,
-				reqPot: _f.targetPotency,
-				silverCost: effCost,
-				fireSpec: fSpec,
-				doubleChance: 0
-			};
-		}
-
-		var used = {};
-		used[sk[0]] = 1;
-		var auxCnt = 0;
-		var auxObjs = [];
-		var totalPot = jun.potency;
-		var harmony = 0;
-		var bestAuxNat = '';
-		var bestAuxPot = -1;
-		for (var s = 1; s <= 2; s++) {
-			var k = sk[s];
-			if (!k) continue;
-			if (!(k in ingMap)) {
-				return { ok: false, reason: '所选辅药存量不足。', curPot: totalPot, reqPot: _f.targetPotency, silverCost: effCost, fireSpec: fSpec, doubleChance: 0 };
-			}
-			used[k] = (used[k] || 0) + 1;
-			if (used[k] > ingMap[k].totalCount) {
-				return { ok: false, reason: '「' + ingMap[k].name + '」持有数量不足以同炉重复置入。', curPot: totalPot, reqPot: _f.targetPotency, silverCost: effCost, fireSpec: fSpec, doubleChance: 0 };
-			}
-			var ax = ingMap[k];
-			auxCnt++;
-			auxObjs.push(ax);
-			totalPot += ax.potency;
-			if (ax.potency > bestAuxPot) {
-				bestAuxPot = ax.potency;
-				bestAuxNat = ax.nature || '';
-			}
-			var jnList = _f.junNatures || [];
-			for (var j = 0; j < jnList.length; j++) {
-				if (jnList[j] === ax.nature) { harmony += 8; break; }
-			}
-			if (ax.kind === 'herb') harmony += 6;
-			else if (ax.kind === 'core') harmony += 10;
-		}
-
-		var syn = wxEvalClientMeridian(jun, auxObjs, wxAlcState.fireMode);
-		var effPot = totalPot + syn.potencyBonus;
-		harmony = Math.max(0, harmony + syn.harmonyDelta);
-		if (_f.isHiddenMutation && (!syn.pairValid[_f.id] || wxAlcState.fireMode !== 'fierce')) {
-			return { ok: false, reason: '逆命奇丹需大妖内丹、本方指定的两极药性与武火。', curPot: effPot,
-				reqPot: _f.targetPotency, syn: syn, fireSpec: fSpec, silverCost: effCost, doubleChance: 0 };
-		}
-
-		if (auxCnt < _f.minAuxCount) {
-			return {
-				ok: false,
-				reason: '至少需放入 ' + _f.minAuxCount + ' 味【臣佐辅药】调和鼎火（当前已放 ' + auxCnt + ' 味）。',
-				curPot: effPot,
-				reqPot: _f.targetPotency,
-				syn: syn,
-				fireSpec: fSpec,
-				silverCost: effCost,
-				doubleChance: 0
-			};
-		}
-		if (effPot < _f.targetPotency) {
-			return {
-				ok: false,
-				reason: '鼎内总药力不足（当前 ' + effPot + ' / 需达 ' + _f.targetPotency + '），请补入第 2 味相生佐药或换高阶奇草/内丹。',
-				curPot: effPot,
-				reqPot: _f.targetPotency,
-				syn: syn,
-				fireSpec: fSpec,
-				silverCost: effCost,
-				doubleChance: 0
-			};
-		}
-		var mstBonus = (wxAlcState.data && wxAlcState.data.mastery) ? (wxAlcState.data.mastery.bonusDoublePct || 0) : 0;
-		var sur = effPot > _f.targetPotency ? (effPot - _f.targetPotency) : 0;
-		var chances = wxBrewChances(sur, harmony, mstBonus, fSpec);
-
-		var auxTitle = '';
-		var auxColor = '#bd9d71';
-		var auxDesc = '';
-		var auxMap = (wxAlcState.data && wxAlcState.data.auxInfusions) ? wxAlcState.data.auxInfusions : null;
-		if (bestAuxNat && auxMap && (bestAuxNat in auxMap)) {
-			var aSpec = auxMap[bestAuxNat];
-			auxTitle = aSpec.title || '';
-			auxColor = aSpec.color || '#dda21f';
-			var pk = _f.pillKind || '';
-			if (pk === 'infuse_exp') {
-				auxDesc = aSpec.infuseDesc || '';
-			} else if (pk.indexOf('heal_') === 0 && pk !== 'heal_internal_plus') {
-				auxDesc = aSpec.healDesc || '';
-			} else if (pk.indexOf('buff_') === 0 || pk === 'heal_internal_plus') {
-				auxDesc = aSpec.prepDesc || '';
-			} else if (pk.indexOf('marrow_wash') === 0) {
-				auxDesc = '成丹品阶加成：灵纹洗髓成功率 +4% / 丹霞极品洗髓成功率 +8%！';
-			} else if (pk === 'wash_protect') {
-				auxDesc = '成丹品阶加成：灵纹护脉额外 +2% / 丹霞极品护脉额外 +5%！';
-			} else if (pk === 'wangchen_grace') {
-				auxDesc = '丹霞极品奇效：服下额外荡平身上 1 处轻度走火入魔内伤！';
-			} else {
-				auxDesc = '丹霞极品奇效：拔除沉疴暗疾之余额外大补气血与战意！';
-			}
-		}
-
-		var money = (wxAlcState.data && typeof wxAlcState.data.money === 'number') ? wxAlcState.data.money : 0;
-		if (money < effCost) {
-			return {
-				ok: false,
-				reason: '炉火纹银不足（需 ' + effCost + ' 两，现存 ' + money + ' 两）。',
-				curPot: effPot,
-				reqPot: _f.targetPotency,
-				syn: syn,
-				fireSpec: fSpec,
-				silverCost: effCost,
-				doubleChance: chances.doubleChance,
-				gradeChances: chances.gradeChances,
-				auxTitle: auxTitle,
-				auxColor: auxColor,
-				auxDesc: auxDesc
-			};
-		}
-		var coreImpObj = wxResolveCoreImprint(jun, _f.pillKind || 'buff_');
-		return {
-			ok: true,
-			reason: '',
-			curPot: effPot,
-			reqPot: _f.targetPotency,
-			syn: syn,
-			fireSpec: fSpec,
-			silverCost: effCost,
-			doubleChance: chances.doubleChance,
-			gradeChances: chances.gradeChances,
-			auxTitle: auxTitle,
-			auxColor: auxColor,
-			auxDesc: auxDesc,
-			coreImp: coreImpObj
+	function wxFireOffer(_f) {
+		var mode = wxIsWorkshopMode() ? wxAlcState.fireMode : 'balanced';
+		return (_f.byFire && _f.byFire[mode]) || {
+			ready: _f.canAutoBrew, ingredients: _f.hasAutoIngredients, cost: _f.silverCost
 		};
 	}
 
 	function wxIsFormulaReady(_formula, _inWorkshop) {
-		return _inWorkshop ? _formula.canAutoBrew : _formula.hasAutoIngredients;
+		return _inWorkshop ? wxFireOffer(_formula).ready : _formula.hasAutoIngredients;
+	}
+
+	function wxPotencyText(_band) {
+		if (!_band || _band.length !== 2) return '';
+		return _band[0] + (_band[0] === _band[1] ? '' : '–' + _band[1]) + '%';
+	}
+
+	function wxPriceLines(_pv, _formula) {
+		if (!_pv.ok) {
+			return '<div class="wx-alc-pv-line" style="color:#ffd39b;">' + wxEsc(_pv.reason || '尚未取得炉资，请重选鼎位。') + '</div>';
+		}
+		var line = '<div class="wx-alc-pv-line" style="color:#7ee29a;">药力 <strong>' + _pv.curPot +
+			(_formula ? ' / ' + _formula.targetPotency : '') + '</strong>　炉资 <strong>' + _pv.silverCost + ' 两</strong>　' +
+			(_pv.remedy ? '试炉药散 1 份 · 药效 ' + wxPotencyText(_pv.ranges[0]) :
+				'成丹 ' + _pv.baseYield + ' 枚 · 另得一枚 ' + _pv.doubleChance + '%') + '</div>';
+		if (_pv.tribulationPct) {
+			line += '<div class="wx-alc-pv-line" style="color:#ff9482;">丹劫 ' + _pv.tribulationPct +
+				'% · 只得奇毒散一匣。双丹率、品阶均按未遭丹劫计。</div>';
+		}
+		if (!_pv.remedy) {
+			var labels = ['成丹', '灵纹', '丹霞'];
+			var colors = ['#efd6b0', '#7ee29a', '#ffe28a'];
+			line += '<div class="wx-alc-pv-line">';
+			for (var i = 0; i < 3; ++i) {
+				line += '<span style="color:' + colors[i] + ';">' + labels[i] + ' ' + _pv.gradeChances[i] +
+					'%（药效 ' + wxPotencyText(_pv.ranges[i]) + '）</span> ';
+			}
+			line += '</div>';
+		}
+		line += '<div class="wx-alc-pv-line">' + wxEsc(_pv.relation || '') +
+			(_pv.auxTitle ? ' · <span style="color:' + _pv.auxColor + ';">' + wxEsc(_pv.auxTitle) + '</span>' : '') +
+			(_pv.coreImp ? ' · <span style="color:' + _pv.coreImp.color + ';">' + wxEsc(_pv.coreImp.title) + '</span>' : '') + '</div>';
+		if (_formula && _pv.auxDesc) line += '<div class="wx-alc-pv-aux">' + wxEsc(_pv.auxDesc) + '</div>';
+		if (_formula && _pv.coreImp) line += '<div class="wx-alc-pv-aux">' + wxEsc(_pv.coreImp.desc) + '</div>';
+		return line;
 	}
 
 	function wxRenderMetaAndTabs(_dlg) {
@@ -667,7 +264,7 @@
 		var readyCnt = 0;
 		var flist = d.formulas || [];
 		var discCnt = (typeof d.discoveredFormulaCount === 'number') ? d.discoveredFormulaCount : flist.length;
-		var totalFCnt = (typeof d.totalFormulaCount === 'number') ? d.totalFormulaCount : 50;
+		var totalFCnt = (typeof d.totalFormulaCount === 'number') ? d.totalFormulaCount : (d.formulas || []).length;
 		for (var i = 0; i < flist.length; i++) {
 			if (wxIsFormulaReady(flist[i], inWs)) readyCnt++;
 		}
@@ -679,7 +276,7 @@
 
 		var modes = [
 			['cauldron', 'wx_icons/wx_glyph_cauldron.png', tab1Label],
-			['reforge', 'icons/asset_supplies.png', tab2Label],
+			['reforge', 'wx_icons/wx_asset_supplies.png', tab2Label],
 			['cabinet', 'wx_icons/wx_glyph_herb_cabinet.png', tab3Label]
 		];
 		var topHtml = '';
@@ -773,7 +370,7 @@
 	function wxRenderReadOnlyFormulaInspector(_wb, _f) {
 		var d = wxAlcState.data || {};
 		var discCnt = (typeof d.discoveredFormulaCount === 'number') ? d.discoveredFormulaCount : 0;
-		var totalFCnt = (typeof d.totalFormulaCount === 'number') ? d.totalFormulaCount : 50;
+		var totalFCnt = (typeof d.totalFormulaCount === 'number') ? d.totalFormulaCount : (d.formulas || []).length;
 
 		var auxRowsHtml = '';
 		var nats = d.natures || [];
@@ -825,11 +422,11 @@
 			'<div class="wx-alc-wb-req" style="margin-bottom:0.75rem;">' +
 				'<div><strong>丹诀要旨：</strong>' + wxEsc(_f.formulaNote) + '</div>' +
 				'<div><strong>配伍法度：</strong>君药须属【' + wxEsc(_f.junNatureText) + '】（药力 ≥ ' + _f.minJunPotency + '，' + rareReqStr + '） + 至少 ' + _f.minAuxCount + ' 味臣佐辅药，鼎内总药力 ≥ ' + _f.targetPotency + '。</div>' +
-				'<div><strong>百工炉资：</strong>' + _f.silverCost + ' 两纹银　│　<strong>行囊现存成丹：</strong>' + (_f.ownedCount || 0) + ' 枚</div>' +
+				'<div><strong>中火炉资：</strong>' + _f.silverCost + ' 两纹银　│　<strong>行囊现存成丹：</strong>' + (_f.ownedCount || 0) + ' 枚</div>' +
 				'<div><strong>备料核验：</strong>' + stockBadge + '</div>' +
 			'</div>' +
 			'<div class="wx-alc-preview-bar" style="margin-bottom:0.75rem;">' +
-				'<div class="wx-alc-pv-line"><strong>三阶丹品法度：</strong>成丹（基准药效） · <span style="color:#5ec47a;">灵纹上品（药效 112%~128%）</span> · <span style="color:#f0bc42;">丹霞极品（药效 132%~155%，免除第 3 丹丹毒郁结与疯魔燃血战后反噬）</span></div>' +
+				'<div class="wx-alc-pv-line"><strong>三阶丹品法度：</strong>成丹（基准药效） · <span style="color:#5ec47a;">灵纹上品（药效 ' + wxPotencyText((d.gradeRanges || [])[1]) + '）</span> · <span style="color:#f0bc42;">丹霞极品（药效 ' + wxPotencyText((d.gradeRanges || [])[2]) + '，免除第 3 丹丹毒郁结与疯魔燃血战后反噬）</span></div>' +
 			'</div>' +
 			(auxRowsHtml ? ('<div style="font-size:1.32rem;color:#dda21f;margin-bottom:0.35rem;">本方臣佐辅药 · 丹韵变化参考</div><div style="padding:0.45rem 0.75rem;margin-bottom:0.8rem;background:rgba(12,8,5,0.55);border:1px solid rgba(90,67,37,0.55);">' + auxRowsHtml + '</div>') : '') +
 			'<div class="wx-alc-ro-notice">随身《丹经手札》仅供翻阅 —— 欲开炉炼制此丹或盲投试丹参悟新方，请亲赴州县城镇<strong>【百工丹坊】</strong>。</div>';
@@ -842,7 +439,7 @@
 		var inWs = wxIsWorkshopMode();
 		var formulas = d.formulas || [];
 		var discCnt = (typeof d.discoveredFormulaCount === 'number') ? d.discoveredFormulaCount : formulas.length;
-		var totalFCnt = (typeof d.totalFormulaCount === 'number') ? d.totalFormulaCount : 50;
+		var totalFCnt = (typeof d.totalFormulaCount === 'number') ? d.totalFormulaCount : (d.formulas || []).length;
 		var filtered = [];
 		var isFreeMode = inWs && (!wxAlcState.selectedFormulaId || wxAlcState.selectedFormulaId === 'free');
 		var selObj = null;
@@ -897,9 +494,10 @@
 			for (var j = 0; j < filtered.length; j++) {
 				var fj = filtered[j];
 				var isSel = (!isFreeMode && selObj && fj.id === selObj.id);
-				var badge = fj.canAutoBrew
+				var offer = wxFireOffer(fj);
+				var badge = wxIsFormulaReady(fj, inWs)
 					? ('<span class="wx-alc-frow-badge is-ready">' + (inWs ? '可按方炼' : '药材齐备') + '</span>')
-					: '<span class="wx-alc-frow-badge is-short">' + (fj.hasAutoIngredients ? (inWs ? '缺炉资' : '药材齐备 · 缺炉资') : '缺药引') + '</span>';
+					: '<span class="wx-alc-frow-badge is-short">' + (offer.ingredients ? '缺炉资' : (fj.isHiddenMutation && wxAlcState.fireMode !== 'fierce' ? '须武火' : '缺药引')) + '</span>';
 				var yieldTxt = fj.baseYield > 1 ? (' ×' + fj.baseYield) : '';
 				var ownTxt = fj.ownedCount > 0 ? (' · 现存×' + fj.ownedCount) : '';
 
@@ -911,7 +509,7 @@
 							badge +
 							'<div class="clear-both"></div>' +
 						'</div>' +
-						'<div class="wx-alc-frow-sub">[' + wxEsc(fj.qualityLabel) + '·' + wxEsc(fj.subLabel) + '] 君药:' + wxEsc(fj.junNatureText) + '(≥' + fj.minJunPotency + ') · 需药力' + fj.targetPotency + ' · ' + fj.silverCost + '两' + ownTxt + '</div>' +
+						'<div class="wx-alc-frow-sub">[' + wxEsc(fj.qualityLabel) + '·' + wxEsc(fj.subLabel) + '] 君药:' + wxEsc(fj.junNatureText) + '(≥' + fj.minJunPotency + ') · 需药力' + fj.targetPotency + ' · ' + offer.cost + '两' + ownTxt + '</div>' +
 					'</div>';
 			}
 		}
@@ -962,11 +560,11 @@
 			if (!_f) {
 				hint = isJun
 					? '点击择入君药<br/>（定本炉主药性与品阶）'
-					: (_slotIdx === 1 ? '点击择入臣药辅火<br/>（至少配 1 味辅药）' : '可选佐使调和<br/>（提升总药力冲高阶丹方）');
+					: (_slotIdx === 1 ? '必配一味辅药' : '可添一味佐药');
 			} else {
 				hint = isJun
 					? ('点击择入君药<br/>（' + wxEsc(_f.junNatureText) + ' · 药力≥' + _f.minJunPotency + '）')
-					: (_slotIdx === 1 ? '点击择入臣药辅火' : (_f.minAuxCount >= 2 ? '点击择入第2味佐药（必配）' : '可选佐使（冲高双丹率）'));
+					: (_slotIdx === 1 ? '点击择入臣药辅火' : (_f.minAuxCount >= 2 ? '须配第二味辅药' : '可添佐药调和'));
 			}
 			return (
 				'<div class="wx-alc-slot-card ' + _posCls + (isAct ? ' is-active' : '') + '" data-tslot="' + _slotIdx + '">' +
@@ -999,10 +597,17 @@
 		);
 	}
 
-	function wxRenderWorkbench(_wb, _f, _dlg) {
+	var wxPriceRequest = 0;
+	function wxRenderWorkbench(_wb, _f, _dlg, _quote) {
 		var isFree = !_f;
 		var ingMap = wxGetIngMap();
-		var pv = isFree ? wxComputeFreePreview() : wxComputeClientPreview(_f);
+		var request = ++wxPriceRequest;
+		var source = wxAlcState.data;
+		var handle = wxAlcState.sqHandle;
+		var hasJun = !!wxAlcState.slotKeys[0];
+		var id = isFree ? 'free' : _f.id;
+		var pv = _quote || { ok: false, reason: hasJun ? '正在核对药材和炉资…' : '请放入君药，再选臣佐辅药。' };
+		var showCost = pv.silverCost || (_f ? wxFireOffer(_f).cost : 0);
 
 		var usedCounts = {};
 		for (var u = 0; u < 3; u++) {
@@ -1063,23 +668,8 @@
 		}
 		fireBarHtml += '<span style="font-size:1.16rem;color:' + activeFire.color + ';margin-left:0.25rem;">' + wxEsc(activeFire.desc) + '</span></div>';
 
-		var synLineHtml = (pv.syn && pv.syn.label)
-			? ('<div class="wx-alc-pv-line" style="color:' + pv.syn.color + ';">' + wxEsc(pv.syn.label) + '</div>')
-			: '';
-
+		pvHtml = wxPriceLines(pv, _f);
 		if (isFree) {
-			if (pv.ok) {
-				pvHtml =
-					'<div class="wx-alc-pv-line" style="color:#7ee29a;">鼎内药气已聚：君药 <strong style="color:' + pv.junColor + ';">' + wxEsc(pv.junName) + '（' + wxEsc(pv.junNat) + '）</strong> + 辅药 <strong>' + pv.auxCnt + ' 味</strong>　│　鼎内总药力：<strong>' + pv.curPot + '</strong>　│　试炉炭资：<strong>≤' + pv.silverCost + ' 两</strong></div>' +
-					synLineHtml +
-					'<div class="wx-alc-pv-line" style="color:#d7b174;">丹象未卜：若配伍契合失传古方或逆命丹象，成丹瞬间将自动铭刻入左侧《丹经手札》！' +
-						(pv.auxTitle ? ('（当前辅药丹韵：<span style="color:' + pv.auxColor + ';">【' + wxEsc(pv.auxTitle) + '】</span>）') : '') +
-						(pv.coreImp ? ('（本命妖丹：<span style="color:' + pv.coreImp.color + ';">【' + wxEsc(pv.coreImp.title) + '】</span>）') : '') +
-					'</div>';
-			} else {
-				pvHtml = '<div style="color:#ff9482;">鼎内总药力：' + pv.curPot + ' —— ' + wxEsc(pv.reason) + '</div>' + synLineHtml;
-			}
-
 			hdrHtml =
 				'<div class="wx-alc-wb-hdr">' +
 					'<img class="wx-alc-wb-hdr-icon" src="coui://gfx/ui/wx_icons/wx_glyph_cauldron.png" alt=""/>' +
@@ -1088,7 +678,7 @@
 				'</div>';
 			reqHtml =
 				'<div class="wx-alc-wb-req">' +
-					'<div><strong>六脉秘传：</strong>造化→生机→赤阳→镇魂→玄阴→奇毒循环相生（每对相生药力+1）；大妖内丹配齐【赤阳+玄阴】催动【武火催霞】可逆炼失传奇药《两仪逆命混元丹》！</div>' +
+					'<div><strong>六脉秘传：</strong>造化→生机→赤阳→镇魂→玄阴→奇毒循环相生（每对相生药力+1）；配齐相克药性，以大妖内丹镇鼎、武火催霞，有机会逆炼失传丹方。</div>' +
 				'</div>';
 			actBtnsHtml =
 				'<span class="wx-alc-act-btn" data-wbact="clearall"><img src="coui://gfx/ui/wx_icons/wx_glyph_scale_mortar.png" style="width:1.9rem;height:1.9rem;vertical-align:middle;margin:-0.25rem 0.3rem 0 0;" alt=""/>清空鼎炉</span>' +
@@ -1098,25 +688,6 @@
 			var rareReqStr = (_f.requiredCoreKey && _f.requiredCoreKey !== '')
 				? '限本命山海大妖内丹为主引'
 				: (_f.requireRareJun ? '奇草 / 大妖内丹 / 万年灵心' : '任意匹配奇草 / 内丹 / 异兽材');
-			var showCost = pv.silverCost || _f.silverCost;
-			if (pv.ok) {
-				var gc = pv.gradeChances || [60, 30, 10];
-				pvHtml =
-					'<div class="wx-alc-pv-line" style="color:#7ee29a;">鼎火纯青：总药力 <strong>' + pv.curPot + ' / ' + pv.reqPot + '</strong>　│　炉资：<strong>' + showCost + ' 两</strong>　│　紫气双丹率：<strong style="color:#f0bc42;">' + pv.doubleChance + '%</strong></div>' +
-					'<div class="wx-alc-pv-line">成丹品阶：成丹 <strong>' + gc[0] + '%</strong> · <span style="color:#5ec47a;">灵纹 <strong>' + gc[1] + '%</strong> (药效112%~128%)</span> · <span style="color:#f0bc42;">丹霞极品 <strong>' + gc[2] + '%</strong> (132%~155% · 免第3丹丹毒/疯魔反噬)</span></div>' +
-					synLineHtml;
-				if (pv.auxTitle && pv.auxDesc) {
-					pvHtml +=
-						'<div class="wx-alc-pv-aux"><span style="color:' + pv.auxColor + ';">【' + wxEsc(pv.auxTitle) + '】</span>' + wxEsc(pv.auxDesc) + ' <span style="color:#a98e67;">（更换右上/右下臣佐辅药药性即可定制成丹附带奇效！）</span></div>';
-				}
-				if (pv.coreImp && pv.coreImp.title) {
-					pvHtml +=
-						'<div class="wx-alc-pv-aux"><span style="color:' + pv.coreImp.color + ';">【本命丹韵 · ' + wxEsc(pv.coreImp.title) + '】</span>' + wxEsc(pv.coreImp.desc) + '</div>';
-				}
-			} else {
-				pvHtml = '<div style="color:#ff9482;">鼎内状态：总药力 ' + pv.curPot + ' / ' + pv.reqPot + ' —— ' + wxEsc(pv.reason) + '</div>' + synLineHtml;
-			}
-
 			hdrHtml =
 				'<div class="wx-alc-wb-hdr">' +
 					'<img class="wx-alc-wb-hdr-icon" src="coui://gfx/' + _f.icon + '" alt=""/>' +
@@ -1151,8 +722,9 @@
 		_wb.html(html);
 
 		_wb.find('[data-fmode]').on('click', function () {
+			if (wxAlcState.busy) return;
 			wxAlcState.fireMode = $(this).attr('data-fmode') || 'balanced';
-			wxRenderWorkbench(_wb, _f, _dlg);
+			wxRenderAll(_dlg);
 		});
 
 		_wb.find('[data-clear-slot]').on('click', function (_e) {
@@ -1193,7 +765,7 @@
 		_wb.find('[data-wbact="brew"]').on('click', function () {
 			if ($(this).hasClass('is-disabled') || !wxAlcState.sqHandle || wxAlcState.busy) return;
 			wxAlcState.busy = true;
-			var reqFormulaId = isFree ? 'free' : _f.id;
+			var reqFormulaId = id;
 
 			// Launch cauldron animation at 0ms immediately on click while Squirrel brews in parallel!
 			var curInputs = [];
@@ -1212,7 +784,7 @@
 				);
 			}
 
-			var brewArgs = [reqFormulaId, wxAlcState.slotKeys[0], wxAlcState.slotKeys[1], wxAlcState.slotKeys[2], wxAlcState.entityId, wxAlcState.fireMode];
+			var brewArgs = [reqFormulaId, wxAlcState.slotKeys[0], wxAlcState.slotKeys[1], wxAlcState.slotKeys[2], wxAlcState.entityId, wxAlcState.fireMode, pv.ticket];
 			var brewSq = wxAlcState.sqHandle;
 			// Yield 1 paint frame (20ms) so CoherentUI draws Frame 1 of the furnace BEFORE Squirrel executes!
 			setTimeout(function () {
@@ -1239,9 +811,16 @@
 								if (!wxAlcState.slotKeys[0]) wxAlcState.activeSlotIdx = 0;
 							} else {
 								var updatedF = wxFindFormulaObj(_f.id);
-								var checkPv = wxComputeClientPreview(updatedF);
-								if (!checkPv.ok && updatedF) {
-									wxSelectFormulaAndAutoFill(updatedF);
+								var live = wxGetIngMap();
+								var left = {};
+								for (var t = 0; t < 3; t++) {
+									var key = wxAlcState.slotKeys[t];
+									if (!key) continue;
+									left[key] = (left[key] || 0) + 1;
+									if (!live[key] || live[key].totalCount < left[key]) {
+										wxSelectFormulaAndAutoFill(updatedF);
+										break;
+									}
 								}
 							}
 							if (_res.wxShowcase && window.WX_Showcase) {
@@ -1263,12 +842,26 @@
 									floatText: '未能成炉'
 								});
 							}
+							wxRenderWorkbench(_wb, _f, _dlg);
 							wxShowAlcBanner((_res && _res.reason) ? _res.reason : '未能完成炼丹。', true);
 						}
 					}
 				);
 			}, startedPending ? 20 : 0);
 		});
+
+		// Coherent may return an older preview after the next slot or flame change.
+		if (!_quote && hasJun && handle) {
+			var args = [id, wxAlcState.slotKeys[0], wxAlcState.slotKeys[1], wxAlcState.slotKeys[2], wxAlcState.fireMode];
+			SQ.call(handle, 'onWXAlchemyPreview', args, function (quote) {
+				if (request !== wxPriceRequest || source !== wxAlcState.data || handle !== wxAlcState.sqHandle ||
+					!_wb[0] || !$.contains(document, _wb[0])) return;
+				var scroll = _wb.find('.wx-alc-picker-grid').scrollTop();
+				wxRenderWorkbench(_wb, _f, _dlg, quote && (!quote.ok || quote.ticket) ? quote :
+					{ ok: false, reason: '未取得炉资，请重选鼎位。' });
+				_wb.find('.wx-alc-picker-grid').scrollTop(scroll);
+			});
+		}
 	}
 
 	function wxRenderCabinetView(_body, _dlg) {
@@ -1533,7 +1126,7 @@
 		}
 		var lockUse = (wxAlcState.lockSlot === 'f1' || wxAlcState.lockSlot === 'f2') ? wxAlcState.lockSlot : '';
 		var needMats = lockUse ? 2 : 1;
-		var effSilver = lockUse ? Math.max(100, Math.floor(_sel.silverCost * 1.50)) : _sel.silverCost;
+		var effSilver = lockUse ? _sel.lockCost : _sel.silverCost;
 		var money = (d && typeof d.money === 'number') ? d.money : 0;
 		var matTotal = fg.catalystTotal || 0;
 		var hasEnoughMats = fg.catalystFound && (matTotal >= needMats);
@@ -1585,13 +1178,16 @@
 				'</div>';
 		}
 
-		var isConfirmingMw = (_sel.grade >= 3 && wxAlcState.confirmMasterworkUid === _sel.uid);
+		var spendsRare = lockUse ? selQ.lockRare : selQ.rare;
+		var needConfirm = (_sel.grade >= 3 || spendsRare);
+		var confirmKey = _sel.uid + '/' + _sel.ticket + '/' + (lockUse ? selQ.lockSignature : selQ.signature);
+		var isConfirmingMw = (needConfirm && wxAlcState.confirmMasterworkUid === confirmKey);
 		var btnLabel = isConfirmingMw
-			? ('⚠ 确认重洗神工（' + effSilver + '两）')
+			? ('确认重锻（' + effSilver + '两）')
 			: ((lockUse ? '锁词精铸' : '重锤淬炼') + '（' + effSilver + '两 + 奇材×' + needMats + (selQ.id !== 'none' ? ' + 引子' : '') + '）');
 
 		var catStr = fg.catalystFound
-			? ('百工重淬耗材：<strong style="color:#7ee29a;">百工奇材 ×' + needMats + '</strong> + <strong>' + effSilver + ' 两纹银</strong>（药柜/行囊共余奇材 ' + matTotal + ' 份 · <strong>免耗山海大妖内丹</strong>）')
+			? ('百工重淬耗材：<strong style="color:#7ee29a;">百工奇材 ×' + needMats + '</strong> + <strong>' + effSilver + ' 两纹银</strong>' + (quenchOk && hasEnoughMats ? '　用料 ' + wxEsc(lockUse ? selQ.lockMats : selQ.mats) : '') + '（共余 ' + matTotal + ' 份）')
 			: ('百工重淬耗材：任意百工奇材 ×' + needMats + ' + ' + effSilver + ' 两纹银（当前余 0 份）');
 
 		var extraBadges = '';
@@ -1606,7 +1202,7 @@
 			? (
 				'<div class="wx-alc-act-row">' +
 					'<span class="wx-alc-act-btn' + (canAfford ? '' : ' is-disabled') + '" style="width:28.6rem;" data-rfg-exec="1">' +
-						'<img src="coui://gfx/ui/icons/asset_supplies.png" style="width:1.9rem;height:1.9rem;vertical-align:middle;margin:-0.25rem 0.3rem 0 0;" alt=""/>' + btnLabel +
+						'<img src="coui://gfx/ui/wx_icons/wx_asset_supplies.png" style="width:1.9rem;height:1.9rem;vertical-align:middle;margin:-0.25rem 0.3rem 0 0;" alt=""/>' + btnLabel +
 					'</span>' +
 				'</div>'
 			)
@@ -1659,10 +1255,10 @@
 			});
 			_wb.find('[data-rfg-exec="1"]').on('click', function () {
 				if ($(this).hasClass('is-disabled') || !wxAlcState.sqHandle || wxAlcState.busy) return;
-				if (_sel.grade >= 3 && wxAlcState.confirmMasterworkUid !== _sel.uid) {
-					wxAlcState.confirmMasterworkUid = _sel.uid;
+				if (needConfirm && wxAlcState.confirmMasterworkUid !== confirmKey) {
+					wxAlcState.confirmMasterworkUid = confirmKey;
 					wxRenderReforgeWorkbench(_wb, _sel, _dlg);
-					wxShowAlcBanner('该神兵已达【神工】品相！若确认仍要重洗词条，请再点击一次「确认重洗神工」。', false);
+					wxShowAlcBanner((_sel.grade >= 3 ? '将重洗神工词条。' : '') + (spendsRare ? '将消耗破部精粹。' : '') + '请核对用料后再点「确认重锻」。', false);
 					return;
 				}
 				wxAlcState.confirmMasterworkUid = null;
@@ -1675,7 +1271,7 @@
 					);
 				}
 				var rfgSq = wxAlcState.sqHandle;
-				var rfgArgs = [_sel.uid, wxAlcState.entityId, selQ.id, lockUse];
+				var rfgArgs = [_sel.uid, wxAlcState.entityId, selQ.id, lockUse, _sel.ticket, lockUse ? selQ.lockSignature : selQ.signature];
 				setTimeout(function () {
 					SQ.call(
 						rfgSq,
@@ -1831,6 +1427,7 @@
 		);
 
 		host.append(backdrop);
+		if (window.WX_fitDialog) window.WX_fitDialog(backdrop);
 
 		backdrop.find('[data-alc-close="1"]').on('click', function () {
 			wxCloseAlchemyModal();

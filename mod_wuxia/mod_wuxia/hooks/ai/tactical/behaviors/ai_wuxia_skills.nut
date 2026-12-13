@@ -20,9 +20,24 @@
 {
 	if (_entity == null || _target == null || _skill == null) return 1.0;
 	local sid = (::Wuxia.hasMember(_skill, "getID")) ? _skill.getID() : "";
-	if (sid == null || sid.find("actives.wx_") != 0) return 1.0;
-
-	local mult = 1.0;
+	local open = ::Wuxia.hasMember(_skill, "isAttack") && _skill.isAttack()
+		&& !_entity.isAlliedWith(_target) && ::Wuxia.CombatRules.captureOpening(_target) != null;
+	// The hit uses the same bonus as the player's. Adjust target choice only.
+	local mult = open ? 1.12 : 1.0;
+	if (!open && ::Wuxia.hasMember(_entity, "m") && "WX_LineBreath" in _entity.m
+		&& _entity.m.WX_LineBreath != "" && ::Wuxia.hasMember(_skill, "isAttack") && _skill.isAttack()
+		&& ::Wuxia.TileField.isLiveTactical())
+	{
+		local c = _entity.getSkills().getSkillByID("special.wx_martial_container");
+		if (c != null && ::Wuxia.Breathing.attackFits(c.m.WX_Breath, _entity, _target, _skill)) mult = 1.14;
+	}
+	if (sid == null || sid.find("actives.wx_") != 0) return mult;
+	if (sid == "actives.wx_team_press")
+	{
+		if (open) return _target.getHitpointsPct() < 0.25 ? 0.88 : 1.18;
+		if (!::Wuxia.TileField.isLiveTactical() || !::Wuxia.isOnMap(_target)) return 1.0;
+		return ::Wuxia.Teamwork.nextBeside(_target, _entity).Next != null ? 1.18 : 0.80;
+	}
 	local tsk = (::Wuxia.hasMember(_target, "getSkills")) ? _target.getSkills() : null;
 
 	// Avoid wasting Acupoint / Venom techniques against immune Tomb Automatons & Xiangxi Corpse Puppets!
@@ -43,9 +58,9 @@
 	local tag = (sid in ::Wuxia.CombatRules.SkillMechanics) ? ::Wuxia.CombatRules.SkillMechanics[sid] : "";
 	if (tag == "") return mult;
 
-	if (tag == "detonate_opening" && tsk != null && tsk.hasSkill("effects.wx_status_opening"))
+	if (tag == "detonate_opening" && tsk != null && ::Wuxia.CombatRules.captureOpening(_target) != null)
 	{
-		mult *= 1.30;
+		mult = 1.30;
 	}
 	else if (tag == "detonate_bleed" && tsk != null && tsk.hasSkill("effects.bleeding") && !::Wuxia.CombatRules.isUndeadOrConstruct(_target))
 	{
@@ -250,6 +265,12 @@ local wxWarcryMoves = ["actives.wx_tactics_shihou", "actives.wx_tactics_kuiniu",
 foreach (bn2 in wxBossNonTargetedMoves) wxWarcryMoves.push(bn2);
 
 extendBehavior("ai_attack_default", wxDefaultAttackMoves);
+// Allow an opening as a normal attack candidate, outside the preferred list.
+extendBehaviorSkillsOnly("ai_attack_default", ["actives.wx_team_press"]);
+// These inherit the stock rotation and footwork checks. Let the native
+// evaluators decide when an ally needs relief or a fighter should withdraw.
+extendBehaviorSkillsOnly("ai_defend_rotation", ["actives.wx_team_cover"]);
+extendBehaviorSkillsOnly("ai_disengage", ["actives.wx_team_step"]);
 extendBehavior("ai_attack_bow", wxRangedMoves);
 // `ai_engage_ranged` and `ai_defend_knock_back` use Squirrel coroutine generators in `onEvaluate`:
 // extend `PossibleSkills` in `create()` ONLY so throwing & Wuxia ranged units position cleanly without wrapping generators.
@@ -276,6 +297,7 @@ extendBehavior("ai_rally", ["actives.wx_rally_command", "actives.wx_tactics_guig
 			if (val > 0 && _skill != null && _target != null && ("CombatRules" in ::Wuxia) && ("evaluateAISkillTargetMult" in ::Wuxia.CombatRules))
 			{
 				val *= ::Wuxia.CombatRules.evaluateAISkillTargetMult(_entity, _target, _skill);
+				if (_entity != null && "WX_LineSign" in _entity.m) val *= ::Wuxia.LineLore.focus(_entity, _target, _skill);
 			}
 			return val;
 		};
