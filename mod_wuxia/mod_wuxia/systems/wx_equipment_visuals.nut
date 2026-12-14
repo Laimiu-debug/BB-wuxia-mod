@@ -1176,28 +1176,47 @@ if ("Appearance" in ::Wuxia.Config)
 	}
 });
 
-// 3. Hook item_container so equipping, unequipping, or updating appearance syncs paperdoll layers cleanly
+// One inventory change can call unequip, update each item, then fire
+// onAppearanceChanged. Only the outermost operation should draw the actor.
+local wxInventoryChange = function( _items, _original, _withItem, _item )
+{
+	local actor = _items.getActor();
+	local owner = actor != null && "m" in actor && !("WX_InBatchEquip" in actor.m && actor.m.WX_InBatchEquip);
+	if (owner) actor.m.WX_InBatchEquip <- true;
+	local result = null;
+	try
+	{
+		result = _withItem ? _original(_item) : _original();
+	}
+	catch (err)
+	{
+		if (owner) actor.m.WX_InBatchEquip = false;
+		throw err;
+	}
+	if (owner)
+	{
+		actor.m.WX_InBatchEquip = false;
+		::Wuxia.Armory.syncActorHandheldAndArmor(actor);
+	}
+	return result;
+};
+
 ::Wuxia.HooksMod.hook("scripts/items/item_container", function( q )
 {
 	q.updateAppearance = @(__original) function()
 	{
-		__original();
-		::Wuxia.Armory.syncActorHandheldAndArmor(this.getActor());
+		return wxInventoryChange(this, __original, false, null);
 	};
 
 	q.equip = @(__original) function( _item )
 	{
 		if (_item != null) ::Wuxia.Armory.ensureItemMapped(_item);
-		local res = __original(_item);
-		::Wuxia.Armory.syncActorHandheldAndArmor(this.getActor());
-		return res;
+		return wxInventoryChange(this, __original, true, _item);
 	};
 
 	q.unequip = @(__original) function( _item )
 	{
-		local res = __original(_item);
-		::Wuxia.Armory.syncActorHandheldAndArmor(this.getActor());
-		return res;
+		return wxInventoryChange(this, __original, true, _item);
 	};
 });
 

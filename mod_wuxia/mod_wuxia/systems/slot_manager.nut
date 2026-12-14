@@ -1,13 +1,20 @@
 // Martial Slot Manager: validation, equip/overwrite, scatter penalty, page crafting, conflict check
 
-::Wuxia.Slots.getContainer <- function( _actor )
+::Wuxia.Slots.getContainer <- function( _actor, _create = true )
 {
 	if (_actor == null) return null;
 	local skills = _actor.getSkills();
 	if (skills == null) return null;
 
+	// onUpdate already records this skill for aura lookups. A replaced or
+	// removed container must never survive an equipment change or reload.
+	if ("m" in _actor && _actor.m != null && "WX_Container" in _actor.m)
+	{
+		local live = _actor.m.WX_Container;
+		if (live != null && live.getContainer() == skills && !live.isGarbage()) return live;
+	}
 	local c = skills.getSkillByID("special.wx_martial_container");
-	if (c == null)
+	if (c == null && _create)
 	{
 		c = ::new("scripts/skills/special/wx_martial_container");
 		skills.add(c);

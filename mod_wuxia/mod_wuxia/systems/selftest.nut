@@ -1745,6 +1745,15 @@
 		::Wuxia.Appearance.refreshActorSprites(hero);
 		if (!sp.helmet.Visible || sp.hair.BrushName != "wx_hair_09_tucked_white")
 			throw "WX_PreviewBareHead failed to restore headgear on exit";
+		local shaved = { FaceIdx = 53, HairIdx = 0, HairToneIdx = 3, BeardIdx = 14 };
+		local pin = { m = { Condition = 1, WX_HatID = "wx_char_hat_taoist", WX_HatFrontBrush = "wx_char_hat_taoist_front" } };
+		local fitted = ::Wuxia.Appearance.fitHeadwear(shaved, pin);
+		if (fitted.Hair == null || fitted.Back != null || fitted.Hair != ::Wuxia.Appearance.fitHeadwear(shaved, pin, false, true).Hair)
+			throw "Pinned headwear missing support or using an empty rear layer";
+		pin.m.Condition = 0;
+		local brokenFit = ::Wuxia.Appearance.fitHeadwear(shaved, pin);
+		if (brokenFit.Front != null || brokenFit.Hair != null || shaved.HairIdx != 0)
+			throw "Broken crown retained its support or overwrote saved hair";
 		if (sp.tattoo_head.BrushName != "wx_scar_04" || !sp.tattoo_head.Visible || sp.permanent_injury_1.Visible)
 			throw "Permanent injury.missing_eye did not map to wx_scar_04 eyepatch & hide vanilla overlay";
 
@@ -6109,6 +6118,7 @@
 		};
 		local mockSprs = {
 			body = mkSpr("wx_char_armor_shanwen"),
+			armor_upgrade_back = mkSpr("wx_hat_01_back"),
 			head = mkSpr("wx_head_01"),
 			hair = mkSpr("wx_hair_01_tucked"),
 			helmet = mkSpr("wx_hat_01_front"),
@@ -6138,6 +6148,13 @@
 			function setDirty( _b ) { this.Dirty = _b; }
 		};
 		local activeMotion = mockBro.m.WX_Motion;
+		mockBro.m.WX_HatBackActive <- true;
+		::Wuxia.VFX.applyActorArticulatedOffset(mockBro, 3, 2, 4, 1, 0, 0, 0, 0);
+		if (offsets.helmet.X != offsets.armor_upgrade_back.X || offsets.head.Y != offsets.armor_upgrade_back.Y)
+			throw "Hat front and back split while moving";
+		mockBro.m.WX_HatBackActive = false;
+		::Wuxia.VFX.applyActorArticulatedOffset(mockBro, 3, 2, 4, 1, 0, 0, 0, 0);
+		if (offsets.armor_upgrade_back.X != offsets.body.X) throw "Armor followed a removed hat";
 		::Wuxia.VFX.clearActorMotion(mockBro, true);
 		if (mockBro.m.WX_Motion != null)
 			throw "clearActorMotion did not clear WX_Motion";
@@ -7858,6 +7875,10 @@
 			throw "::Wuxia.Settings.updateSetting(enableWuxiaSfx=true) failed!";
 
 		// 5. Purify & Contracts Bounded Dictionary Caches
+		local oldNote = ::Wuxia.Backgrounds.splitStarterNote("渡厄\n\n[color=#8f6b29]【随身武学】《粗浅吐纳》。[/color]");
+		if (oldNote.bio != "渡厄" || oldNote.note != "\n\n【随身武学】《粗浅吐纳》。"
+			|| ::Wuxia.Backgrounds.splitStarterNote(oldNote.bio + oldNote.note).note != oldNote.note)
+			throw "Hire bio leaked markup or duplicated the starter note after reload";
 		::Wuxia.Purify.clearTermCache();
 		local p1 = ::Wuxia.Purify.rewriteCurrencyAndSupplyTerms("花费 300 克朗添置维修工具与医疗物资");
 		local hitsBefore = ::Wuxia.Purify.TermCacheHits;

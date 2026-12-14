@@ -1535,7 +1535,8 @@ foreach (ttClsPath in [
 			if (ret == null || typeof ret != "table" || _entity == null) return ret;
 			local hasRecruiter = ("World" in getroottable() && ::World != null && ("Retinue" in ::World) && ::World.Retinue != null && ::World.Retinue.hasFollower("follower.recruiter"));
 			local tried = (::Wuxia.hasMember(_entity, "isTryoutDone") && _entity.isTryoutDone());
-			if (hasRecruiter || tried)
+			if ((hasRecruiter || tried) && "BackgroundText" in ret && typeof ret.BackgroundText == "string"
+				&& ret.BackgroundText.find("【随身武学】") == null && ret.BackgroundText.find("【自带武学底子】") == null)
 			{
 				local c = ::Wuxia.Slots.getContainer(_entity);
 				if (c != null && ("Slots" in c.m))
@@ -1549,11 +1550,8 @@ foreach (ttClsPath in [
 							if (md != null) names.push("《" + md.Name + "》");
 						}
 					}
-					local note = names.len() > 0
-						? ("\n\n[color=#d8b467]【自带武学底子】[/color]" + (hasRecruiter && !tried ? "（江湖牙人相面识破）" : "") + "入队即身怀 " + names[0] + (names.len() > 1 ? ("、" + names[1]) : "") + "。")
-						: ("\n\n[color=#9c927d]【自带武学底子】[/color]草莽白身，尚未习得成套武功。");
-					if ("BackgroundText" in ret && typeof ret.BackgroundText == "string" && ret.BackgroundText.find("【自带武学底子】") == null)
-						ret.BackgroundText += note;
+					ret.BackgroundText += "\n\n【随身武学】" + (hasRecruiter && !tried ? "（江湖牙人相面识破）" : "")
+						+ (names.len() > 0 ? names[0] + (names.len() > 1 ? ("、" + names[1]) : "") : "尚未习得成套武功。");
 				}
 			}
 			return ret;

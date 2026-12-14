@@ -1205,7 +1205,10 @@ if (!("Settings" in ::Wuxia))
 
 	foreach (lyr in ::Wuxia.VFX.MotionBodyLayers)
 	{
-		if (_actor.hasSprite(lyr)) _actor.setSpriteOffset(lyr, vBody);
+		if (!_actor.hasSprite(lyr)) continue;
+		// Only a split brim on this shared layer follows the head. Armor follows the torso.
+		local rearHat = lyr == "armor_upgrade_back" && "WX_HatBackActive" in _actor.m && _actor.m.WX_HatBackActive;
+		_actor.setSpriteOffset(lyr, rearHat ? vHead : vBody);
 	}
 	foreach (lyr2 in ::Wuxia.VFX.MotionHeadLayers)
 	{

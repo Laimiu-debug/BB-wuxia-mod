@@ -163,8 +163,6 @@ if ("Armory" in ::Wuxia && "Appearance" in ::Wuxia.Config)
 		local autoBust = ::Wuxia.Appearance.resolveAutoEnemyBust(this);
 		if (autoBust != null)
 			::Wuxia.Appearance.applyCustomEnemyBust(this, autoBust);
-		else if (::Wuxia.Appearance.isEligibleHumanActor(this))
-			::Wuxia.Appearance.refreshActorSprites(this, true);
 		::Wuxia.Armory.syncActorHandheldAndArmor(this);
 	};
 
@@ -177,10 +175,10 @@ if ("Armory" in ::Wuxia && "Appearance" in ::Wuxia.Config)
 			return;
 		}
 		local flip = !this.isAlliedWithPlayer();
-		foreach (lyr in ["body", "surcoat", "tattoo_body", "armor_upgrade_back", "head", "tattoo_head", "beard", "hair", "helmet", "arms_icon", "shield_icon"])
+		foreach (lyr in ["body", "surcoat", "tattoo_body", "armor_upgrade_front", "armor_upgrade_back", "head", "tattoo_head", "beard", "hair", "helmet", "arms_icon", "shield_icon"])
 		{
 			if (this.hasSprite(lyr))
-				this.getSprite(lyr).setHorizontalFlipping(flip);
+				::Wuxia.Appearance.setFlipIfChanged(this.getSprite(lyr), flip);
 		}
 	};
 
@@ -293,8 +291,6 @@ local registerAppearanceTroopHook = function( _scriptPath )
 				local autoBust = ::Wuxia.Appearance.resolveAutoEnemyBust(this);
 				if (autoBust != null)
 					::Wuxia.Appearance.applyCustomEnemyBust(this, autoBust);
-				else if (::Wuxia.Appearance.isEligibleHumanActor(this))
-					::Wuxia.Appearance.refreshActorSprites(this);
 				::Wuxia.Armory.syncActorHandheldAndArmor(this);
 			};
 		}

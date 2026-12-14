@@ -122,12 +122,12 @@
 		if (!_root || !_root.length) return;
 		var gfxPrefix = (typeof Path !== 'undefined' && Path.GFX) ? Path.GFX : 'coui://gfx/';
 		_root.find('img').each(function () {
-			var src = $(this).attr('src') || '';
+			var src = this.getAttribute('src') || '';
 			if (!src || src.indexOf('wx_') !== -1) return;
 			var gIdx = src.indexOf('gfx/');
 			var rel = (gIdx !== -1) ? src.substring(gIdx + 4) : src;
 			if (WX_ICON_MAP.hasOwnProperty(rel)) {
-				$(this).attr('src', gfxPrefix + WX_ICON_MAP[rel]);
+				this.setAttribute('src', gfxPrefix + WX_ICON_MAP[rel]);
 			}
 		});
 	}
@@ -3721,14 +3721,24 @@
 		['特长树',     '武学经脉']
 	];
 
+	// Only cache immutable substitutions. Row state (price, AP, ownership,
+	// character and targets) is still supplied live on every hover.
+	var wxTermMemo = {}, wxTermCount = 0;
 	function wxHarmonizeTooltipText(_str) {
 		if (!_str || typeof _str !== 'string') return _str;
+		var key = _str.length <= 512 ? '$' + _str : null;
+		if (key && wxTermMemo.hasOwnProperty(key)) return wxTermMemo[key];
 		var s = _str;
 		for (var i = 0; i < WX_TOOLTIP_TERM_PAIRS.length; i++) {
 			var from = WX_TOOLTIP_TERM_PAIRS[i][0];
 			if (s.indexOf(from) !== -1) {
 				s = s.split(from).join(WX_TOOLTIP_TERM_PAIRS[i][1]);
 			}
+		}
+		if (key) {
+			if (wxTermCount >= 1024) { wxTermMemo = {}; wxTermCount = 0; }
+			wxTermMemo[key] = s;
+			wxTermCount++;
 		}
 		return s;
 	}
@@ -4101,6 +4111,7 @@
 		for (var i = 0; i < _rows.length; i++) {
 			var row = _rows[i];
 			if (!row || typeof row !== 'object') continue;
+			if (row.type === 'title' && typeof row.text === 'string' && row.text.indexOf('《') === 0) meta.book = true;
 			if (row.type === 'description' && typeof row.text === 'string' && !row.wxColorized) {
 				// Highlight leading bracketed rank tag (e.g. `【门派上乘 · 外功】`) inside lore description
 				if (row.text.indexOf('[color=') === -1 && row.text.indexOf('【') === 0) {
@@ -4124,8 +4135,9 @@
 			}
 			origTooltipBuild.call(this, _data, _shouldBeUpdated, _contentType);
 			if (this.mContainer) {
-				this.mContainer.removeClass('wx-tt-tier-0 wx-tt-tier-1 wx-tt-tier-2 wx-tt-tier-3 has-wx-hints');
+				this.mContainer.removeClass('wx-tt-tier-0 wx-tt-tier-1 wx-tt-tier-2 wx-tt-tier-3 has-wx-hints wx-tt-book');
 				if (_contentType === 'ui-item' && itemMeta) {
+					if (itemMeta.book) this.mContainer.addClass('wx-tt-book');
 					this.mContainer.addClass('wx-tt-tier-' + itemMeta.tier);
 					if (this.mContainer.find('.hint-container .row').length > 0) {
 						this.mContainer.addClass('has-wx-hints');

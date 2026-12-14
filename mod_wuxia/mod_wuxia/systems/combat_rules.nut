@@ -107,10 +107,9 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 	return main.isItemType(::Const.Items.ItemType.MeleeWeapon) || ::Wuxia.CombatRules.matchesWeapon(main, ["Throwing"]);
 };
 
-::Wuxia.CombatRules.getAggregateFlags <- function( _container )
-{
-	local agg = {
-		Stats                = {},
+// Shared immutable defaults. Each rebuild owns its own Stats table.
+local wxFlagDefaults = {
+		Stats                = null,
 		PermanentAPBonus     = 0,
 		OnHitQiRegen         = 0,
 		OnHitQiCap           = 2,
@@ -185,6 +184,47 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 		HasFragmentManual    = false
 	};
 
+// Passive data only. Never cache HP, temporary effects, stamina, neighbours
+// or final properties. Compare values, not slot references (mutable in place).
+::Wuxia.CombatRules.getEquippedFlags <- function( _container )
+{
+	local m = _container.m, skills = _container.getContainer();
+	local actor = skills == null ? null : skills.getActor();
+	local items = actor == null ? null : actor.getItems();
+	local main = items == null ? null : items.getItemAtSlot(::Const.ItemSlot.Mainhand);
+	// A third-party isWeaponType may depend on state beyond ID and Categories.
+	if (main != null && (!::Wuxia.hasMember(main, "getID") || !("m" in main)
+		|| ("WeaponType" in ::Const.Items && ::Wuxia.hasMember(main, "isWeaponType"))))
+		return ::Wuxia.CombatRules.getAggregateFlags(_container);
+	local wid = main == null ? null : main.getID();
+	local cats = main != null && "Categories" in main.m ? main.m.Categories : null;
+	local prev = "WX_Passives" in m ? m.WX_Passives : null;
+	if (prev != null && prev.weapon == wid && prev.categories == cats && prev.slots.len() == m.Slots.len())
+	{
+		local same = true;
+		foreach (i, slot in m.Slots)
+		{
+			local old = prev.slots[i];
+			if (old.id != slot.ManualID || old.tier != slot.Tier || old.fragment != slot.IsFragment || old.index != slot.SlotIndex)
+			{
+				same = false;
+				break;
+			}
+		}
+		if (same) return prev.flags;
+	}
+	local snapshot = [];
+	foreach (s in m.Slots)
+		snapshot.push({ id = s.ManualID, tier = s.Tier, fragment = s.IsFragment, index = s.SlotIndex });
+	local flags = ::Wuxia.CombatRules.getAggregateFlags(_container);
+	m.WX_Passives <- { weapon = wid, categories = cats, slots = snapshot, flags = flags };
+	return flags;
+};
+
+::Wuxia.CombatRules.getAggregateFlags <- function( _container )
+{
+	local agg = clone wxFlagDefaults;
+	agg.Stats = {};
 	if (_container == null) return agg;
 	local skills = _container.getContainer();
 	local actor = skills == null ? null : skills.getActor();
@@ -229,43 +269,19 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 			else agg.Stats[stat] += value;
 		}
 
-		if ("PermanentAPBonus" in f)     agg.PermanentAPBonus += f.PermanentAPBonus;
-		if ("OnHitQiRegen" in f)         agg.OnHitQiRegen = ::Math.max(agg.OnHitQiRegen, f.OnHitQiRegen);
-		if ("OnHitQiCap" in f)           agg.OnHitQiCap = ::Math.max(agg.OnHitQiCap, f.OnHitQiCap);
-		if ("OnDodgeQiRegen" in f)       agg.OnDodgeQiRegen = ::Math.max(agg.OnDodgeQiRegen, f.OnDodgeQiRegen);
-		if ("OnDodgeQiCap" in f)         agg.OnDodgeQiCap = ::Math.max(agg.OnDodgeQiCap, f.OnDodgeQiCap);
-		if ("OnKillQiRegen" in f)        agg.OnKillQiRegen = ::Math.max(agg.OnKillQiRegen, f.OnKillQiRegen);
-		if ("OnKillAPRefund" in f)       agg.OnKillAPRefund = ::Math.max(agg.OnKillAPRefund, f.OnKillAPRefund);
-		if ("QiShieldPct" in f && f.QiShieldPct > agg.QiShieldPct)                         agg.QiShieldPct = f.QiShieldPct;
-		if ("LightArmorMitigation" in f && f.LightArmorMitigation > agg.LightArmorMitigation) agg.LightArmorMitigation = f.LightArmorMitigation;
-		if ("HeavyArmorScale" in f && f.HeavyArmorScale > agg.HeavyArmorScale)             agg.HeavyArmorScale = f.HeavyArmorScale;
-		if ("InitToDefRatio" in f && f.InitToDefRatio > agg.InitToDefRatio)                agg.InitToDefRatio = f.InitToDefRatio;
-		if ("TerrainCostHalved" in f && f.TerrainCostHalved) agg.TerrainCostHalved = true;
-		if ("ElevationDiscount" in f && f.ElevationDiscount) agg.ElevationDiscount = true;
-		if ("InjuryThresholdMult" in f && f.InjuryThresholdMult > agg.InjuryThresholdMult) agg.InjuryThresholdMult = f.InjuryThresholdMult;
-		if ("WeaponQiDiscount" in f && f.WeaponQiDiscount > agg.WeaponQiDiscount)          agg.WeaponQiDiscount = f.WeaponQiDiscount;
-		if ("ArmorDmgBonus" in f && f.ArmorDmgBonus > agg.ArmorDmgBonus) agg.ArmorDmgBonus = f.ArmorDmgBonus;
-		if ("DirectDmgBonus" in f && f.DirectDmgBonus > agg.DirectDmgBonus) agg.DirectDmgBonus = f.DirectDmgBonus;
-		if ("ArmorPenBonus" in f && f.ArmorPenBonus > agg.DirectDmgBonus) agg.DirectDmgBonus = f.ArmorPenBonus;
-		// These bonuses use the strongest equipped source, including fractional damage.
-		foreach (key in ["AntiInternalInjury", "IgnoreDodgeHalf", "StaffGuard", "PoisonImmune",
-			"AntiFearAura", "FrostChillOnHit", "ShieldWallExpert", "PolearmMastery", "UnderdogGuard", "NightOwl"])
-			if (key in f && f[key]) agg[key] = true;
-		foreach (key in ["BloodBurstAP", "CounterBonus", "CritHeadBonus", "HitChanceBonus",
-			"MoveAPDiscount", "ThrowingDmgBonus", "ZoCBonusHit", "SupportShotChance",
-			"FastAdaptBonus", "SurroundHitBonus", "GuixiTier", "EmptyOffhandPen",
-			"CommandAuraPct", "RallyBonus", "JingangStunPct", "DisarmHitBonus",
-			"WuduPoisonPct", "VsPoisonedHit", "ReflectArmorDmg", "VsUndeadDmg", "FirearmDazePct",
-			"ExecuteLowHpDmg", "FirstRoundInit", "FirstRoundHit", "UnbrokenArmorBonus",
-			"UnarmoredBonusDmg", "BleedOnHitPct", "DazeOnHeavyHitPct", "ExposeOnHitPct",
-			"AcupointOnCritPct", "ShieldBreakBonus", "ShieldDefBonus", "LoneWolfBonus",
-			"FormationBondDef", "OnKillHealHP", "OnHitDrainQi", "RangedHeadshotBonus",
-			"LongRangeAccBonus", "CloseRangeShotBonus", "DodgeRangedBonus", "TurnStartCleansePct"])
-			if (key in f && f[key] > agg[key]) agg[key] = f[key];
-		if ("InflictOpeningPct" in f && (agg.InflictOpeningPct == null || f.InflictOpeningPct > agg.InflictOpeningPct))
-			agg.InflictOpeningPct = f.InflictOpeningPct;
-		if ("InflictOffBalancePct" in f && (agg.InflictOffBalancePct == null || f.InflictOffBalancePct > agg.InflictOffBalancePct))
-			agg.InflictOffBalancePct = f.InflictOffBalancePct;
+		// A tier usually has just a few flags. Visit those, not seventy
+		// potential keys. Boolean traits use OR, numeric bonuses use max.
+		foreach (key, value in f)
+		{
+			if (key == "PermanentAPBonus") { agg.PermanentAPBonus += value; continue; }
+			local dest = key == "ArmorPenBonus" ? "DirectDmgBonus" : key;
+			if (!(dest in wxFlagDefaults) || dest == "Stats" || dest == "HasFragmentManual") continue;
+			if (typeof wxFlagDefaults[dest] == "bool")
+			{
+				if (value) agg[dest] = true;
+			}
+			else if (agg[dest] == null || value > agg[dest]) agg[dest] = value;
+		}
 	}
 
 	// Enforce hard permanent AP bonus cap (+2 -> 11 AP max)

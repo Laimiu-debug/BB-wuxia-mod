@@ -79,10 +79,16 @@
 		wx_helm_bashe = true
 	},
 
-	// Full enclosed war helmets / full bronze masks hide hair completely
+	// Pins need a tied crown. A short or shaved head wears a dark cap under the pin.
+	PinnedHats = { wx_char_hat_taoist = true, wx_char_hat_topknot = true, wx_hat_14 = true },
+	TiedHair = { [1] = true, [3] = true, [5] = true, [7] = true, [9] = true, [12] = true, [14] = true },
+	// Covered ears and mail flaps leave no space for loose side locks.
 	HideHairHats = {
-		wx_hat_18 = true, wx_hat_23 = true, wx_hat_29 = true, wx_hat_32 = true,
-		wx_helm_taotie = true, wx_helm_chiyou = true
+		wx_hat_04 = true, wx_hat_08 = true, wx_hat_11 = true, wx_hat_18 = true,
+		wx_hat_19 = true, wx_hat_20 = true, wx_hat_23 = true, wx_hat_24 = true,
+		wx_hat_28 = true, wx_hat_29 = true, wx_hat_30 = true, wx_hat_31 = true, wx_hat_32 = true,
+		wx_helm_taotie = true, wx_helm_chiyou = true, wx_helm_kaiming = true,
+		wx_helm_siwang = true, wx_beast_helm_heavy = true
 	},
 
 	// Lower-face masks / assassin cowls / enclosed faceplates hide beard cleanly

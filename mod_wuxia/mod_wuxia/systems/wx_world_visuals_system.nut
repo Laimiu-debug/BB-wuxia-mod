@@ -9,7 +9,9 @@
 	MappedLocationPools = 0,
 	KnownRegionNames = null,
 	KnownWildCampNames = null,
-	RegionLabelCache = {}
+	RegionLabelCache = {},
+	EntityLabelCache = {},
+	LeadLayers = ["wx_wm_silk", "wx_wm_hat_back", "wx_wm_head", "wx_wm_beard", "wx_wm_hair", "wx_wm_hat_front"]
 };
 
 ::Wuxia.WorldVisuals.isAsciiName <- function( _s )
@@ -293,6 +295,8 @@
 ::Wuxia.WorldVisuals.localizeVanillaPartyName <- function( _party )
 {
 	if (_party == null || _party.m.IsPlayer) return;
+	local cur = _party.m.Name;
+	if (cur == null || cur == "" || ("WX_LocalPartyName" in _party.m && cur == _party.m.WX_LocalPartyName)) return;
 	if (_party.m.Flags != null)
 	{
 		local ps = ::Wuxia.WorldVisuals.getFlagStr(_party.m.Flags, "wx_sect_patrol");
@@ -302,12 +306,9 @@
 			return;
 	}
 
-	local cur = _party.m.Name;
-	if (cur == null || cur == "") return;
-
 	// Resolve owner settlement / faction Chinese prefix if available
-	local ownerLabel = "";
-	if (::Wuxia.hasMember(_party, "getFaction"))
+	local ownerLabel = "", english = ::Wuxia.WorldVisuals.isAsciiName(cur);
+	if (english && ::Wuxia.hasMember(_party, "getFaction"))
 	{
 		local fac = ::Wuxia.WorldVisuals.safeGetFaction(_party.getFaction());
 		if (fac != null)
@@ -324,7 +325,7 @@
 	}
 
 	local newName = null;
-	if (::Wuxia.WorldVisuals.isAsciiName(cur))
+	if (english)
 	{
 		local lc = cur.tolower();
 		if (lc.find("supply caravan") != null)
@@ -395,6 +396,7 @@
 		if (_party.hasLabel("name") && _party.getLabel("name").Text != "")
 			_party.getLabel("name").Text = newName;
 	}
+	if (!english && ("Contracts" in ::Wuxia)) _party.m.WX_LocalPartyName <- _party.m.Name;
 };
 
 ::Wuxia.WorldVisuals.sanitizeMapEntityLabel <- function( _text )
@@ -412,6 +414,16 @@
 
 ::Wuxia.WorldVisuals.bindMapLabelsBridge <- function()
 {
+	// The bridge survives a campaign switch. Only reuse text, never positions,
+	// visibility or label handles belonging to a previous render.
+	::Wuxia.WorldVisuals.EntityLabelCache = {};
+	::Wuxia.WorldVisuals.RegionLabelCache = {};
+	if ("Purify" in ::Wuxia) ::Wuxia.Purify.clearTermCache();
+	if ("Contracts" in ::Wuxia && "RewriteCache" in ::Wuxia.Contracts)
+	{
+		::Wuxia.Contracts.RewriteCache = {};
+		::Wuxia.Contracts.RewriteCacheCount = 0;
+	}
 	local root = ::getroottable();
 	if (!("BBMODMapLabels" in root) || root.BBMODMapLabels == null) return;
 	local bridge = root.BBMODMapLabels;
@@ -466,6 +478,12 @@
 			}
 		}
 
+		local textCache = ::Wuxia.WorldVisuals.EntityLabelCache;
+		// A subpixel shift of one label otherwise invalidates the whole canvas.
+		// Compare against the last *presented* frame, so movement accumulates.
+		local last = this.LastFrame;
+		local prev = last != null && last.width == batch.frame.width && last.height == batch.frame.height
+			&& last.labels.len() == labels.len() ? last.labels : null;
 		for (local j = 0; j < labels.len(); j = ++j)
 		{
 			local lbl = labels[j];
@@ -483,7 +501,22 @@
 			}
 			else
 			{
-				lbl.text = ::Wuxia.WorldVisuals.sanitizeMapEntityLabel(lbl.text);
+				local src = lbl.text;
+				if (!(src in textCache))
+				{
+					if (textCache.len() >= 1024) textCache.clear();
+					textCache[src] <- ::Wuxia.WorldVisuals.sanitizeMapEntityLabel(src);
+				}
+				lbl.text = textCache[src];
+			}
+			if (prev != null && prev[j].text == lbl.text)
+			{
+				local dx = lbl.x - prev[j].x, dy = lbl.y - prev[j].y;
+				if (dx > -0.5 && dx < 0.5 && dy > -0.5 && dy < 0.5)
+				{
+					lbl.x = prev[j].x;
+					lbl.y = prev[j].y;
+				}
 			}
 		}
 		return batch;
@@ -605,7 +638,7 @@
 		p = ::World.State.getPlayer();
 	if (p == null || !p.hasSprite("body")) return;
 
-	local wmSubLayers = ["wx_wm_silk", "wx_wm_hat_back", "wx_wm_head", "wx_wm_beard", "wx_wm_hair", "wx_wm_hat_front"];
+	local wmSubLayers = ::Wuxia.WorldVisuals.LeadLayers;
 	foreach (sn in wmSubLayers)
 	{
 		if (!p.hasSprite(sn))
@@ -658,8 +691,8 @@
 	if (!::Wuxia.Appearance.brushExists(wmBody))
 		wmBody = "wx_fig_player_01";
 
-	bodySpr.setBrush(wmBody);
-	if (p.hasSprite("base"))
+	if (curBodyName != wmBody) bodySpr.setBrush(wmBody);
+	if (p.hasSprite("base") && !p.getSprite("base").Visible)
 		p.getSprite("base").Visible = true;
 	p.m.WX_LastBodyBrush <- wmBody;
 
@@ -671,68 +704,43 @@
 	}
 
 	local flip = bodySpr.isFlippedHorizontally();
+	p.m.WX_LeadFlip <- flip;
 	local silk = ::Wuxia.Regalia.brush(lead,true);
 	local ribbon = p.getSprite("wx_wm_silk");
-	ribbon.Visible = silk != "" && ::Wuxia.Appearance.brushExists(silk);
+	local showRibbon = silk != "" && ::Wuxia.Appearance.brushExists(silk);
+	if (ribbon.Visible != showRibbon) ribbon.Visible = showRibbon;
 	if (ribbon.Visible)
 	{
-		ribbon.setBrush(silk);
-		ribbon.setHorizontalFlipping(flip);
+		if (!ribbon.HasBrush || ribbon.getBrush().Name != silk) ribbon.setBrush(silk);
+		::Wuxia.Appearance.setFlipIfChanged(ribbon, flip);
 	}
-	local setWM = function( _sprName, _baseBrush )
+	local setWM = function( _sprName, _baseBrush, _prefix = "wm_" )
 	{
 		local sp = p.getSprite(_sprName);
 		if (sp == null) return;
-		local cand = (_baseBrush != null && _baseBrush != "") ? ("wm_" + _baseBrush) : null;
+		local cand = (_baseBrush != null && _baseBrush != "") ? (_prefix + _baseBrush) : null;
 		if (cand != null && ::Wuxia.Appearance.brushExists(cand))
 		{
-			sp.setBrush(cand);
-			sp.Visible = true;
-			sp.setHorizontalFlipping(flip);
+			if (!sp.HasBrush || sp.getBrush().Name != cand) sp.setBrush(cand);
+			if (!sp.Visible) sp.Visible = true;
+			::Wuxia.Appearance.setFlipIfChanged(sp, flip);
 		}
-		else
+		else if (sp.Visible)
 		{
 			sp.Visible = false;
 		}
 	};
 
-	local headCond = (headItem != null) ? ((::Wuxia.hasMember(headItem, "getCondition")) ? headItem.getCondition() : headItem.m.Condition) : 0;
-	local hasHat = (headItem != null && ("WX_HatFrontBrush" in headItem.m) && headItem.m.WX_HatFrontBrush != null && headCond > 0);
-	local hatID = (hasHat && ("WX_HatID" in headItem.m)) ? headItem.m.WX_HatID : null;
-	local hatBack = hasHat
-		? (("WX_HatBackBrush" in headItem.m && headItem.m.WX_HatBackBrush != null) ? headItem.m.WX_HatBackBrush : (hatID != null ? (hatID + "_back") : null))
-		: null;
-	local hatFront = hasHat ? headItem.m.WX_HatFrontBrush : null;
-
+	local fit = ::Wuxia.Appearance.fitHeadwear(st, headItem, false, true);
 	local fi = ::Math.max(1, ::Math.min(::Wuxia.Appearance.FaceLabels.len() - 1, st.FaceIdx));
-	local ti = ("HairToneIdx" in st && st.HairToneIdx >= 0) ? ::Math.max(0, ::Math.min(3, st.HairToneIdx)) : 0;
-	local toneSuffix = ::Wuxia.Appearance.HairTones[ti].Suffix;
-
-	local hideBeard = ::Wuxia.Appearance.isFemaleFace(fi) || (st.BeardIdx <= 0 || st.BeardIdx > 24) || (hatID != null && (hatID in ::Wuxia.Appearance.HideBeardHats));
-	local beardBrush = null;
-	if (!hideBeard)
-	{
-		beardBrush = "wx_beard_" + ::Wuxia.Appearance.pad2(st.BeardIdx) + toneSuffix;
-		if (!::Wuxia.Appearance.brushExists("wm_" + beardBrush))
-			beardBrush = "wx_beard_" + ::Wuxia.Appearance.pad2(st.BeardIdx);
-	}
-
-	local hideHair = (st.HairIdx <= 0 || st.HairIdx > 24) || (hatID != null && (hatID in ::Wuxia.Appearance.HideHairHats));
-	local hairBrush = null;
-	if (!hideHair)
-	{
-		local useTucked = (hatID != null && !(hatID in ::Wuxia.Appearance.OpenCrownHats));
-		local baseH = "wx_hair_" + ::Wuxia.Appearance.pad2(st.HairIdx) + (useTucked ? "_tucked" : "");
-		hairBrush = baseH + toneSuffix;
-		if (!::Wuxia.Appearance.brushExists("wm_" + hairBrush))
-			hairBrush = baseH;
-	}
-
-	setWM("wx_wm_hat_back",  hatBack);
-	setWM("wx_wm_head",      "wx_head_" + ::Wuxia.Appearance.pad2(fi));
-	setWM("wx_wm_beard",     beardBrush);
-	setWM("wx_wm_hair",      hairBrush);
-	setWM("wx_wm_hat_front", hatFront);
+	setWM("wx_wm_hat_back",  fit.Back);
+	if (fi >= 49 && fi <= 57)
+		setWM("wx_wm_head", "wx_travel_head_" + fi, "");
+	else
+		setWM("wx_wm_head", "wx_head_" + ::Wuxia.Appearance.pad2(fi));
+	setWM("wx_wm_beard",     fit.Beard);
+	setWM("wx_wm_hair",      fit.Hair);
+	setWM("wx_wm_hat_front", fit.Front);
 };
 
 // Initialize global Const tables immediately
@@ -2067,6 +2075,7 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 	{
 		q.WX_RefreshPartyVisuals <- function()
 		{
+			local patrolReady = false;
 			if (!this.m.IsPlayer)
 				::Wuxia.WorldVisuals.localizeVanillaPartyName(this);
 
@@ -2081,19 +2090,13 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 				{
 					local curName = spr.getBrush().Name;
 					local patrolSect = ::Wuxia.WorldVisuals.getFlagStr(this.m.Flags, "wx_sect_patrol");
-					local patrolFig  = ::Wuxia.WorldVisuals.getFlagStr(this.m.Flags, "wx_sect_patrol_fig");
-					local patrolBan  = ::Wuxia.WorldVisuals.getFlagStr(this.m.Flags, "wx_sect_patrol_banner");
+					local patrolFig  = patrolSect == "" ? "" : ::Wuxia.WorldVisuals.getFlagStr(this.m.Flags, "wx_sect_patrol_fig");
 					if (patrolSect != "" && patrolFig != "" && ::Wuxia.Appearance.brushExists(patrolFig))
 					{
+						patrolReady = true;
 						if (curName != patrolFig)
 							spr.setBrush(patrolFig);
 						this.m.WX_LastBodyBrush <- patrolFig;
-						if (this.hasSprite("banner") && patrolBan != "" && ::Wuxia.Appearance.brushExists(patrolBan))
-						{
-							this.getSprite("banner").setBrush(patrolBan);
-							this.getSprite("banner").Visible = true;
-							this.m.WX_LastBannerBrush <- patrolBan;
-						}
 					}
 					else if (curName.find("wx_") != 0 && curName.find("wm_") != 0)
 					{
@@ -2130,7 +2133,8 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 				local pBanCheck = ::Wuxia.WorldVisuals.getFlagStr(this.m.Flags, "wx_sect_patrol_banner");
 				if (pBanCheck != "" && ::Wuxia.Appearance.brushExists(pBanCheck))
 				{
-					bSpr.setBrush(pBanCheck);
+					if (!bSpr.HasBrush || bSpr.getBrush().Name != pBanCheck) bSpr.setBrush(pBanCheck);
+					if (patrolReady && !bSpr.Visible) bSpr.Visible = true;
 					this.m.WX_LastBannerBrush <- pBanCheck;
 				}
 				else if (bSpr.HasBrush)
@@ -2202,6 +2206,9 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 		{
 			__original();
 			this.WX_RefreshPartyVisuals();
+			// Do the first sync immediately, then stagger periodic checks for
+			// parties spawned or restored together instead of one large spike.
+			this.m.WX_NextVisTime <- ::Time.getVirtualTimeF() + (this.getID() % 61) * (2.0 / 61);
 		};
 
 		q.onDeserialize = @(__original) function( _in )
@@ -2209,7 +2216,9 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 			__original(_in);
 			this.m.WX_LastBodyBrush <- "";
 			this.m.WX_LastBannerBrush <- "";
+			this.m.WX_LocalPartyName <- null;
 			this.WX_RefreshPartyVisuals();
+			this.m.WX_NextVisTime <- ::Time.getVirtualTimeF() + (this.getID() % 61) * (2.0 / 61);
 		};
 
 		q.onUpdate = @(__original) function()
@@ -2223,14 +2232,15 @@ if ("HooksMod" in ::Wuxia && ::Wuxia.HooksMod != null)
 				if (bName == "figure_player_ship" || bName.find("figure_player_") == 0)
 					::Wuxia.WorldVisuals.syncPlayerLeadAppearance(this);
 				local fl = bs.isFlippedHorizontally();
-				foreach (sn in ["wx_wm_silk", "wx_wm_hat_back", "wx_wm_head", "wx_wm_beard", "wx_wm_hair", "wx_wm_hat_front"])
+				if (!("WX_LeadFlip" in this.m) || fl != this.m.WX_LeadFlip)
 				{
-					if (this.hasSprite(sn))
-						this.getSprite(sn).setHorizontalFlipping(fl);
+					this.m.WX_LeadFlip <- fl;
+					foreach (sn in ::Wuxia.WorldVisuals.LeadLayers)
+						if (this.hasSprite(sn)) ::Wuxia.Appearance.setFlipIfChanged(this.getSprite(sn), fl);
 				}
 			}
-			local nowT = ("Time" in getroottable() && ::Time != null) ? ::Time.getVirtualTimeF() : 0.0;
-			if ("WX_NextVisTime" in this.m && nowT < this.m.WX_NextVisTime)
+			local nowT = ::Time.getVirtualTimeF();
+			if ("WX_NextVisTime" in this.m && nowT < this.m.WX_NextVisTime && this.m.WX_NextVisTime - nowT <= 2.0)
 				return;
 			this.m.WX_NextVisTime <- nowT + 2.0;
 			this.WX_RefreshPartyVisuals();

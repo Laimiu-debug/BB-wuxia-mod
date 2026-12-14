@@ -38,9 +38,35 @@
 	}
 };
 
+// The catalogue is populated in stages. Preserve registry priority, but
+// search an actor's live skills only once, including during tooltip refresh.
+local wxBossRanks = {}, wxBossCount = -1;
 ::Wuxia.ShanHai.findBossTrait <- function( _skills )
 {
 	if (_skills == null) return null;
+	local specs = ::Wuxia.ShanHai.BespokeBossSpecs;
+	if ("m" in _skills && "Skills" in _skills.m && typeof _skills.m.Skills == "array")
+	{
+		if (wxBossCount != specs.len())
+		{
+			wxBossRanks.clear();
+			local rank = 0;
+			foreach (_, spec in specs) wxBossRanks[spec.TraitID] <- rank++;
+			wxBossRanks["special.wx_shanhai_boss_trait"] <- rank;
+			wxBossCount = specs.len();
+		}
+		local best = null, order = wxBossCount + 1;
+		foreach (sk in _skills.m.Skills)
+		{
+			local id = sk.getID();
+			if (id in wxBossRanks && wxBossRanks[id] < order && !sk.isGarbage())
+			{
+				best = sk;
+				order = wxBossRanks[id];
+			}
+		}
+		return best;
+	}
 	foreach (_, spec in ::Wuxia.ShanHai.BespokeBossSpecs)
 	{
 		local bt = _skills.getSkillByID(spec.TraitID);

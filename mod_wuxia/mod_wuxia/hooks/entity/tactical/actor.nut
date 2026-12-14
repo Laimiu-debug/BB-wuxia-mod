@@ -393,6 +393,10 @@
 				text = "[color=#5e2c00]【江湖演进 · " + eraLbl + "】第 " + this.m.WX_DynEra + " 阶历战强敌[/color]"
 			});
 		}
+		// Skill entries are relative to ui/, actor tooltip rows to gfx/.
+		foreach (row in ret)
+			if (row != null && "icon" in row && typeof row.icon == "string" && row.icon.find("skills/wx_") == 0)
+				row.icon = "ui/" + row.icon;
 		return ret;
 	};
 });

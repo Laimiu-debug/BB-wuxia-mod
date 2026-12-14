@@ -326,7 +326,7 @@ this.wx_origin_lone_sword <- this.inherit("scripts/scenarios/world/starting_scen
 					joined += noteParts[ni];
 				}
 				bg.m.WX_StarterManualNames <- [];
-				bg.m.WX_SavedStarterSuffix <- "\n\n[color=#8f6b29]【随身武学】出山即修有" + joined + "。[/color]";
+				bg.m.WX_SavedStarterSuffix <- "\n\n【随身武学】出山即修有" + joined + "。";
 				bg.m.Description = bg.WX_FormatDescription(bg.m.Description);
 			}
 

@@ -212,50 +212,12 @@
 		});
 	};
 
-	function wxForceReloadProceduralPortrait(_imgPath) {
-		if (!_imgPath) return;
-		var prefix = (typeof Path !== 'undefined' && Path.PROCEDURAL) ? Path.PROCEDURAL : 'coui://';
-		var fullSrc = (_imgPath.indexOf('coui://') === 0) ? _imgPath : (prefix + _imgPath);
-		var entityPrefix = fullSrc;
-		var qIdx = fullSrc.indexOf('?');
-		if (qIdx > 0) entityPrefix = fullSrc.substring(0, qIdx);
-
-		$('.character-screen-container img').each(function () {
-			var el = $(this);
-			var cur = el.attr('src') || '';
-			if (cur === fullSrc || (entityPrefix.indexOf('procedural://') !== -1 && cur.indexOf(entityPrefix) === 0)) {
-				el.attr('src', 'coui://gfx/ui/icons/action_points.png');
-				setTimeout(function () {
-					el.attr('src', fullSrc);
-				}, 16);
-			}
-		});
-	}
-
-	var origUpdateBrother = CharacterScreenDatasource.prototype.updateBrother;
-	if (typeof origUpdateBrother === 'function') {
-		CharacterScreenDatasource.prototype.updateBrother = function (_data) {
-			origUpdateBrother.call(this, _data);
-			if (_data && typeof _data === 'object') {
-				var imgPath = null;
-				if (typeof CharacterScreenIdentifier !== 'undefined' && CharacterScreenIdentifier.Entity && (CharacterScreenIdentifier.Entity.ImagePath in _data)) {
-					imgPath = _data[CharacterScreenIdentifier.Entity.ImagePath];
-				} else if ('imagePath' in _data) {
-					imgPath = _data.imagePath;
-				}
-				if (imgPath) {
-					wxForceReloadProceduralPortrait(imgPath);
-				}
-				if (this.mWXOnExternalStateChanged && !this.mWXSuppressExtSync) {
-					this.mWXOnExternalStateChanged();
-				}
-			}
-		};
-	}
-
+	// Native updateBrother already notifies the roster, portrait, selected
+	// perks and library listeners. Don't flash a placeholder, scan all images
+	// or request the same character again from another updateBrother wrapper.
 	CharacterScreenDatasource.prototype.wxApplyVanillaSync = function (_res) {
 		if (!_res || typeof _res !== 'object') return;
-		this.mWXSuppressExtSync = true;
+		this.mWXSuppressExtSync = !!(_res.brother && _res.library);
 		try {
 			if ('stashSpaceUsed' in _res) {
 				this.mStashSpaceUsed = _res.stashSpaceUsed;
@@ -627,7 +589,7 @@
 		} else if (typeof _brother.id !== 'undefined') {
 			this.mCurrentEntityId = _brother.id;
 		}
-		if (this.isVisible()) {
+		if (!_ds.mWXSuppressExtSync && this.isVisible()) {
 			this.refreshFromBackend();
 		}
 	};
@@ -816,7 +778,7 @@
 		var self = this;
 		var eid = this.getEntityId();
 		this.mDataSource.notifyBackendWXGetState(eid, function (_res) {
-			if (_res && _res.ok) {
+			if (_res && _res.ok && self.isVisible() && self.getEntityId() === eid) {
 				self.applyState(_res);
 				if (_res.autoStoreNotice) {
 					self.showToast(_res.autoStoreNotice, false);
@@ -1433,10 +1395,9 @@
 	};
 
 	CharacterScreenPerksModule.prototype.loadPerkTreesWithBrotherData = function (_brother) {
-		origLoadBrother.call(this, _brother);
-		if (this.mLeftColumn) {
-			this.mLeftColumn.addClass('display-none');
-		}
+		// The custom screen hides the stock perk tree. Rebinding every hidden
+		// perk tooltip on each inventory change only creates detached UI work.
+		if (!this.mWXRoot) return origLoadBrother.call(this, _brother);
 		if (_brother) {
 			var nextId = null;
 			if (typeof CharacterScreenIdentifier !== 'undefined' && CharacterScreenIdentifier.Entity && (CharacterScreenIdentifier.Entity.Id in _brother)) {
@@ -1449,7 +1410,7 @@
 				this.mWXInspected = null;
 			}
 		}
-		if (this.mWXPanelShowing || this.isVisible()) {
+		if (!this.mDataSource.mWXSuppressExtSync && (this.mWXPanelShowing || this.isVisible())) {
 			this.wxRefreshFromBackend();
 		}
 	};

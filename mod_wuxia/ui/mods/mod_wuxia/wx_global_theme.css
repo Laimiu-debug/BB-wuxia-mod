@@ -2004,6 +2004,19 @@
  * `#bda882` background). Uses deep saturated ink tones for WCAG >= 5:1 contrast.
  * CoherentUI Safe: zero CSS variables, zero flex/grid/gap/calc.
  * ============================================================================ */
+/* A three-tier manual can exceed the native 55.3rem sheet. Stretch the
+   same parchment once so its bottom edge never tiles through the lore. */
+.tooltip-module.is-ui-item-content.wx-tt-book
+{
+	background-size: 25.5rem 100%;
+	background-repeat: no-repeat;
+}
+
+.tooltip-module.is-ui-item-content.is-full-width.wx-tt-book
+{
+	background-size: 31.5rem 100%;
+}
+
 .tooltip-module.is-ui-item-content .row.title-container
 {
 	padding-bottom: 0.35rem;

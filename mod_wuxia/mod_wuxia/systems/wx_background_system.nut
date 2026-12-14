@@ -151,6 +151,22 @@ if (!("BackgroundBios" in ::Wuxia.Config))
 	return _coreDesc.len() >= 120;
 };
 
+// The hire panel renders plain text. Older saves stored the BBCode inside
+// the biography itself. Split only our suffix, never markup in the story.
+::Wuxia.Backgrounds.splitStarterNote <- function( _text )
+{
+	local marker = "\n\n【随身武学】";
+	local legacy = "\n\n[color=#8f6b29]【随身武学】";
+	local index = _text.find(legacy);
+	local colored = index != null;
+	if (!colored) index = _text.find(marker);
+	if (index == null) return { bio = _text, note = "" };
+	local body = _text.slice(index + (colored ? legacy.len() : marker.len()));
+	local end = body.find("[/color]");
+	if (colored && end != null) body = body.slice(0, end) + body.slice(end + 8);
+	return { bio = _text.slice(0, index), note = marker + body };
+};
+
 // Fallback tier inference for any unmapped / future DLC background by daily wage / hiring cost
 ::Wuxia.Backgrounds.resolveTier <- function( _bgSkill )
 {
@@ -510,7 +526,7 @@ if ("ApplyGlobalChineseNames" in ::Wuxia)
 		}
 		else
 		{
-			text = (entry != null) ? entry.Desc : _baseDesc;
+			text = (entry != null) ? entry.Desc : ::Wuxia.Backgrounds.splitStarterNote(_baseDesc == null ? "" : _baseDesc).bio;
 		}
 
 		if (("WX_StarterManualNames" in this.m) && this.m.WX_StarterManualNames != null && this.m.WX_StarterManualNames.len() > 0)
@@ -521,7 +537,7 @@ if ("ApplyGlobalChineseNames" in ::Wuxia)
 				if (i > 0) joined += "、";
 				joined += "《" + this.m.WX_StarterManualNames[i] + "》";
 			}
-			text += "\n\n[color=#8f6b29]【随身武学】入门即习有一重 " + joined + "。[/color]";
+			text += "\n\n【随身武学】" + joined + "（一重）";
 		}
 		else if (("WX_SavedStarterSuffix" in this.m) && this.m.WX_SavedStarterSuffix != null && this.m.WX_SavedStarterSuffix != "")
 		{
@@ -547,7 +563,7 @@ if ("ApplyGlobalChineseNames" in ::Wuxia)
 
 	q.getName = @(__original) function()
 	{
-		this.WX_ApplyMapping();
+		// Names and titles are installed on add/build/load, not on each read.
 		local entry = ::Wuxia.Backgrounds.getEntry(this.getID());
 		if (entry != null) return entry.Name;
 		return __original();
@@ -573,21 +589,16 @@ if ("ApplyGlobalChineseNames" in ::Wuxia)
 		this.WX_ApplyMapping();
 
 		local raw = this.m.Description != null ? this.m.Description : "";
-		local marker = "\n\n[color=#8f6b29]【随身武学】";
-		local idx = raw.find(marker);
-		local core = raw;
-		if (idx != null)
-		{
-			core = raw.slice(0, idx);
-			this.m.WX_SavedStarterSuffix <- raw.slice(idx);
-		}
+		local parts = ::Wuxia.Backgrounds.splitStarterNote(raw);
+		local core = parts.bio;
+		this.m.WX_SavedStarterSuffix <- parts.note;
 
 		local entry = ::Wuxia.Backgrounds.getEntry(this.getID());
 		if (::Wuxia.Backgrounds.isSavedWuxiaBio(core, entry))
 		{
 			this.m.WX_SavedBio <- core;
 		}
-		this.m.Description = this.WX_FormatDescription(this.m.Description);
+		this.m.Description = this.WX_FormatDescription(core);
 	};
 });
 

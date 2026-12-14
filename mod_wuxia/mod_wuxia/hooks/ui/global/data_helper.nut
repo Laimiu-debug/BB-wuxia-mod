@@ -336,11 +336,36 @@
 	return list;
 };
 
+// The roster and the inventory header consume only this number. Don't build
+// seven discs, portraits, move descriptions and the whole journal per row.
+::Wuxia.UI.countEquipableSlots <- function( _actor, _c )
+{
+	if (_c == null || _c.m.LearnedManuals.len() == 0) return 0;
+	local level = ::Wuxia.Slots.getActorLevel(_actor), count = 0;
+	local layout = ::Wuxia.Config.SlotLayout;
+	foreach (i, slot in _c.m.Slots)
+	{
+		if (slot.ManualID != null || level < layout[i].UnlockLevel) continue;
+		foreach (mid, entry in _c.m.LearnedManuals)
+		{
+			local def = ::Wuxia.Slots.getManualDef(mid);
+			if (def == null || layout[i].AllowedCategories.find(def.Category) == null) continue;
+			// For a known book and an empty slot there is no switch penalty.
+			// Keep duplicate, fragment and dual-discipline checks in one place.
+			if (::Wuxia.Slots.canEquipManual(_actor, i, mid, entry.IsFragment).Ok)
+			{
+				++count;
+				break;
+			}
+		}
+	}
+	return count;
+};
+
 ::Wuxia.UI.buildBrotherMartialData <- function( _actor )
 {
 	if (_actor == null) return null;
 	local c = ::Wuxia.Slots.getContainer(_actor);
-	c.ensureSlotsRegisteredInLearned();
 	local level = ::Wuxia.Slots.getActorLevel(_actor);
 	local skills = _actor.getSkills();
 	local heldWpn = (::Wuxia.hasMember(_actor, "getItems") && _actor.getItems() != null) ? _actor.getItems().getItemAtSlot(::Const.ItemSlot.Mainhand) : null;
@@ -431,25 +456,7 @@
 
 	local learnedManuals = ::Wuxia.UI.buildLearnedManualsData(_actor, c, heldWpn);
 
-	// Count how many unlocked empty slots can be immediately filled by this brother's unequipped learned manuals
-	local equipableHintCount = 0;
-	if (emptyUnlockedSlots > 0 && learnedManuals.len() > 0)
-	{
-		for (local idx = 0; idx < slotsData.len(); idx = ++idx)
-		{
-			if (!slotsData[idx].unlocked || slotsData[idx].manualID != null) continue;
-			for (local li = 0; li < learnedManuals.len(); li = ++li)
-			{
-				local lm = learnedManuals[li];
-				if (lm.equippedSlotIndex >= 0) continue;
-				if (::Wuxia.Slots.canEquipLearnedManual(_actor, idx, lm.manualID).Ok)
-				{
-					equipableHintCount += 1;
-					break;
-				}
-			}
-		}
-	}
+	local equipableHintCount = emptyUnlockedSlots > 0 ? ::Wuxia.UI.countEquipableSlots(_actor, c) : 0;
 
 	local mainElementLabel = "未修内功";
 	local mainElementKey = "none";
@@ -553,7 +560,7 @@
 		}
 	}
 
-	local aggFlags = ::Wuxia.CombatRules.getAggregateFlags(c);
+	local aggFlags = ::Wuxia.CombatRules.getEquippedFlags(c);
 	local aggTags  = ::Wuxia.UI.buildPassiveSummaryTags(aggFlags, _actor);
 	local buildDiags = ::Wuxia.UI.buildBuildDiagnostics(_actor, c, aggFlags, slotsData, subNeigongSlotIdx);
 
@@ -827,16 +834,17 @@
 	if (broContainer != null) broContainer.ensureSlotsRegisteredInLearned();
 
 	// Count how many roster brothers have learned each manual + total pages per quality for 2:1 wildcard check
+	local maps = ::Wuxia.Library.getOwnedMaps();
 	local rosterLearnedCounts = {}, available = {};
-	if ("World" in getroottable() && ::World != null && ("Assets" in ::World) && ::World.Assets != null && ::World.getPlayerRoster() != null)
+	if ((maps.Books.len() > 0 || maps.Pages.len() > 0) && "World" in getroottable() && ::World != null && ("Assets" in ::World) && ::World.Assets != null && ::World.getPlayerRoster() != null)
 	{
 		foreach (rb in ::World.getPlayerRoster().getAll())
 		{
 			if (rb == null || !rb.isAlive()) continue;
 			local rc = ::Wuxia.Slots.getContainer(rb);
 			if (rc == null) continue;
-			rc.ensureSlotsRegisteredInLearned();
-			::Wuxia.UI.indexEmptySlots(rb, rc, available);
+			if (rc != broContainer) rc.ensureSlotsRegisteredInLearned();
+			if (maps.Books.len() > 0) ::Wuxia.UI.indexEmptySlots(rb, rc, available);
 			foreach (lmid, lentry in rc.m.LearnedManuals)
 			{
 				if (!lentry.IsFragment)
@@ -848,7 +856,6 @@
 		}
 	}
 
-	local maps = ::Wuxia.Library.getOwnedMaps();
 	local ownedIDs = {};
 	local qualityPageTotals = {};
 	foreach (midB, bVal in maps.Books)
@@ -996,7 +1003,8 @@
 		__original(_entity, _target);
 		if (_entity != null && _target != null)
 		{
-			_target.wxMartial <- ::Wuxia.UI.buildBrotherMartialData(_entity);
+			local c = ::Wuxia.Slots.getContainer(_entity, false);
+			_target.wxMartial <- { equipableSlotHintCount = ::Wuxia.UI.countEquipableSlots(_entity, c) };
 		}
 	};
 

@@ -27,6 +27,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 		SupportShotUsed     = false,
 		FastAdaptStacks     = 0,
 		CachedAggFlags      = null,
+		WX_Passives         = null,
 		CachedPosAura       = null,
 		WX_ElevationApplied = false
 	},
@@ -97,6 +98,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 
 	function initEmptySlots()
 	{
+		this.m.WX_Passives = null;
 		this.m.Slots = [];
 		foreach (cfg in ::Wuxia.Config.SlotLayout)
 		{
@@ -125,7 +127,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 		// Remove previously granted skills no longer backed by equipped manuals
 		local desired = {};
 		local swordForms = 0;
-		local agg = ::Wuxia.CombatRules.getAggregateFlags(this);
+		local agg = ::Wuxia.CombatRules.getEquippedFlags(this);
 
 		foreach (s in this.m.Slots)
 		{
@@ -246,7 +248,7 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 		local actor = this.getContainer().getActor();
 		if (actor == null || !actor.isAlive()) return;
 
-		local agg = ::Wuxia.CombatRules.getAggregateFlags(this);
+		local agg = ::Wuxia.CombatRules.getEquippedFlags(this);
 		if (this.m.WX_Breath != null && ::Wuxia.isOnMap(actor)) this.m.WX_Breath.Start = actor.getTile();
 		if (agg.TurnStartCleansePct > 0 && ::Math.rand(1, 100) <= agg.TurnStartCleansePct)
 		{
@@ -286,9 +288,10 @@ this.wx_martial_container <- this.inherit("scripts/skills/skill", {
 	{
 		local container = this.getContainer();
 		local actor = container == null ? null : container.getActor();
-		if (actor != null && ::Wuxia.hasMember(actor, "m") && actor.m != null)
+		if (actor != null && ::Wuxia.hasMember(actor, "m") && actor.m != null
+			&& (!("WX_Container" in actor.m) || actor.m.WX_Container != this))
 			actor.m.WX_Container <- this;
-		local agg = ::Wuxia.CombatRules.getAggregateFlags(this);
+		local agg = ::Wuxia.CombatRules.getEquippedFlags(this);
 		this.m.CachedAggFlags = agg;
 
 		foreach (stat, delta in agg.Stats) _properties[stat] += delta;

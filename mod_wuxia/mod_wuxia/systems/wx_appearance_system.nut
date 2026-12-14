@@ -221,8 +221,7 @@ local _appCfg = ::Wuxia.Config.Appearance;
 ::Wuxia.Appearance.getOrInitState <- function( _actor )
 {
 	if (_actor == null) return null;
-	local skills = ::Wuxia.Appearance.hasMember(_actor, "getSkills") ? _actor.getSkills() : null;
-	local c = (skills != null) ? skills.getSkillByID("special.wx_martial_container") : null;
+	local c = ::Wuxia.Appearance.hasMember(_actor, "getSkills") ? ::Wuxia.Slots.getContainer(_actor, false) : null;
 	if (c != null)
 	{
 		if (!(::Wuxia.hasMember(c.m, "HairToneIdx"))) c.m.HairToneIdx <- -1;
@@ -274,6 +273,8 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	}
 };
 
+local wxScarOrder = {};
+foreach (i, pair in _appCfg.PermanentInjuryScarMap) wxScarOrder[pair[0]] <- i;
 ::Wuxia.Appearance.resolveEffectiveScarIdx <- function( _actor, _st )
 {
 	if (_st != null && _st.ScarIdx > 0 && _st.ScarIdx <= 12)
@@ -283,6 +284,17 @@ local _appCfg = ::Wuxia.Config.Appearance;
 		local skills = _actor.getSkills();
 		if (skills != null && ::Wuxia.Appearance.hasMember(skills, "hasSkill"))
 		{
+			if ("m" in skills && "Skills" in skills.m && typeof skills.m.Skills == "array")
+			{
+				local first = null;
+				foreach (skill in skills.m.Skills)
+				{
+					local id = skill.getID();
+					if (id in wxScarOrder && (first == null || wxScarOrder[id] < first) && !skill.isGarbage())
+						first = wxScarOrder[id];
+				}
+				return first == null ? 0 : _appCfg.PermanentInjuryScarMap[first][1];
+			}
 			foreach (pair in ::Wuxia.Config.Appearance.PermanentInjuryScarMap)
 			{
 				if (skills.hasSkill(pair[0]))
@@ -822,6 +834,53 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	return changed;
 };
 
+// Use the same fit for portraits, tactical actors and the party leader.
+// Substitute the visible hair only. Neither the stored haircut nor the item changes.
+::Wuxia.Appearance.fitHeadwear <- function( _st, _item, _bare = false, _world = false )
+{
+	local worn = !_bare && _item != null && (::Wuxia.hasMember(_item, "getCondition") ? _item.getCondition() : _item.m.Condition) > 0;
+	local prefix = _world ? "wm_" : "";
+	local front = worn && "WX_HatFrontBrush" in _item.m ? _item.m.WX_HatFrontBrush : null;
+	local id = front != null && "WX_HatID" in _item.m ? _item.m.WX_HatID : null;
+	if (id == null && front != null && front.len() > 6 && front.slice(front.len() - 6) == "_front")
+		id = front.slice(0, front.len() - 6);
+	local back = null;
+	// Open crowns have a transparent placeholder back in both atlases.
+	if (front != null && (id == null || !(id in this.OpenCrownHats)))
+	{
+		if ("WX_HatBackBrush" in _item.m) back = _item.m.WX_HatBackBrush;
+		if (back == null && id != null) back = id + "_back";
+		if (back != null && !this.brushExists(prefix + back)) back = null;
+	}
+
+	local cfg = ::Wuxia.Config.Appearance;
+	local ti = "HairToneIdx" in _st ? ::Math.max(0, ::Math.min(3, _st.HairToneIdx)) : 0;
+	local tone = this.HairTones[ti].Suffix;
+	local beard = null, hair = null;
+	if (_st.BeardIdx > 0 && _st.BeardIdx <= 24 && !this.isFemaleFace(_st.FaceIdx)
+		&& (id == null || !(id in this.HideBeardHats)))
+	{
+		beard = "wx_beard_" + this.pad2(_st.BeardIdx);
+		if (tone != "" && this.brushExists(prefix + beard + tone)) beard += tone;
+	}
+
+	local n = _st.HairIdx;
+	local pinned = id != null && id in cfg.PinnedHats;
+	local open = id != null && id in this.OpenCrownHats;
+	if ((pinned || id == "wx_helm_bashe" || id == "wx_hat_15") && (n <= 0 || n == 4 || n == 13))
+		hair = "wx_hat_05_front";
+	else if (n > 0 && n <= 24 && (id == null || !(id in this.HideHairHats)) && !(worn && n == 4 && id != "wx_hat_17"))
+	{
+		// Tuck away built-in hair bands so they cannot poke through the new one.
+		if (pinned && !(n in cfg.TiedHair)) n = 7;
+		else if (open && id != "wx_hat_17" && (n == 15 || n == 16 || n == 21 || n == 24)) n = 1;
+		else if (worn && !open && (n == 15 || n == 16 || n == 23)) n = 1;
+		hair = "wx_hair_" + this.pad2(n) + (worn && !open ? "_tucked" : "");
+		if (tone != "" && this.brushExists(prefix + hair + tone)) hair += tone;
+	}
+	return { Worn = worn, Front = front, Back = back, Hair = hair, Beard = beard };
+};
+
 ::Wuxia.Appearance.refreshActorSprites <- function( _actor, _deferDirty = false )
 {
 	if (!::Wuxia.Appearance.isEligibleHumanActor(_actor)) return false;
@@ -854,15 +913,9 @@ local _appCfg = ::Wuxia.Config.Appearance;
 		previewBare = false;
 	}
 
-	local headCond = (headItem != null) ? ((::Wuxia.hasMember(headItem, "getCondition")) ? headItem.getCondition() : headItem.m.Condition) : 0;
-	local hasWuxiaHat = (!previewBare && headItem != null && ("WX_HatFrontBrush" in headItem.m) && headItem.m.WX_HatFrontBrush != null && headCond > 0);
-	local hatID = hasWuxiaHat && ("WX_HatID" in headItem.m) ? headItem.m.WX_HatID : null;
-	local hatBackBrush = hasWuxiaHat
-		? (("WX_HatBackBrush" in headItem.m && headItem.m.WX_HatBackBrush != null) ? headItem.m.WX_HatBackBrush : (hatID != null ? (hatID + "_back") : null))
-		: null;
-
-	local ti = ("HairToneIdx" in st && st.HairToneIdx >= 0) ? ::Math.max(0, ::Math.min(3, st.HairToneIdx)) : 0;
-	local toneSuffix = ::Wuxia.Appearance.HairTones[ti].Suffix;
+	local fit = ::Wuxia.Appearance.fitHeadwear(st, headItem, previewBare);
+	local hadRearHat = "WX_HatBackActive" in _actor.m && _actor.m.WX_HatBackActive;
+	_actor.m.WX_HatBackActive <- fit.Back != null;
 
 	// 1. Registered Wuxia Torso / Robe / Armor (`104x142`, `oy=35` on `body`)
 	local sprBody = _actor.getSprite("body");
@@ -911,11 +964,11 @@ local _appCfg = ::Wuxia.Config.Appearance;
 	if (_actor.hasSprite("armor_upgrade_back"))
 	{
 		local sprHatBack = _actor.getSprite("armor_upgrade_back");
-		if (hatBackBrush != null && ::Wuxia.Appearance.brushExists(hatBackBrush))
+		if (fit.Back != null)
 		{
-			if (::Wuxia.Appearance.applySpriteIfChanged(sprHatBack, hatBackBrush, white)) changed = true;
+			if (::Wuxia.Appearance.applySpriteIfChanged(sprHatBack, fit.Back, white)) changed = true;
 		}
-		else if ((previewBare || bodyItem == null || bodyCond <= 0 || hasWuxiaBody || upgBack != null) && sprHatBack.Visible)
+		else if ((hadRearHat || previewBare || bodyItem == null || bodyCond <= 0 || hasWuxiaBody || upgBack != null) && sprHatBack.Visible)
 		{
 			sprHatBack.Visible = false;
 			changed = true;
@@ -948,61 +1001,32 @@ local _appCfg = ::Wuxia.Config.Appearance;
 		}
 	}
 
-	// 6. Landmark-Fitted Beard + Multi-Tone (`wx_beard_01..24` on `beard`, hiding vanilla `beard_top`)
+	// 6–7. Beard and fitted hair are resolved together with both halves of the hat.
 	if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, "beard_top")) changed = true;
-	if (_actor.hasSprite("beard"))
+	if (fit.Beard != null && _actor.hasSprite("beard"))
 	{
-		local sprBeard = _actor.getSprite("beard");
-		local hideBeard = ::Wuxia.Appearance.isFemaleFace(fi) || (st.BeardIdx <= 0 || st.BeardIdx > 24) || (hatID != null && (hatID in ::Wuxia.Appearance.HideBeardHats));
-		if (!hideBeard)
-		{
-			local bBrush = "wx_beard_" + ::Wuxia.Appearance.pad2(st.BeardIdx) + toneSuffix;
-			if (!::Wuxia.Appearance.brushExists(bBrush))
-				bBrush = "wx_beard_" + ::Wuxia.Appearance.pad2(st.BeardIdx);
-			if (::Wuxia.Appearance.applySpriteIfChanged(sprBeard, bBrush, white)) changed = true;
-		}
-		else if (sprBeard.Visible)
-		{
-			sprBeard.Visible = false;
-			changed = true;
-		}
+		if (::Wuxia.Appearance.applySpriteIfChanged(_actor.getSprite("beard"), fit.Beard, white)) changed = true;
 	}
-
-	// 7. Boolean-Interlocked Hair + Multi-Tone (`wx_hair_01..24` vs `wx_hair_01_tucked..24_tucked` + toneSuffix)
-	if (_actor.hasSprite("hair"))
+	else if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, "beard")) changed = true;
+	if (fit.Hair != null && _actor.hasSprite("hair"))
 	{
-		local sprHair = _actor.getSprite("hair");
-		local wearingAnyHat = (!previewBare && headItem != null && headCond > 0);
-		local hideHair = (st.HairIdx <= 0 || st.HairIdx > 24) || (hatID != null && (hatID in ::Wuxia.Appearance.HideHairHats));
-		if (!hideHair)
-		{
-			local useTucked = wearingAnyHat && (hatID == null || !(hatID in ::Wuxia.Appearance.OpenCrownHats));
-			local baseHair = "wx_hair_" + ::Wuxia.Appearance.pad2(st.HairIdx) + (useTucked ? "_tucked" : "");
-			local hBrush = baseHair + toneSuffix;
-			if (!::Wuxia.Appearance.brushExists(hBrush))
-				hBrush = baseHair;
-			if (::Wuxia.Appearance.applySpriteIfChanged(sprHair, hBrush, white)) changed = true;
-		}
-		else if (sprHair.Visible)
-		{
-			sprHair.Visible = false;
-			changed = true;
-		}
+		if (::Wuxia.Appearance.applySpriteIfChanged(_actor.getSprite("hair"), fit.Hair, white)) changed = true;
 	}
+	else if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, "hair")) changed = true;
 
 	// 8. Boolean-Split Wuxia Hat / Helmet Front (`wx_hat_01..32_front` / `wx_char_hat_*_front` / `wx_helm_*_front`)
 	if (_actor.hasSprite("helmet"))
 	{
-		if (hasWuxiaHat)
+		if (fit.Front != null)
 		{
 			local sprHelm = _actor.getSprite("helmet");
-			if (::Wuxia.Appearance.applySpriteIfChanged(sprHelm, headItem.m.WX_HatFrontBrush, white)) changed = true;
+			if (::Wuxia.Appearance.applySpriteIfChanged(sprHelm, fit.Front, white)) changed = true;
 			foreach (hSub in ["helmet_damage", "helmet_bottom", "helmet_top", "helmet_vanity", "helmet_lower"])
 			{
 				if (::Wuxia.Appearance.hideSpriteIfVisible(_actor, hSub)) changed = true;
 			}
 		}
-		else if (previewBare || headItem == null || headCond <= 0)
+		else if (!fit.Worn)
 		{
 			foreach (hSub2 in ["helmet", "helmet_damage", "helmet_bottom", "helmet_top", "helmet_vanity", "helmet_lower"])
 			{

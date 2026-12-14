@@ -294,9 +294,23 @@
 		return _str;
 	local s = _str;
 	local hasDelim = (s.find(" 的 ") != null || s.find(" of ") != null || s.find(" Of ") != null);
-	local hasDe = (s.find("的") != null);
-	if (!hasDelim && !hasDe)
-		return s;
+	if (!hasDelim)
+	{
+		// A repeated place must end in a character which already occurred
+		// before the second name. Most changing tooltip rows cannot match.
+		local pos = s.find("的");
+		while (pos != null)
+		{
+			if (pos > 0)
+			{
+				local last = pos - 1;
+				while (last > 0 && (s[last] & 0xC0) == 0x80) --last;
+				if (s.find(s.slice(last, pos)) < last) break;
+			}
+			pos = s.find("的", pos + "的".len());
+		}
+		if (pos == null) return s;
+	}
 
 	local places = ::Wuxia.Purify.getKnownPlaceNamesSorted();
 
@@ -451,6 +465,8 @@
 	return s;
 };
 
+// Only the class fallback is static. Check the current ID/name/icon first.
+local wxItemClasses = {};
 ::Wuxia.Purify.applyItemText <- function( _item, _scriptName = "" )
 {
 	if (_item == null || !("m" in _item)) return;
@@ -477,12 +493,6 @@
 		}
 	}
 	local id = (::Wuxia.hasMember(_item.m, "ID") && _item.m.ID != null) ? _item.m.ID : "";
-	if (!(id in ::Wuxia.Purify.ItemTextMap) && id.len() > 5 && id.slice(-5) == "_item")
-	{
-		local strippedId = id.slice(0, -5);
-		if (strippedId in ::Wuxia.Purify.ItemTextMap)
-			id = strippedId;
-	}
 	if (!(id in ::Wuxia.Purify.ItemTextMap) && id.len() > 5 && id.slice(id.len() - 5) == "_item")
 	{
 		local baseId = id.slice(0, id.len() - 5);
@@ -515,12 +525,17 @@
 			id = "supplies.armor_parts";
 		else if (clsNm != "" && clsNm.find("wx_") != 0)
 		{
-			local clsBase = (clsNm.len() > 5 && clsNm.slice(clsNm.len() - 5) == "_item") ? clsNm.slice(0, clsNm.len() - 5) : clsNm;
-			foreach (pfx in ["supplies.", "misc.", "loot.", "tools.", "accessory.", "ammo.", "weapon.", "tool.", "item."])
+			if (!(clsNm in wxItemClasses))
 			{
-				if ((pfx + clsNm) in ::Wuxia.Purify.ItemTextMap) { id = pfx + clsNm; break; }
-				if ((pfx + clsBase) in ::Wuxia.Purify.ItemTextMap) { id = pfx + clsBase; break; }
+				local clsBase = (clsNm.len() > 5 && clsNm.slice(clsNm.len() - 5) == "_item") ? clsNm.slice(0, clsNm.len() - 5) : clsNm;
+				wxItemClasses[clsNm] <- null;
+				foreach (pfx in ["supplies.", "misc.", "loot.", "tools.", "accessory.", "ammo.", "weapon.", "tool.", "item."])
+				{
+					if ((pfx + clsNm) in ::Wuxia.Purify.ItemTextMap) { wxItemClasses[clsNm] = pfx + clsNm; break; }
+					if ((pfx + clsBase) in ::Wuxia.Purify.ItemTextMap) { wxItemClasses[clsNm] = pfx + clsBase; break; }
+				}
 			}
+			if (wxItemClasses[clsNm] != null) id = wxItemClasses[clsNm];
 		}
 	}
 	if (id in ::Wuxia.Purify.ItemTextMap)
@@ -620,44 +635,62 @@
 		return ::Wuxia.Purify.TermCache[_str];
 	}
 	local s = _str;
-	s = ::Wuxia.Purify.strReplace(s, "克朗", "两纹银");
-	s = ::Wuxia.Purify.strReplace(s, "两两纹银", "两纹银");
-	s = ::Wuxia.Purify.strReplace(s, "维修工具", "修械铁料");
-	s = ::Wuxia.Purify.strReplace(s, "工具与补给", "修械铁料");
-	s = ::Wuxia.Purify.strReplace(s, "工具和补给", "修械铁料");
-	s = ::Wuxia.Purify.strReplace(s, "医疗物资", "金疮药材");
-	s = ::Wuxia.Purify.strReplace(s, "医药补给", "金疮药材");
-	s = ::Wuxia.Purify.strReplace(s, "佣兵团", "江湖义社");
-	s = ::Wuxia.Purify.strReplace(s, "军团声望", "江湖威名");
-	s = ::Wuxia.Purify.strReplace(s, "战团声望", "江湖威名");
-	s = ::Wuxia.Purify.strReplace(s, "公司声望", "江湖威名");
-	s = ::Wuxia.Purify.strReplace(s, "雇用随从", "延揽江湖幕僚");
-	s = ::Wuxia.Purify.strReplace(s, "非战斗随从", "江湖幕僚");
-	s = ::Wuxia.Purify.strReplace(s, "随从栏位", "幕僚席位");
-	s = ::Wuxia.Purify.strReplace(s, "随从席位", "幕僚席位");
-	s = ::Wuxia.Purify.strReplace(s, "名随从", "名江湖幕僚");
-	s = ::Wuxia.Purify.strReplace(s, "每回合疲劳恢复", "每回合内息恢复");
-	s = ::Wuxia.Purify.strReplace(s, "疲劳值恢复率", "内息调息恢复");
-	s = ::Wuxia.Purify.strReplace(s, "疲劳恢复率", "内息调息恢复");
-	s = ::Wuxia.Purify.strReplace(s, "疲劳值上限", "内息上限");
-	s = ::Wuxia.Purify.strReplace(s, "最大疲劳值", "内息上限");
-	s = ::Wuxia.Purify.strReplace(s, "最大疲劳", "内息上限");
-	s = ::Wuxia.Purify.strReplace(s, "疲劳上限", "内息上限");
-	s = ::Wuxia.Purify.strReplace(s, "可用疲劳值", "可用内息");
-	s = ::Wuxia.Purify.strReplace(s, "可用疲劳", "可用内息");
-	s = ::Wuxia.Purify.strReplace(s, "累积疲劳值", "消耗内息");
-	s = ::Wuxia.Purify.strReplace(s, "累积疲劳", "消耗内息");
-	s = ::Wuxia.Purify.strReplace(s, "产生疲劳", "消耗内息");
-	s = ::Wuxia.Purify.strReplace(s, "当前疲劳值", "当前已耗内息");
-	s = ::Wuxia.Purify.strReplace(s, "当前疲劳", "当前已耗内息");
-	s = ::Wuxia.Purify.strReplace(s, "疲劳恢复", "内息调息恢复");
-	s = ::Wuxia.Purify.strReplace(s, "疲劳惩罚", "内息负重折损");
-	s = ::Wuxia.Purify.strReplace(s, "疲劳消耗", "内息消耗");
-	s = ::Wuxia.Purify.strReplace(s, "疲劳值", "内息");
-	s = ::Wuxia.Purify.strReplace(s, "疲劳", "内息");
-	s = ::Wuxia.Purify.strReplace(s, "Maximum Fatigue", "内息上限");
-	s = ::Wuxia.Purify.strReplace(s, "Max. Fatigue", "内息上限");
-	s = ::Wuxia.Purify.strReplace(s, "Fatigue", "内息");
+	if (s.find("克朗") != null || s.find("两两纹银") != null)
+	{
+		s = ::Wuxia.Purify.strReplace(s, "克朗", "两纹银");
+		s = ::Wuxia.Purify.strReplace(s, "两两纹银", "两纹银");
+	}
+	if (s.find("工具") != null || s.find("医疗") != null || s.find("医药") != null)
+	{
+		s = ::Wuxia.Purify.strReplace(s, "维修工具", "修械铁料");
+		s = ::Wuxia.Purify.strReplace(s, "工具与补给", "修械铁料");
+		s = ::Wuxia.Purify.strReplace(s, "工具和补给", "修械铁料");
+		s = ::Wuxia.Purify.strReplace(s, "医疗物资", "金疮药材");
+		s = ::Wuxia.Purify.strReplace(s, "医药补给", "金疮药材");
+	}
+	if (s.find("佣兵团") != null || s.find("声望") != null)
+	{
+		s = ::Wuxia.Purify.strReplace(s, "佣兵团", "江湖义社");
+		s = ::Wuxia.Purify.strReplace(s, "军团声望", "江湖威名");
+		s = ::Wuxia.Purify.strReplace(s, "战团声望", "江湖威名");
+		s = ::Wuxia.Purify.strReplace(s, "公司声望", "江湖威名");
+	}
+	if (s.find("随从") != null)
+	{
+		s = ::Wuxia.Purify.strReplace(s, "雇用随从", "延揽江湖幕僚");
+		s = ::Wuxia.Purify.strReplace(s, "非战斗随从", "江湖幕僚");
+		s = ::Wuxia.Purify.strReplace(s, "随从栏位", "幕僚席位");
+		s = ::Wuxia.Purify.strReplace(s, "随从席位", "幕僚席位");
+		s = ::Wuxia.Purify.strReplace(s, "名随从", "名江湖幕僚");
+	}
+	if (s.find("疲劳") != null)
+	{
+		s = ::Wuxia.Purify.strReplace(s, "每回合疲劳恢复", "每回合内息恢复");
+		s = ::Wuxia.Purify.strReplace(s, "疲劳值恢复率", "内息调息恢复");
+		s = ::Wuxia.Purify.strReplace(s, "疲劳恢复率", "内息调息恢复");
+		s = ::Wuxia.Purify.strReplace(s, "疲劳值上限", "内息上限");
+		s = ::Wuxia.Purify.strReplace(s, "最大疲劳值", "内息上限");
+		s = ::Wuxia.Purify.strReplace(s, "最大疲劳", "内息上限");
+		s = ::Wuxia.Purify.strReplace(s, "疲劳上限", "内息上限");
+		s = ::Wuxia.Purify.strReplace(s, "可用疲劳值", "可用内息");
+		s = ::Wuxia.Purify.strReplace(s, "可用疲劳", "可用内息");
+		s = ::Wuxia.Purify.strReplace(s, "累积疲劳值", "消耗内息");
+		s = ::Wuxia.Purify.strReplace(s, "累积疲劳", "消耗内息");
+		s = ::Wuxia.Purify.strReplace(s, "产生疲劳", "消耗内息");
+		s = ::Wuxia.Purify.strReplace(s, "当前疲劳值", "当前已耗内息");
+		s = ::Wuxia.Purify.strReplace(s, "当前疲劳", "当前已耗内息");
+		s = ::Wuxia.Purify.strReplace(s, "疲劳恢复", "内息调息恢复");
+		s = ::Wuxia.Purify.strReplace(s, "疲劳惩罚", "内息负重折损");
+		s = ::Wuxia.Purify.strReplace(s, "疲劳消耗", "内息消耗");
+		s = ::Wuxia.Purify.strReplace(s, "疲劳值", "内息");
+		s = ::Wuxia.Purify.strReplace(s, "疲劳", "内息");
+	}
+	if (s.find("Fatigue") != null)
+	{
+		s = ::Wuxia.Purify.strReplace(s, "Maximum Fatigue", "内息上限");
+		s = ::Wuxia.Purify.strReplace(s, "Max. Fatigue", "内息上限");
+		s = ::Wuxia.Purify.strReplace(s, "Fatigue", "内息");
+	}
 	s = ::Wuxia.Purify.fixLocatedChineseNames(s);
 	if (_str.len() <= 512)
 	{

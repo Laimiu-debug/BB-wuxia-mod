@@ -144,15 +144,28 @@ local extendBehaviorSkillsOnly = function( _path, _moves )
 
 local extendBehavior = function( _path, _moves )
 {
+	// getSkillByID scans every live skill. A regular fighter should not pay
+	// for every technique in the boss catalogue on every AI evaluation.
+	local wanted = {};
+	foreach (index, id in _moves)
+	{
+		if (!(id in wanted)) wanted[id] <- [];
+		wanted[id].push(index);
+	}
 	::Wuxia.HooksMod.hook("scripts/ai/tactical/behaviors/" + _path, function( q )
 	{
 		q.create = @(__original) function()
 		{
 			__original();
-			if (!(::Wuxia.hasMember(this.m, "PossibleSkills")) || this.m.PossibleSkills == null) return;
+			if (!::Wuxia.hasMember(this.m, "PossibleSkills") || this.m.PossibleSkills == null) return;
 			this.m.PossibleSkills = clone this.m.PossibleSkills;
-			foreach (id in _moves)
-				if (this.m.PossibleSkills.find(id) == null) this.m.PossibleSkills.push(id);
+			local seen = {};
+			foreach (id in this.m.PossibleSkills) seen[id] <- true;
+			foreach (id in _moves) if (!(id in seen))
+			{
+				this.m.PossibleSkills.push(id);
+				seen[id] <- true;
+			}
 		};
 
 		q.onEvaluate = @(__original) function( _entity )
@@ -160,18 +173,43 @@ local extendBehavior = function( _path, _moves )
 			if (!(::Wuxia.hasMember(this.m, "PossibleSkills")) || this.m.PossibleSkills == null || _entity == null)
 				return __original(_entity);
 
-			local skCont = (::Wuxia.hasMember(_entity, "getSkills")) ? _entity.getSkills() : null;
-			if (skCont != null && _entity.getActionPoints() >= 3)
+			local skCont = ::Wuxia.hasMember(_entity, "getSkills") ? _entity.getSkills() : null;
+			if (skCont == null) return __original(_entity);
+			local all = this.m.PossibleSkills, present = null;
+			if (_moves.len() > 4 && "m" in skCont && "Skills" in skCont.m && typeof skCont.m.Skills == "array")
+			{
+				// Local to this decision. Preserve the first live instance (including
+				// hidden skills), and re-read cooldowns and AP even on the same turn.
+				present = {};
+				foreach (sk in skCont.m.Skills)
+				{
+					local id = sk.getID();
+					if (id in wanted && !(id in present) && !sk.isGarbage()) present[id] <- sk;
+				}
+			}
+			if ((present == null || present.len() > 0) && _entity.getActionPoints() >= 3)
 			{
 				local trained = [];
-				foreach (id in _moves)
+				local ordered = _moves;
+				if (present != null)
 				{
-					local skill = skCont.getSkillByID(id);
+					// Retain the configured priority even when the actor acquired
+					// skills in another order or a move occurs in two catalogues.
+					local indices = [];
+					foreach (id, sk in present)
+						foreach (idx in wanted[id]) indices.push(idx);
+					if (indices.len() > 1) indices.sort();
+					ordered = [];
+					foreach (idx in indices) ordered.push(_moves[idx]);
+				}
+				foreach (id in ordered)
+				{
+					local skill = present != null ? present[id] : skCont.getSkillByID(id);
 					if (skill != null && skill.isUsable() && skill.isAffordable()) trained.push(id);
 				}
 				if (trained.len() != 0)
 				{
-					local all = this.m.PossibleSkills, score = 0;
+					local score = 0;
 					this.m.PossibleSkills = trained;
 					try { score = __original(_entity); }
 					catch (error) { this.m.PossibleSkills = all; throw error; }
@@ -190,7 +228,17 @@ local extendBehavior = function( _path, _moves )
 					}
 				}
 			}
-			return __original(_entity);
+			if (present == null) return __original(_entity);
+			// Keep stock attacks, other mods and team moves in their original
+			// order. Don't ask the stock evaluator to search for absent IDs again.
+			local fallback = [];
+			foreach (id in all) if (!(id in wanted) || id in present) fallback.push(id);
+			this.m.PossibleSkills = fallback;
+			local result = null;
+			try { result = __original(_entity); }
+			catch (error) { this.m.PossibleSkills = all; throw error; }
+			this.m.PossibleSkills = all;
+			return result;
 		};
 	});
 };
